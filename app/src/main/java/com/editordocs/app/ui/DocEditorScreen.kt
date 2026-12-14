@@ -18,8 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.ZoomIn
-import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -234,14 +232,6 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                     }
                 },
                 actions = {
-                    if (c != null) {
-                        IconButton(onClick = { c.changeZoom(1f / 1.15f) }) {
-                            Icon(Icons.Filled.ZoomOut, contentDescription = "Micșorează")
-                        }
-                        IconButton(onClick = { c.changeZoom(1.15f) }) {
-                            Icon(Icons.Filled.ZoomIn, contentDescription = "Mărește")
-                        }
-                    }
                     IconButton(onClick = { save() }, enabled = c != null && saveState != SaveState.SAVING) {
                         Icon(Icons.Filled.Save, contentDescription = "Salvează")
                     }
@@ -256,6 +246,14 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                                 onClick = {
                                     menuOpen = false
                                     saveAsLauncher.launch(FileUtils.baseName(name) + ".docx")
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Mărime normală a textului") },
+                                enabled = c != null,
+                                onClick = {
+                                    menuOpen = false
+                                    c?.let { it.changeZoom(1.25f / it.zoom) }
                                 },
                             )
                             DropdownMenuItem(

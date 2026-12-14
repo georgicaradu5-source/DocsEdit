@@ -13,6 +13,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -120,6 +125,11 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
 
     var tool by remember { mutableStateOf(Tool.Hand) }
     var color by remember { mutableStateOf(PenColors[0]) }
+    // Mărirea paginilor (1 = cât lățimea ecranului) și apropierea în curs cu două degete.
+    var pdfZoom by remember { mutableFloatStateOf(1f) }
+    var pinch by remember { mutableFloatStateOf(1f) }
+    var pinchCenter by remember { mutableStateOf(Offset.Zero) }
+    val hScroll = rememberScrollState()
     var dirty by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
@@ -263,8 +273,36 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                         .padding(24.dp),
                 )
                 renderer == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                else -> BoxWithConstraints(
+                    Modifier
+                        .fillMaxSize()
+                        .clipToBounds()
+                        .pinchToZoom(
+                            onScale = { z, center ->
+                                pinch = (pinch * z).coerceIn(1f / pdfZoom, 3f / pdfZoom)
+                                pinchCenter = center
+                            },
+                            onEnd = {
+                                val f = pinch
+                                pinch = 1f
+                                pdfZoom = (pdfZoom * f).coerceIn(1f, 3f)
+                            },
+                        )
+                ) {
+                  val viewWidth = maxWidth
+                  LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = pinch
+                            scaleY = pinch
+                            transformOrigin = if (size.width > 0f && size.height > 0f) {
+                                TransformOrigin(pinchCenter.x / size.width, pinchCenter.y / size.height)
+                            } else TransformOrigin.Center
+                        }
+                        // Mărit: paginile sunt mai late decât ecranul și le poți muta stânga-dreapta.
+                        .horizontalScroll(hScroll, enabled = tool == Tool.Hand)
+                        .width(viewWidth * pdfZoom),
                     // Când desenezi, pagina nu se mișcă. Alege „Derulează” ca să te muți prin document.
                     userScrollEnabled = tool == Tool.Hand,
                     contentPadding = PaddingValues(8.dp),
@@ -295,6 +333,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                             )
                         }
                     }
+                  }
                 }
             }
             if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center))

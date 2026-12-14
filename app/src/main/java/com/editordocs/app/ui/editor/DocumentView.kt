@@ -42,6 +42,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import com.editordocs.app.ui.pinchToZoom
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.mutableFloatStateOf
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.geometry.Size
@@ -182,9 +187,37 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
         controller.scrollTarget = null
     }
 
+    // Cât timp ții două degete pe ecran, documentul se mărește ca imagine; când le ridici,
+    // textul se așază din nou la noua mărime (clar, nu pixelat).
+    var pinch by remember { mutableFloatStateOf(1f) }
+    var pinchCenter by remember { mutableStateOf(Offset.Zero) }
+    Box(
+        modifier
+            .background(DeskColor)
+            .clipToBounds()
+            .pinchToZoom(
+                onScale = { z, center ->
+                    pinch = (pinch * z).coerceIn(0.6f / controller.zoom, 3f / controller.zoom)
+                    pinchCenter = center
+                },
+                onEnd = {
+                    val f = pinch
+                    pinch = 1f
+                    if (kotlin.math.abs(f - 1f) > 0.03f) controller.changeZoom(f)
+                },
+            )
+    ) {
     LazyColumn(
         state = listState,
-        modifier = modifier.background(DeskColor),
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                scaleX = pinch
+                scaleY = pinch
+                transformOrigin = if (size.width > 0f && size.height > 0f) {
+                    TransformOrigin(pinchCenter.x / size.width, pinchCenter.y / size.height)
+                } else TransformOrigin.Center
+            },
         contentPadding = PaddingValues(vertical = 12.dp),
     ) {
         items(items, key = { it.key }) { item ->
@@ -229,6 +262,7 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
                 }
             }
         }
+    }
     }
 }
 

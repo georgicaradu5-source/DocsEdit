@@ -694,6 +694,48 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         return count
     }
 
+    /**
+     * Pune numerele de pagină noi în rândurile cuprinsului (textul de după ultimul tab).
+     * Numărul nou ia formatarea celui vechi; marcajele câmpurilor (cuprinsul automat) rămân.
+     * Toate schimbările se anulează cu un singur „Anulează”. Întoarce câte rânduri s-au schimbat.
+     */
+    fun setTocNumbers(updates: List<Pair<ParagraphBlock, String>>): Int {
+        val changes = ArrayList<Triple<ParagraphBlock, ParaContent, ParaContent>>()
+        for ((p, number) in updates) {
+            val c = p.content
+            var tab = -1
+            for (i in c.length - 1 downTo 0) if (c.text[i] == '\t' && c.info[i].atom == null) { tab = i; break }
+            if (tab < 0) continue
+            val nums = (tab + 1 until c.length).filter { c.info[it].atom == null && !c.text[it].isWhitespace() }
+            val after: ParaContent = if (nums.isNotEmpty()) {
+                val from = nums.first()
+                val to = nums.last() + 1
+                if (c.text.substring(from, to) == number) continue
+                val first = c.info[from]
+                val ci = CharInfo(first.style, first.src, first.wraps, null)
+                val kept = (from until to).filter { c.info[it].atom != null }
+                c.sub(0, from) +
+                    ParaContent(number + kept.map { c.text[it] }.joinToString(""), List(number.length) { ci } + kept.map { c.info[it] }) +
+                    c.sub(to, c.length)
+            } else {
+                // Fără număr încă: îl adăugăm la sfârșit, doar dacă după tab nu sunt câmpuri.
+                if ((tab + 1 until c.length).any { c.info[it].atom != null }) continue
+                val t = c.info[tab]
+                val ci = CharInfo(t.style, t.src, t.wraps, null)
+                c.sub(0, c.length) + ParaContent(number, List(number.length) { ci })
+            }
+            setContent(p, after)
+            changes.add(Triple(p, c, after))
+        }
+        if (changes.isEmpty()) return 0
+        history.record(History.Entry(
+            undo = { changes.forEach { (p, b, _) -> setContent(p, b) } },
+            redo = { changes.forEach { (p, _, a) -> setContent(p, a) } },
+            focus = { changes.first().first },
+        ))
+        return changes.size
+    }
+
     private fun sameContent(a: ParaContent, b: ParaContent): Boolean {
         if (a.text != b.text) return false
         for (i in 0 until a.length) {

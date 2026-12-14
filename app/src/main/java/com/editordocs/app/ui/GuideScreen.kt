@@ -112,6 +112,18 @@ private val Guide = listOf(
         ),
     ),
     GuideSection(
+        "Actualizează cuprinsul",
+        listOf(
+            "⋮ → „Actualizează cuprinsul” pune la fiecare rând din cuprins pagina pe care se află acum titlul.",
+            "• Merge și cu cuprinsul automat din Word, și cu unul scris de mână (rânduri „Titlu → tab → număr”).",
+            "• Titlul trebuie să apară în document la fel ca în cuprins (literele mari/mici și semnele de punctuație nu contează).",
+            "• Merge și pentru titluri pe două rânduri, ca „CAPITOLUL I” urmat de „Cadrul teoretic…”.",
+            "• Rândurile ale căror titluri nu le găsesc rămân neschimbate; la final îți arăt lista lor.",
+            "• Un singur ↶ anulează toate schimbările.",
+            "• Paginile sunt cele calculate de aplicație și pot diferi puțin de Word.",
+        ),
+    ),
+    GuideSection(
         "Salvare, copii de siguranță și ciornă",
         listOf(
             "• 💾 Salvează scrie peste fișierul deschis. Înainte, te întreabă dacă suprascrii originalul sau îl salvezi ca altă copie.",

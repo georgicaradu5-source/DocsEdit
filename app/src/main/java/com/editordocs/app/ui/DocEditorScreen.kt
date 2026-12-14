@@ -21,6 +21,9 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -52,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.editordocs.app.Drafts
 import com.editordocs.app.FileUtils
+import com.editordocs.app.core.Toc
 import com.editordocs.app.core.DocxDocument
 import com.editordocs.app.pdf.DocPdfExporter
 import com.editordocs.app.ui.editor.DocumentView
@@ -86,6 +90,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
     var backupDone by remember { mutableStateOf(false) }
     var saveState by remember { mutableStateOf(SaveState.IDLE) }
     var exporting by remember { mutableStateOf(false) }
+    var tocBusy by remember { mutableStateOf(false) }
+    var tocResult by remember { mutableStateOf<TocResult?>(null) }
     var showExitDialog by remember { mutableStateOf(false) }
     var closeAfterSave by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -249,6 +255,35 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
         }
     }
 
+    /** Actualizează cuprinsul: pune la fiecare rând pagina pe care se află acum titlul. */
+    fun updateToc() {
+        val ctl = controller ?: return
+        ctl.finishEditing()
+        val entries = Toc.find(ctl.doc)
+        if (entries.isEmpty()) {
+            tocResult = TocResult(0, 0, emptyList(), noToc = true)
+            return
+        }
+        val snap = com.editordocs.app.pdf.DocSnapshot.of(ctl.doc)
+        tocBusy = true
+        scope.launch {
+            try {
+                val map = withContext(Dispatchers.Default) { DocPdfExporter.paginate(context, snap) }
+                val updates = entries.mapNotNull { e ->
+                    val page = e.topBlock?.let { map.blockPage[it.id] } ?: return@mapNotNull null
+                    e.p to map.pageLabels.getOrElse(page) { (page + 1).toString() }
+                }
+                val changed = ctl.applyTocNumbers(updates)
+                tocResult = TocResult(changed, updates.size, entries.filter { it.target == null }.map { it.title })
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                snackbar.showSnackbar("Nu am putut actualiza cuprinsul: ${FileUtils.friendlyError(e)}")
+            } finally {
+                tocBusy = false
+            }
+        }
+    }
+
     fun save() {
         val target = saveUri
         when {
@@ -326,6 +361,14 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text("Actualizează cuprinsul") },
+                                enabled = c != null && !tocBusy,
+                                onClick = {
+                                    menuOpen = false
+                                    updateToc()
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Statistici") },
                                 enabled = c != null,
                                 onClick = {
@@ -389,7 +432,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                     }
                     Box(Modifier.weight(1f)) {
                         DocumentView(c, listState, Modifier.fillMaxSize())
-                        if (exporting) {
+                        if (exporting || tocBusy) {
                             Column(
                                 Modifier
                                     .fillMaxSize()
@@ -399,7 +442,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 CircularProgressIndicator()
-                                Text("Se creează PDF-ul…", modifier = Modifier.padding(top = 8.dp))
+                                Text(if (exporting) "Se creează PDF-ul…" else "Se calculează paginile…", modifier = Modifier.padding(top = 8.dp))
                             }
                         }
                     }
@@ -409,6 +452,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
             }
         }
     }
+
+    tocResult?.let { r -> TocResultDialog(r, onDismiss = { tocResult = null }) }
 
     if (statsOpen && c != null) StatsDialog(c, onDismiss = { statsOpen = false })
 
@@ -486,4 +531,57 @@ private fun makeBackup(context: Context, original: File, name: String) {
     val safe = FileUtils.baseName(name).replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").take(60)
     original.copyTo(File(dir, "${safe}_$stamp.docx"), overwrite = true)
     dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(10)?.forEach { it.delete() }
+}
+
+/** Rezultatul actualizării cuprinsului, pentru fereastra de după. */
+private class TocResult(val changed: Int, val checked: Int, val missing: List<String>, val noToc: Boolean = false)
+
+@Composable
+private fun TocResultDialog(r: TocResult, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (r.noToc) "Nu am găsit un cuprins" else "Cuprins actualizat") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (r.noToc) {
+                    Text(
+                        "Caut rânduri de forma „Titlu → număr de pagină” (cu tab între ele), ca în cuprinsurile din Word, " +
+                            "fie automate, fie scrise de mână. În acest document nu am găsit așa ceva."
+                    )
+                } else {
+                    Text(
+                        when {
+                            r.changed == 0 -> "Numerele de pagină erau deja corecte (${r.checked} rânduri verificate)."
+                            r.changed == 1 -> "Am schimbat numărul de pagină la un rând (din ${r.checked} verificate)."
+                            else -> "Am schimbat numărul de pagină la ${r.changed} rânduri (din ${r.checked} verificate)."
+                        }
+                    )
+                    if (r.changed > 0) {
+                        Text("Dacă nu-ți place rezultatul, ↶ Anulează le readuce pe toate.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                    }
+                    if (r.missing.isNotEmpty()) {
+                        Text(
+                            "Titluri pe care nu le-am găsit în text (au rămas neschimbate):",
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                        )
+                        r.missing.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                        Text(
+                            "Un titlu se găsește când textul lui din document e la fel ca în cuprins.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    Text(
+                        "Paginile sunt cele calculate de aplicație și pot diferi puțin de Word.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Bine") } },
+    )
 }

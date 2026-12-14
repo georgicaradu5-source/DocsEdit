@@ -373,6 +373,15 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         return n
     }
 
+    /** Pune numerele de pagină noi în cuprins; întoarce câte rânduri s-au schimbat. */
+    fun applyTocNumbers(updates: List<Pair<ParagraphBlock, String>>): Int {
+        commit()
+        deactivateInternal()
+        val n = doc.setTocNumbers(updates)
+        bump()
+        return n
+    }
+
     // ---------- Anulează / Refă ----------
 
     val canUndo get() = pendingEdits || doc.history.canUndo

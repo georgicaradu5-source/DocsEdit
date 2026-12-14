@@ -100,6 +100,8 @@ private fun App(incoming: MutableState<Uri?>) {
     val pending = incoming.value
     LaunchedEffect(pending) {
         if (pending != null) {
+            // Și când deschizi un fișier cu Documénté arătăm animația de pornire.
+            showSplash = true
             open(pending)
             incoming.value = null
         }

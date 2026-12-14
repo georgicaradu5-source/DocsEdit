@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +42,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -84,6 +84,8 @@ private sealed class DocItem(val key: Any) {
 fun DocumentView(controller: EditorController, listState: LazyListState, modifier: Modifier = Modifier) {
     val doc = controller.doc
     val rev = controller.revision
+    // Lățimea textului pe „foaie” (ecranul minus marginile foii).
+    val pageWidth = (LocalConfiguration.current.screenWidthDp - 52).coerceAtLeast(100).dp
     val items = remember(rev) {
         val list = ArrayList<DocItem>()
         fun addContainer(blocks: List<Block>) {
@@ -127,10 +129,10 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
         items(items, key = { it.key }) { item ->
             when (item) {
                 is DocItem.Para -> PageStrip {
-                    ParagraphView(controller, item.p, item.prevStyle, item.nextStyle)
+                    ParagraphView(controller, item.p, item.prevStyle, item.nextStyle, pageWidth)
                 }
                 is DocItem.Table -> PageStrip {
-                    TableView(controller, item.t)
+                    TableView(controller, item.t, pageWidth)
                 }
                 DocItem.NotesHeader -> PageStrip {
                     Column(Modifier.padding(top = 24.dp, bottom = 8.dp)) {
@@ -241,7 +243,7 @@ private fun displayText(p: ParagraphBlock, zoom: Float): AnnotatedString = build
 }
 
 @Composable
-fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: String?, nextStyle: String?) {
+fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: String?, nextStyle: String?, maxW: Dp) {
     val doc = controller.doc
     val zoom = controller.zoom
     val rev = controller.revision
@@ -260,8 +262,8 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
     val top = if (f.contextualSpacing && prevStyle == f.styleId) 0 else f.spaceBefore
     val bottom = if (f.contextualSpacing && nextStyle == f.styleId) 0 else f.spaceAfter
 
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val maxW = maxWidth
+    // Fără BoxWithConstraints: paragrafele stau și în tabele, unde se cer măsurători intrinseci.
+    Box(Modifier.fillMaxWidth()) {
         val maxIndent = maxW * 0.4f
         val left = minOf(twipsToDp(f.indLeft, zoom), maxIndent)
         val right = minOf(twipsToDp(f.indRight, zoom), maxW * 0.2f)
@@ -441,8 +443,9 @@ private fun ImageAtomView(
 }
 
 @Composable
-private fun TableView(controller: EditorController, t: TableBlock) {
+private fun TableView(controller: EditorController, t: TableBlock, width: Dp) {
     val widths = t.gridWidths
+    val totalUnits = if (widths.isNotEmpty()) widths.sum().coerceAtLeast(1) else t.rows.maxOfOrNull { r -> r.cells.sumOf { it.gridSpan } }?.coerceAtLeast(1) ?: 1
     Column(
         Modifier
             .fillMaxWidth()
@@ -461,6 +464,7 @@ private fun TableView(controller: EditorController, t: TableBlock) {
                         widths.subList(col.coerceAtMost(widths.size), (col + cell.gridSpan).coerceAtMost(widths.size)).sum()
                     } else cell.gridSpan
                     col += cell.gridSpan
+                    val cellWidth = (width * (w.coerceAtLeast(1).toFloat() / totalUnits) - 8.dp).coerceAtLeast(24.dp)
                     Box(
                         Modifier
                             .weight(w.coerceAtLeast(1).toFloat())
@@ -478,8 +482,9 @@ private fun TableView(controller: EditorController, t: TableBlock) {
                                             controller, b,
                                             (blocks.getOrNull(i - 1) as? ParagraphBlock)?.let { controller.doc.paraFormat(it).styleId },
                                             (blocks.getOrNull(i + 1) as? ParagraphBlock)?.let { controller.doc.paraFormat(it).styleId },
+                                            cellWidth,
                                         )
-                                        is TableBlock -> TableView(controller, b)
+                                        is TableBlock -> TableView(controller, b, cellWidth)
                                     }
                                 }
                             }

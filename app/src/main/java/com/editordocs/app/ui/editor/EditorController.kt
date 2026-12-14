@@ -290,9 +290,18 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     fun setColor(color: androidx.compose.ui.graphics.Color) = apply(SpanStyle(color = color))
 
     fun setHighlight(color: androidx.compose.ui.graphics.Color) {
-        apply(SpanStyle(background = color))
-        // Editorul ascunde fundalul textului selectat; deselectăm ca să se vadă imediat.
-        editor?.let { it.selection = TextRange(it.selection.max) }
+        val st = editor ?: return
+        val range = st.selection
+        if (range.collapsed) {
+            apply(SpanStyle(background = color))
+            return
+        }
+        // Editorul ascunde fundalul textului selectat. Întâi deselectăm, apoi colorăm porțiunea,
+        // ca textul să fie redesenat fără selecție și culoarea să se vadă imediat.
+        st.selection = TextRange(range.max)
+        st.addSpanStyle(SpanStyle(background = color), range)
+        pendingEdits = true
+        scheduleCommit()
     }
 
     // ---------- Formatarea paragrafului ----------

@@ -35,11 +35,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashReport.install(this)
         enableEdgeToEdge()
         if (savedInstanceState == null) incoming.value = intent?.data
         setContent {
             AppTheme {
                 App(incoming)
+                CrashReportDialog()
             }
         }
     }

@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -133,7 +134,16 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
         if (uri != null) {
             try {
                 val html = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)!!.use { DocxReader.readHtml(it) }
+                    // Copiem fișierul pe telefon (în memoria temporară a aplicației), apoi îl citim.
+                    val copy = java.io.File(context.cacheDir, "deschis.docx")
+                    context.contentResolver.openInputStream(uri)!!.use { input ->
+                        copy.outputStream().use { input.copyTo(it) }
+                    }
+                    try {
+                        DocxReader.readHtml(copy)
+                    } finally {
+                        copy.delete()
+                    }
                 }
                 state.setHtml(html)
             } catch (e: Exception) {
@@ -392,6 +402,9 @@ private fun FormatToolbar(state: RichTextState) {
                     leadingIcon = { ColorDot(color) },
                     onClick = {
                         state.addSpanStyle(SpanStyle(background = color))
+                        // Editorul ascunde culoarea de fundal cât timp textul e selectat,
+                        // așa că deselectăm textul ca să se vadă imediat rezultatul.
+                        state.selection = TextRange(state.selection.max)
                         close()
                     },
                 )

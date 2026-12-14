@@ -3,8 +3,8 @@ package com.editordocs.app.docx
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
-import java.io.InputStream
-import java.util.zip.ZipInputStream
+import java.io.File
+import java.util.zip.ZipFile
 
 /**
  * Citește un fișier .docx și îl transformă în HTML simplu,
@@ -16,15 +16,17 @@ import java.util.zip.ZipInputStream
  */
 object DocxReader {
 
-    fun readHtml(input: InputStream): String {
+    /**
+     * Citim fișierul prin „cuprinsul” arhivei (ZipFile), nu pas cu pas (ZipInputStream):
+     * unele programe salvează .docx-uri pe care citirea pas cu pas nu le acceptă.
+     */
+    fun readHtml(file: File): String {
         val parts = mutableMapOf<String, String>()
-        val wanted = setOf("word/document.xml", "word/numbering.xml", "word/styles.xml")
-        ZipInputStream(input).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                if (entry.name in wanted) {
-                    parts[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
-                }
+        val wanted = listOf("word/document.xml", "word/numbering.xml", "word/styles.xml")
+        ZipFile(file).use { zip ->
+            for (name in wanted) {
+                val entry = zip.getEntry(name) ?: continue
+                parts[name] = zip.getInputStream(entry).use { it.readBytes() }.toString(Charsets.UTF_8)
             }
         }
         val documentXml = parts["word/document.xml"]
@@ -32,12 +34,13 @@ object DocxReader {
 
         val numbering = parseNumbering(parts["word/numbering.xml"])
         val headingStyles = parseHeadingStyles(parts["word/styles.xml"])
+        val styleAlignments = parseStyleAlignments(parts["word/styles.xml"])
 
         val doc = Jsoup.parse(documentXml, "", Parser.xmlParser())
         val body = doc.getElementsByTag("w:body").first() ?: return "<p></p>"
 
         val out = StringBuilder()
-        val ctx = Context(numbering, headingStyles, out)
+        val ctx = Context(numbering, headingStyles, styleAlignments, out)
         processBlocks(body.children(), ctx)
         ctx.closeList()
         return if (out.isEmpty()) "<p></p>" else out.toString()
@@ -46,6 +49,7 @@ object DocxReader {
     private class Context(
         val numbering: Map<String, Map<String, Boolean>>,
         val headingStyles: Map<String, Int>,
+        val styleAlignments: Map<String, String>,
         val out: StringBuilder,
     ) {
         var openList: String? = null
@@ -79,6 +83,14 @@ object DocxReader {
         val pPr = p.child("w:pPr")
         val inner = runsToHtml(p)
 
+        // Aliniere: cea scrisă direct pe paragraf, altfel cea din stilul paragrafului.
+        // O scriem mereu (și „left”), altfel editorul copiază alinierea paragrafului anterior.
+        val styleId = pPr?.child("w:pStyle")?.attr("w:val")
+        val jc = pPr?.child("w:jc")?.attr("w:val")
+            ?: ctx.styleAlignments[styleId ?: ""]
+            ?: ctx.styleAlignments[""]
+        val styleAttr = " style=\"text-align: ${cssAlign(jc)};\""
+
         // Liste
         val numPr = pPr?.child("w:numPr")
         val numId = numPr?.child("w:numId")?.attr("w:val")
@@ -91,22 +103,12 @@ object DocxReader {
                 ctx.out.append("<").append(tag).append(">")
                 ctx.openList = tag
             }
-            ctx.out.append("<li>").append(inner).append("</li>")
+            ctx.out.append("<li").append(styleAttr).append(">").append(inner).append("</li>")
             return
         }
         ctx.closeList()
 
-        // Aliniere
-        val align = when (pPr?.child("w:jc")?.attr("w:val")) {
-            "center" -> "center"
-            "right", "end" -> "right"
-            "both", "distribute" -> "justify"
-            else -> null
-        }
-        val styleAttr = if (align != null) " style=\"text-align: $align;\"" else ""
-
         // Titluri
-        val styleId = pPr?.child("w:pStyle")?.attr("w:val")
         val headingLevel = styleId?.let { ctx.headingStyles[it] ?: guessHeadingLevel(it) }
         val tag = if (headingLevel != null) "h${headingLevel.coerceIn(1, 6)}" else "p"
 
@@ -167,6 +169,46 @@ object DocxReader {
             if (styles.isNotEmpty()) html = "<span style=\"${styles.joinToString("; ")};\">$html</span>"
         }
         return html
+    }
+
+    private fun cssAlign(jc: String?): String = when (jc) {
+        "center" -> "center"
+        "right", "end" -> "right"
+        "both", "distribute" -> "justify"
+        else -> "left"
+    }
+
+    /**
+     * styleId -> aliniere (valoarea w:jc), urmărind și stilurile de bază (basedOn).
+     * Cheia "" ține alinierea stilului implicit al documentului.
+     */
+    private fun parseStyleAlignments(xml: String?): Map<String, String> {
+        if (xml == null) return emptyMap()
+        val doc = Jsoup.parse(xml, "", Parser.xmlParser())
+        val own = mutableMapOf<String, String>()
+        val basedOn = mutableMapOf<String, String>()
+        var defaultId: String? = null
+        for (style in doc.getElementsByTag("w:style")) {
+            if (style.attr("w:type") != "paragraph") continue
+            val id = style.attr("w:styleId")
+            if (style.attr("w:default") == "1") defaultId = id
+            style.child("w:pPr")?.child("w:jc")?.attr("w:val")?.let { own[id] = it }
+            style.child("w:basedOn")?.attr("w:val")?.let { basedOn[id] = it }
+        }
+        val result = mutableMapOf<String, String>()
+        for (id in own.keys + basedOn.keys) {
+            var current: String = id
+            for (step in 0 until 20) {
+                val found = own[current]
+                if (found != null) {
+                    result[id] = found
+                    break
+                }
+                current = basedOn[current] ?: break
+            }
+        }
+        defaultId?.let { d -> result[d]?.let { result[""] = it } }
+        return result
     }
 
     private fun isOn(el: Element?): Boolean {

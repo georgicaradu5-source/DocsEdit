@@ -85,7 +85,14 @@ object PdfExporter {
     }
 
     private fun toSpannable(text: AnnotatedString): SpannableString {
-        val s = SpannableString(text.text)
+        // În editor, paragrafele sunt despărțite printr-un spațiu, iar trecerea la rând nou
+        // vine din stilul de paragraf. Pentru PDF punem un „Enter” real la sfârșitul fiecărui paragraf.
+        val chars = text.text.toCharArray()
+        for (range in text.paragraphStyles) {
+            val last = range.end - 1
+            if (range.end < chars.size && last >= 0 && chars[last] == ' ') chars[last] = '\n'
+        }
+        val s = SpannableString(String(chars))
         val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
         val len = text.length
         for (range in text.spanStyles) {

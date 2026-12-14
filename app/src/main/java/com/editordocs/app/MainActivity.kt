@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.AlertDialog
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,6 +70,7 @@ private fun App(incoming: MutableState<Uri?>) {
 
     val scope = rememberCoroutineScope()
     var showSplash by remember { mutableStateOf(true) }
+    var askExit by remember { mutableStateOf(false) }
     // O ciornă rămasă de data trecută (aplicația a fost închisă cu modificări nesalvate)?
     var draft by remember { mutableStateOf(Drafts.read(context)) }
 
@@ -148,6 +150,24 @@ private fun App(incoming: MutableState<Uri?>) {
                     draft = null
                 }) { Text("Renunță la ele") }
             },
+        )
+    }
+
+    // „Înapoi” pe ecranul principal: întrebăm, apoi închidem aplicația de tot
+    // (dispare și din lista de aplicații deschise).
+    BackHandler(enabled = screen == Screen.Home && !showSplash) { askExit = true }
+    if (askExit) {
+        AlertDialog(
+            onDismissRequest = { askExit = false },
+            title = { Text("Ieși din aplicație?") },
+            text = { Text("Documénté se va închide complet.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    askExit = false
+                    (context as? android.app.Activity)?.finishAndRemoveTask()
+                }) { Text("Ieși") }
+            },
+            dismissButton = { TextButton(onClick = { askExit = false }) { Text("Rămân") } },
         )
     }
 

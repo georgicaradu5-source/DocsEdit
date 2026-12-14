@@ -261,8 +261,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Mărime normală a textului") },
-                                enabled = c != null,
+                                text = { Text("Zoom normal (anulează mărirea cu degetele)") },
+                                enabled = c != null && kotlin.math.abs(c.zoom - 1.25f) > 0.01f,
                                 onClick = {
                                     menuOpen = false
                                     c?.let { it.changeZoom(1.25f / it.zoom) }

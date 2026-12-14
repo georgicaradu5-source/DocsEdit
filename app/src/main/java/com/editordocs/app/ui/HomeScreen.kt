@@ -38,6 +38,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -182,8 +185,11 @@ private fun ActionTile(icon: ImageVector, title: String, modifier: Modifier, onC
 private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) {
     val isPdf = r.kind == FileKind.PDF
     val context = LocalContext.current
-    // Fișierele din versiunile vechi nu au locația salvată: o aflăm acum.
-    val location = remember(r) { r.location.ifEmpty { FileLocation.describe(context, r.uri) } }
+    // Aflăm locația din nou la fiecare afișare (fișierul poate fi mutat; intrările vechi n-o au).
+    val location by produceState(initialValue = r.location, r) {
+        val fresh = withContext(Dispatchers.IO) { FileLocation.describe(context, r.uri) }
+        if (fresh.isNotEmpty()) value = fresh
+    }
     Row(
         Modifier
             .fillMaxWidth()

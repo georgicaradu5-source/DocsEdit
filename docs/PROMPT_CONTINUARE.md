@@ -111,6 +111,12 @@ Valori de referință:
 
 ## Ce urmează (în ordinea propusă)
 
+0. **Căsuțe de explicații și în meniuri** (raportat de mine pe telefon): opțiunile din meniurile derulante nu arată căsuța la apăsare lungă. Exemple:
+   - meniul ⋮ din editorul Word: Caută și înlocuiește, Actualizează cuprinsul, Statistici, Salvează ca…, Zoom normal, Exportă ca PDF;
+   - ⋮ de la fișierele recente („Scoate din listă”);
+   - opțiunile din meniurile de culoare, stil, font, mărime și spațiere.
+
+   Trebuie învelite cu `Tip(...)` (din `ui/Tip.kt`), cu texte lungi adăugate în harta `Tips`. Verifică pe telefon că apăsarea scurtă încă alege opțiunea și că apăsarea lungă arată căsuța.
 1. **Siguranța fișierelor:**
    - limite la deschidere (mărime totală despachetată, raport de compresie, număr de părți), cu mesaj clar;
    - salvare mai sigură (scriere, verificare, apoi înlocuire);

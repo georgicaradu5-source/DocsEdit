@@ -46,7 +46,7 @@ private val Guide = listOf(
             "• Document nou: un document Word gol, gata de scris.",
             "• Deschide: alegi un fișier .docx sau .pdf din telefon.",
             "• Recente: fișierele deschise ultima oară, cu locul unde se află (ex. „Memorie internă › Download”).",
-            "Sfat: ține apăsat pe orice buton ca să vezi ce face. Căsuța rămâne până atingi în altă parte.",
+            "Sfat: ține apăsat pe orice buton sau pe orice opțiune dintr-un meniu ca să vezi ce face. Căsuța rămâne până atingi în altă parte.",
         ),
     ),
     GuideSection(

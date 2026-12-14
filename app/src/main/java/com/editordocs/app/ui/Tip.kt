@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -35,6 +36,24 @@ fun Tip(text: String, content: @Composable () -> Unit) {
         state = rememberTooltipState(isPersistent = true),
     ) {
         content()
+    }
+}
+
+/**
+ * O opțiune dintr-un meniu derulant care, la apăsare lungă, arată căsuța cu explicația [tip]
+ * (sau descrierea lungă din [Tips], dacă [tip] e un nume scurt de acolo).
+ * Apăsarea scurtă alege opțiunea, ca înainte.
+ */
+@Composable
+fun TipMenuItem(
+    text: @Composable () -> Unit,
+    tip: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
+) {
+    Tip(tip) {
+        DropdownMenuItem(text = text, onClick = onClick, enabled = enabled, leadingIcon = leadingIcon)
     }
 }
 
@@ -97,5 +116,13 @@ private val Tips = mapOf(
     "Fă-mi cinste cu o cafea" to "Deschide aplicația Revolut la pagina autorului (revolut.me/georgidmm), unde poți trimite o sumă oricât de mică. Dacă nu ai Revolut, te întreb dacă vrei să-l instalezi sau să deschizi pagina în browser. Mulțumesc!",
     "Ghid de utilizare" to "Ghid de utilizare: cum funcționează fiecare parte a aplicației.",
     "Despre aplicație" to "Despre aplicație: versiunea, contact pentru sugestii și susținere.",
+    "Scoate din listă" to "Scoate fișierul doar din lista de recente. Fișierul în sine rămâne neatins pe telefon.",
+    // Meniul ⋮ din editorul de documente
+    "Caută și înlocuiește" to "Caută un cuvânt sau o expresie în tot documentul (inclusiv în note și tabele) și, dacă vrei, o înlocuiești cu altceva.",
+    "Actualizează cuprinsul" to "Recalculează numerele de pagină din cuprins după paginarea de acum. Titlurile pe care nu le găsesc în text rămân neschimbate.",
+    "Statistici" to "Numără paginile, cuvintele, caracterele (cu și fără spații), paragrafele și rândurile, ca în Word.",
+    "Salvează ca…" to "Salvează documentul ca fișier nou, cu numele și în locul pe care le alegi. Originalul rămâne neschimbat.",
+    "Zoom normal" to "Readuce pagina la mărimea obișnuită, după ce ai mărit sau micșorat cu două degete.",
+    "Exportă ca PDF" to "Creează un PDF cu documentul, așezat pe pagini ca aici. Documentul Word rămâne neschimbat.",
     "Opțiuni" to "Opțiuni pentru acest fișier (de exemplu, scoate-l din listă).",
 )

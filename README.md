@@ -24,6 +24,7 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
   de siguranță în aplicație (ultimele 10);
 - la salvare se rescriu doar paragrafele modificate; restul documentului rămâne exact ca în original;
 - export ca PDF, cu pagini A4, margini, note de subsol jos pe pagină și numere de pagină.
+- ține apăsat pe orice buton sau opțiune dintr-un meniu ca să vezi o explicație scurtă a ce face.
 
 **PDF**
 - vizualizarea tuturor paginilor;

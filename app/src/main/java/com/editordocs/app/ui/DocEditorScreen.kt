@@ -27,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -352,24 +351,27 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                             }
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
+                            TipMenuItem(
                                 text = { Text("Caută și înlocuiește") },
+                                tip = "Caută și înlocuiește",
                                 enabled = c != null,
                                 onClick = {
                                     menuOpen = false
                                     searchOpen = true
                                 },
                             )
-                            DropdownMenuItem(
+                            TipMenuItem(
                                 text = { Text("Actualizează cuprinsul") },
+                                tip = "Actualizează cuprinsul",
                                 enabled = c != null && !tocBusy,
                                 onClick = {
                                     menuOpen = false
                                     updateToc()
                                 },
                             )
-                            DropdownMenuItem(
+                            TipMenuItem(
                                 text = { Text("Statistici") },
+                                tip = "Statistici",
                                 enabled = c != null,
                                 onClick = {
                                     menuOpen = false
@@ -378,24 +380,27 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                                     statsOpen = true
                                 },
                             )
-                            DropdownMenuItem(
+                            TipMenuItem(
                                 text = { Text("Salvează ca…") },
+                                tip = "Salvează ca…",
                                 enabled = c != null,
                                 onClick = {
                                     menuOpen = false
                                     saveAsLauncher.launch(FileUtils.baseName(name) + ".docx")
                                 },
                             )
-                            DropdownMenuItem(
+                            TipMenuItem(
                                 text = { Text("Zoom normal (anulează mărirea cu degetele)") },
+                                tip = "Zoom normal",
                                 enabled = c != null && kotlin.math.abs(c.zoom - 1.25f) > 0.01f,
                                 onClick = {
                                     menuOpen = false
                                     c?.let { it.changeZoom(1.25f / it.zoom) }
                                 },
                             )
-                            DropdownMenuItem(
+                            TipMenuItem(
                                 text = { Text("Exportă ca PDF") },
+                                tip = "Exportă ca PDF",
                                 enabled = c != null && !exporting,
                                 onClick = {
                                     menuOpen = false

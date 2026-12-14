@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.Subscript
 import androidx.compose.material.icons.filled.Superscript
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +56,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.editordocs.app.ui.Tip
+import com.editordocs.app.ui.TipMenuItem
 import androidx.compose.ui.unit.sp
 import com.editordocs.app.core.FontKind
 import com.editordocs.app.core.VertAlign
@@ -124,7 +124,8 @@ fun FormatToolbar(controller: EditorController) {
                 width = 116,
             ) { close ->
                 styleChoices(controller).forEach { (id, name, level) ->
-                    DropdownMenuItem(
+                    TipMenuItem(
+                        tip = styleTip(name, level),
                         text = {
                             Text(
                                 name,
@@ -143,7 +144,8 @@ fun FormatToolbar(controller: EditorController) {
             // Fontul
             TextMenu(tip = "Font", label = if (enabled) controller.currentFontName else "Font", enabled = enabled, width = 112) { close ->
                 FontKind.entries.forEach { kind ->
-                    DropdownMenuItem(
+                    TipMenuItem(
+                        tip = fontTip(kind),
                         text = { Text(kind.displayName, fontFamily = AppFonts.family(kind)) },
                         onClick = {
                             close()
@@ -156,7 +158,8 @@ fun FormatToolbar(controller: EditorController) {
             // Mărimea
             TextMenu(tip = "Mărime", label = if (enabled) formatSize(controller.currentSizePt) else "12", enabled = enabled, width = 52) { close ->
                 FontSizes.forEach { size ->
-                    DropdownMenuItem(
+                    TipMenuItem(
+                        tip = sizeTip(size),
                         text = { Text(formatSize(size)) },
                         onClick = {
                             close()
@@ -213,7 +216,8 @@ fun FormatToolbar(controller: EditorController) {
             IconMenu(Icons.Filled.FormatLineSpacing, "Spațiere între rânduri", enabled) { close ->
                 LineSpacings.forEach { (label, value) ->
                     val current = f != null && f.lineRule == "auto" && f.line == value
-                    DropdownMenuItem(
+                    TipMenuItem(
+                        tip = spacingTip(label, value),
                         text = { Text(if (current) "$label  ✓" else label) },
                         onClick = {
                             close()
@@ -240,7 +244,9 @@ fun FormatToolbar(controller: EditorController) {
             Toggle(Icons.Filled.FormatUnderlined, "Subliniat", enabled && controller.isUnderline, enabled) { controller.toggleUnderline() }
             IconMenu(Icons.Filled.FormatColorText, "Culoare text", enabled) { close ->
                 TextColors.forEach { (label, color) ->
-                    DropdownMenuItem(
+                    TipMenuItem(
+                        tip = if (color == Color.Black) "Automat: culoarea obișnuită a textului (negru). Scoate o culoare pusă înainte."
+                        else "Literele textului selectat devin: ${label.lowercase()}.",
                         text = { Text(label) },
                         leadingIcon = { ColorDot(color) },
                         onClick = {
@@ -252,7 +258,9 @@ fun FormatToolbar(controller: EditorController) {
             }
             IconMenu(Icons.Filled.FormatColorFill, "Evidențiere", enabled) { close ->
                 HighlightColors.forEach { (label, color) ->
-                    DropdownMenuItem(
+                    TipMenuItem(
+                        tip = if (color == NO_HIGHLIGHT) "Fără: scoate evidențierea de pe textul selectat."
+                        else "Textul selectat primește fundal ${label.lowercase()}, ca un marker.",
                         text = { Text(label) },
                         leadingIcon = { ColorDot(color) },
                         onClick = {
@@ -318,6 +326,41 @@ private fun styleChoices(controller: EditorController): List<Triple<String, Stri
         .map { Triple(it.id, styles.displayName(it.id), styles.headingLevel(it.id)) }
         .sortedWith(compareBy({ if (it.third == null) if (it.second == "Normal") -1 else 100 else it.third }, { it.second }))
         .take(30)
+}
+
+/** Explicațiile pentru opțiunile din meniuri (apăsare lungă). */
+private fun styleTip(name: String, level: Int?): String = when {
+    level == null && name == "Normal" -> "Normal: stilul obișnuit pentru textul documentului."
+    level == null -> "Stilul „$name” din document: fontul, mărimea și spațierea lui se aplică întregului paragraf."
+    level == 0 -> "„$name”: titlul principal al documentului. Nu apare de obicei în cuprins."
+    else -> "„$name”: titlu de nivel $level. Apare în cuprins" +
+        (if (level == 1) " (de exemplu titlul unui capitol)." else ", sub titlurile de nivel ${level - 1}.")
+}
+
+private fun fontTip(kind: FontKind): String = when (kind) {
+    FontKind.SERIF -> "Times New Roman: fontul clasic, cu „piciorușe”, cerut des la lucrări și referate."
+    FontKind.SANS -> "Arial: font simplu, fără „piciorușe”, ușor de citit pe ecran."
+    FontKind.CALIBRI -> "Calibri: fontul obișnuit din Word-urile noi, rotunjit și aerisit."
+    FontKind.MONO -> "Courier New: toate literele au aceeași lățime, ca la mașina de scris (bun pentru cod)."
+}
+
+private fun sizeTip(size: Float): String {
+    val s = formatSize(size)
+    return when {
+        size < 10f -> "$s puncte: literă foarte mică (pentru note sau detalii)."
+        size < 12f -> "$s puncte: literă mică (de exemplu pentru notele de subsol)."
+        size == 12f -> "12 puncte: mărimea obișnuită pentru textul unei lucrări."
+        size <= 16f -> "$s puncte: puțin mai mare decât textul obișnuit (bun pentru titluri)."
+        else -> "$s puncte: literă mare, pentru titluri sau coperți."
+    }
+}
+
+private fun spacingTip(label: String, value: Int): String = when (value) {
+    240 -> "Spațiere $label: rândurile stau cât mai aproape (la un rând)."
+    276 -> "Spațiere $label: puțin mai aerisit decât la un rând (ca în Word-urile noi)."
+    360 -> "Spațiere $label (un rând și jumătate): cerută des la lucrări de licență."
+    480 -> "Spațiere $label: un rând liber între rânduri (la două rânduri)."
+    else -> "Spațiere $label: distanță foarte mare între rânduri."
 }
 
 @Composable

@@ -34,7 +34,6 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -261,8 +260,9 @@ private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) 
                 }
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
+                TipMenuItem(
                     text = { Text("Scoate din listă") },
+                    tip = "Scoate din listă",
                     onClick = {
                         menu = false
                         onRemove()

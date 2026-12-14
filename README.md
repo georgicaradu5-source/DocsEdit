@@ -58,6 +58,6 @@ Pentru programatori: proiectul e scris în Kotlin, cu Jetpack Compose.
 - `app/src/main/java/com/editordocs/app/ui/editor/`: afișarea și editarea documentului;
 - `app/src/main/java/com/editordocs/app/pdf/`: afișarea, adnotarea și salvarea PDF-urilor, exportul documentelor ca PDF.
 
-Fonturile incluse (Liberation, Carlito) sunt libere, sub licența SIL Open Font License; textele licențelor sunt în `app/src/main/assets/licente/`.
+Fonturile incluse (Liberation, Carlito, Inter) sunt libere, sub licența SIL Open Font License; textele licențelor sunt în `app/src/main/assets/licente/`.
 
 Construire locală: `./gradlew assembleDebug` (necesită Android SDK).

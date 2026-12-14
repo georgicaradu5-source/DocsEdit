@@ -1,10 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Logo Documénté: un „D” alb cu accentul de pe „é” în galben. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M38,30h22l12,12v36h-34z" />
-    <path android:fillColor="#B9CFEF" android:pathData="M60,30v12h12z" />
-    <path android:fillColor="#1E5EB8" android:pathData="M43,48h24v3h-24zM43,55h24v3h-24zM43,62h24v3h-24zM43,69h15v3h-15z" />
+    <!-- Desenul e făcut pe toată suprafața și micșorat în zona care se vede sigur pe orice telefon. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.667"
+        android:scaleY="0.667">
+        <path
+            android:pathData="M36,34h18a22,22 0,0 1,0 44h-18z"
+            android:strokeWidth="9"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M50,18L64,10"
+            android:strokeWidth="7"
+            android:strokeColor="#FFFDE047"
+            android:strokeLineCap="round" />
+    </group>
 </vector>

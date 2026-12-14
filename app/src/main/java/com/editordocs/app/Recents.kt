@@ -7,7 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Un fișier deschis recent. */
-data class RecentFile(val uri: Uri, val name: String, val kind: FileKind, val time: Long)
+data class RecentFile(val uri: Uri, val name: String, val kind: FileKind, val time: Long, val location: String = "")
 
 /** Lista fișierelor deschise recent (ultimele 20), păstrată în setările aplicației. */
 object Recents {
@@ -22,7 +22,7 @@ object Recents {
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.getJSONObject(i)
                 val kind = runCatching { FileKind.valueOf(o.getString("kind")) }.getOrNull() ?: return@mapNotNull null
-                RecentFile(Uri.parse(o.getString("uri")), o.getString("name"), kind, o.getLong("time"))
+                RecentFile(Uri.parse(o.getString("uri")), o.getString("name"), kind, o.getLong("time"), o.optString("location", ""))
             }
         } catch (_: Exception) {
             emptyList()
@@ -32,7 +32,7 @@ object Recents {
     private fun save(context: Context, list: List<RecentFile>) {
         val arr = JSONArray()
         for (r in list.take(MAX)) {
-            arr.put(JSONObject().put("uri", r.uri.toString()).put("name", r.name).put("kind", r.kind.name).put("time", r.time))
+            arr.put(JSONObject().put("uri", r.uri.toString()).put("name", r.name).put("kind", r.kind.name).put("time", r.time).put("location", r.location))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
     }
@@ -51,7 +51,7 @@ object Recents {
             }
         }
         val list = list(context).filter { it.uri != uri }
-        save(context, listOf(RecentFile(uri, name, kind, System.currentTimeMillis())) + list)
+        save(context, listOf(RecentFile(uri, name, kind, System.currentTimeMillis(), FileLocation.describe(context, uri))) + list)
     }
 
     fun remove(context: Context, uri: Uri) {

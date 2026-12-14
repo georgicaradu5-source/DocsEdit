@@ -4,6 +4,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -46,10 +48,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.editordocs.app.FileKind
+import com.editordocs.app.FileLocation
+import com.editordocs.app.R
 import com.editordocs.app.FileUtils
 import com.editordocs.app.RecentFile
 import com.editordocs.app.Recents
@@ -87,12 +92,22 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit) {
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         ) {
             item {
-                Text(
-                    "Documénté",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 12.dp, bottom = 20.dp),
-                )
+                ) {
+                    Image(
+                        painterResource(R.drawable.logo),
+                        contentDescription = null,
+                        modifier = Modifier.size(40.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "Documénté",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -148,16 +163,17 @@ private fun ActionTile(icon: ImageVector, title: String, modifier: Modifier, onC
         onClick = onClick,
         modifier = modifier.height(104.dp),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Column(
             Modifier
                 .fillMaxSize()
+                .background(BrandGradient)
                 .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(30.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
         }
     }
 }
@@ -165,6 +181,9 @@ private fun ActionTile(icon: ImageVector, title: String, modifier: Modifier, onC
 @Composable
 private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) {
     val isPdf = r.kind == FileKind.PDF
+    val context = LocalContext.current
+    // Fișierele din versiunile vechi nu au locația salvată: o aflăm acum.
+    val location = remember(r) { r.location.ifEmpty { FileLocation.describe(context, r.uri) } }
     Row(
         Modifier
             .fillMaxWidth()
@@ -187,10 +206,28 @@ private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) 
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(r.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (location.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                    Icon(
+                        Icons.Outlined.Folder,
+                        contentDescription = "Locație",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        location,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             Text(
                 friendlyTime(r.time),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
             )
         }
         Box {

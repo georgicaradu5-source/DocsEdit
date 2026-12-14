@@ -46,6 +46,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,7 +83,13 @@ private val WordBlue = Color(0xFF2B579A)
 private val PdfRed = Color(0xFFC62828)
 
 @Composable
-fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: () -> Unit, onGuide: () -> Unit) {
+fun HomeScreen(
+    onNewDocument: () -> Unit,
+    onOpenFile: (Uri) -> Unit,
+    onAbout: () -> Unit,
+    onGuide: () -> Unit,
+    onBackups: () -> Unit,
+) {
     val context = LocalContext.current
     var recents by remember { mutableStateOf(Recents.list(context)) }
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -161,12 +169,24 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: ()
                 }
             }
             item {
-                Text(
-                    S.home.recents,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 28.dp, bottom = 8.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 20.dp, bottom = 0.dp),
+                ) {
+                    Text(
+                        S.home.recents,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Tip(S.home.backupsTip) {
+                        TextButton(onClick = onBackups) {
+                            Icon(Icons.Outlined.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(S.home.backups, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
             }
             if (recents.isEmpty()) {
                 item {

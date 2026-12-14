@@ -10,8 +10,11 @@
         </intent>
     </queries>
 
+    <!-- largeHeap: documentele mari (lucrări cu multe imagini) au nevoie de mai multă memorie;
+         limitele de siguranță la deschidere se calculează după memoria primită. -->
     <application
         android:allowBackup="true"
+        android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"

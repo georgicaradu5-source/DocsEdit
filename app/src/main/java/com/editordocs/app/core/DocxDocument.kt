@@ -1259,10 +1259,13 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
 
     class SaveJob(private val snapshot: DocxPackage, val revision: Int) {
         fun writeTo(out: OutputStream) = snapshot.write(out)
+
+        /** Verifică fișierul [file] scris cu [writeTo]: arhivă întreagă, aceleași părți, aceiași octeți. */
+        fun verify(file: File) = DocxPackage.verifyWritten(file, snapshot)
     }
 
     companion object {
-        fun open(file: File): DocxDocument = DocxDocument(DocxPackage.open(file))
+        fun open(file: File, limits: DocxLimits = DocxLimits()): DocxDocument = DocxDocument(DocxPackage.open(file, limits))
 
         /** Un document nou, gol (Times New Roman 12, pagină A4). */
         fun createNew(): DocxDocument = DocxDocument(Template.newPackage())

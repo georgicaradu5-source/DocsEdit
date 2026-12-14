@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
 import com.editordocs.app.ui.AboutScreen
+import com.editordocs.app.ui.BackupsScreen
 import com.editordocs.app.ui.GuideScreen
 import com.editordocs.app.ui.AppTheme
 import com.editordocs.app.ui.SplashScreen
@@ -37,9 +38,11 @@ import com.editordocs.app.ui.PdfEditorScreen
 /** Ecranele aplicației. */
 sealed interface Screen {
     data object Home : Screen
-    data class Doc(val uri: Uri?, val name: String, val recover: Boolean = false) : Screen
+    /** [asCopy]: o copie (ex. de siguranță) deschisă doar pentru citit sau „Salvează ca…”. */
+    data class Doc(val uri: Uri?, val name: String, val recover: Boolean = false, val asCopy: Boolean = false) : Screen
     data object About : Screen
     data object Guide : Screen
+    data object Backups : Screen
     data class Pdf(val uri: Uri, val name: String) : Screen
 }
 
@@ -117,6 +120,11 @@ private fun App(incoming: MutableState<Uri?>) {
                 onOpenFile = { open(it) },
                 onAbout = { screen = Screen.About },
                 onGuide = { screen = Screen.Guide },
+                onBackups = { screen = Screen.Backups },
+            )
+            Screen.Backups -> BackupsScreen(
+                onBack = { screen = Screen.Home },
+                onOpenCopy = { file, name -> screen = Screen.Doc(Uri.fromFile(file), name, asCopy = true) },
             )
             Screen.About -> AboutScreen(onBack = { screen = Screen.Home }, onGuide = { screen = Screen.Guide })
             Screen.Guide -> GuideScreen(onBack = { screen = Screen.Home })
@@ -125,6 +133,7 @@ private fun App(incoming: MutableState<Uri?>) {
                 initialName = s.name,
                 onClose = { screen = Screen.Home },
                 recoverDraft = s.recover,
+                asCopy = s.asCopy,
             )
             is Screen.Pdf -> PdfEditorScreen(
                 uri = s.uri,

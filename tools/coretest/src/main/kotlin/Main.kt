@@ -4,6 +4,7 @@ import java.io.File
 fun styles(p: ParagraphBlock) = p.content.info.map { it.style }
 
 fun main(args: Array<String>) {
+    if (args[0] == "safety") { safetytest.safetyTest(File(args[1])); return }
     if (args[0] == "toc") { searchtest.tocTest(File(args[1]), File(args[2])); return }
     if (args[0] == "stats") { searchtest.statsTest(File(args[1])); return }
     if (args[0] == "search") { searchtest.searchTest(File(args[1]), File(args[2])); return }

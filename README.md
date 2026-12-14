@@ -20,8 +20,14 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - Statistici: pagini, cuvinte, caractere, numărate ca în Word;
 - Actualizează cuprinsul (automat din Word sau scris de mână): numerele de pagină puse din nou;
 - ciornă automată, recuperată dacă aplicația se închide înainte de salvare;
-- salvare rapidă în același fișier; înainte de prima suprascriere se păstrează o copie
-  de siguranță în aplicație (ultimele 10);
+- salvare rapidă în același fișier, **verificată**: documentul se scrie întâi în aplicație și se
+  verifică, apoi se copiază peste fișier și se citește înapoi; dacă nu iese identic, se pune la loc
+  versiunea de dinainte;
+- **copii de siguranță**: înainte de fiecare suprascriere se păstrează versiunea de dinainte
+  (ultimele 10 pentru fiecare document); ecranul „Copii de siguranță” (pe ecranul principal,
+  lângă Recente) le arată și le poți deschide, salva ca fișier nou, restaura sau șterge;
+- protecție la deschidere: fișierele uriașe sau „bombele” de arhivă (făcute să umple memoria)
+  nu se deschid, cu un mesaj clar în loc de blocare;
 - la salvare se rescriu doar paragrafele modificate; restul documentului rămâne exact ca în original;
 - export ca PDF, cu pagini A4, margini, note de subsol jos pe pagină și numere de pagină.
 - ține apăsat pe orice buton sau opțiune dintr-un meniu ca să vezi o explicație scurtă a ce face.
@@ -65,6 +71,8 @@ Pentru programatori: proiectul e scris în Kotlin, cu Jetpack Compose.
 - `app/src/main/java/com/editordocs/app/core/`: citirea, modificarea și salvarea fișierelor .docx (Kotlin simplu, fără Android);
 - `app/src/main/java/com/editordocs/app/ui/editor/`: afișarea și editarea documentului;
 - `app/src/main/java/com/editordocs/app/pdf/`: afișarea, adnotarea și salvarea PDF-urilor, exportul documentelor ca PDF.
+- `SafeSave.kt` (salvarea verificată), `Backups.kt` (copiile de siguranță);
+- `tools/coretest/`: program de test pentru `core/`, rulat pe calculator (de ex. `gradle -q run --args="safety <folder>"` verifică limitele de siguranță și verificarea salvării).
 
 Fonturile incluse (Liberation, Carlito, Inter) sunt libere, sub licența SIL Open Font License; textele licențelor sunt în `app/src/main/assets/licente/`.
 

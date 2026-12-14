@@ -1,5 +1,8 @@
 package com.editordocs.app.i18n
 
+import com.editordocs.app.SafeSave
+import com.editordocs.app.core.DocxLimits.Companion.MB
+import com.editordocs.app.core.FileLimitException
 import com.editordocs.app.core.StyleNames
 
 /** Textele aplicației în engleză. */
@@ -61,6 +64,8 @@ object EnStrings : Strings {
         override val optionsTip = "Options for this file (for example, remove it from the list)."
         override val removeFromList = "Remove from list"
         override val removeFromListTip = "Removes the file from the recent list only. The file itself stays untouched on your phone."
+        override val backups = "Backups"
+        override val backupsTip = "Backups: the previous versions of documents you overwrote. You can open them, save them elsewhere or restore them."
         override fun today(time: String) = "today, $time"
         override fun yesterday(time: String) = "yesterday, $time"
     }
@@ -326,6 +331,37 @@ object EnStrings : Strings {
         override val fileManager = "File manager"
     }
 
+    override val backups = object : BackupStrings {
+        override val title = "Backups"
+        override val intro = "Before each overwrite of a document, Documénté keeps its previous version here: " +
+            "the last ${com.editordocs.app.Backups.PER_DOCUMENT} for each document. Backups stay inside the app and are deleted along with it."
+        override val empty = "No backups yet. They appear here after you overwrite a document with “Save”."
+        override fun count(n: Int) = if (n == 1) "1 backup" else "$n backups"
+        override val open = "Open"
+        override val openTip = "Opens the backup in the editor so you can see what it contains. The original document isn't touched; to keep it, “Save” asks for a new location."
+        override val restore = "Restore"
+        override val restoreTip = "Puts the backup back in place of the original document. The document's current version is also kept here, so you can go back."
+        override val saveAs = "Save as…"
+        override val saveAsTip = "Saves the backup as a new file, with the name and location you choose. The original document isn't touched."
+        override val deleteTip = "Permanently deletes this backup from the app. The original document isn't touched."
+        override val deleteAll = "Delete all"
+        override val deleteAllTip = "Permanently deletes all backups. Your documents aren't touched."
+        override val oldCopyNoOriginal = "Backup from an older version of the app: the original document's location is unknown, so you can open it or save it as a new file."
+        override val restoreTitle = "Restore this backup?"
+        override fun restoreText(name: String, time: String) = "“$name” will be replaced with the backup from $time.\n\n" +
+            "The document's current version is kept here as a backup, so you can go back."
+        override val deleteTitle = "Delete this backup?"
+        override fun deleteText(time: String) = "The backup from $time will be permanently deleted. The original document isn't touched."
+        override val deleteAllTitle = "Delete all backups?"
+        override val deleteAllText = "All backups will be permanently deleted. Your documents aren't touched."
+        override fun restored(name: String) = "“$name” was restored."
+        override fun restoreFailed(error: String) = "Couldn't restore: $error"
+        override val restoreNoAccess = "The app is no longer allowed to write to the original document (maybe it was moved). Use “Save as…” and choose its location."
+        override fun saved(name: String) = "Backup saved: $name"
+        override fun saveFailed(error: String) = "Couldn't save the backup: $error"
+        override fun copyBaseName(base: String, time: String) = "$base (backup $time)"
+    }
+
     override val errors = object : ErrorStrings {
         override val fileGone = "The file no longer exists, or the app no longer has access to it."
         override val noPermission = "The app isn't allowed to use this file. Open it again with “Open”."
@@ -335,6 +371,28 @@ object EnStrings : Strings {
         override fun unexpected(detail: String) = "Unexpected error ($detail)."
         override val cannotOpen = "The file couldn't be opened."
         override val cannotWrite = "The file couldn't be written."
+        override fun limit(reason: FileLimitException.Reason, limit: Long) = when (reason) {
+            FileLimitException.Reason.FILE_TOO_LARGE ->
+                "The file is larger than ${limit / MB} MB: too large to open safely on the phone."
+            FileLimitException.Reason.TOO_MANY_PARTS ->
+                "The document contains more than $limit internal files. It looks damaged or built to crash apps, so it wasn't opened."
+            FileLimitException.Reason.PART_TOO_LARGE ->
+                "A part of the document (the text or an image) would take more than ${limit / MB} MB of memory: too much for this phone."
+            FileLimitException.Reason.TOTAL_TOO_LARGE ->
+                "The document would take more than ${limit / MB} MB of memory: too much for this phone."
+            FileLimitException.Reason.SUSPICIOUS_COMPRESSION ->
+                "The document looks built to fill the phone's memory (a “zip bomb”: it unpacks to hundreds of times its size). It wasn't opened, for safety."
+        }
+        override fun saveCheck(failure: SafeSave.Failure) = when (failure) {
+            SafeSave.Failure.NOT_TOUCHED ->
+                "the file couldn't be prepared correctly. The file on your phone wasn't touched, and your changes are still here."
+            SafeSave.Failure.RESTORED ->
+                "the file didn't come out identical, so the previous version was put back. Your changes are still here: try again or use “Save as…”."
+            SafeSave.Failure.NOT_RESTORED ->
+                "the file didn't come out identical and the previous version couldn't be put back. You'll find it in Backups (on the home screen). Your changes are still here: use “Save as…”."
+            SafeSave.Failure.NEW_FILE_BAD ->
+                "the new file didn't come out identical. Your changes are still here: try again or choose another location."
+        }
     }
 
     override val guideTitle = "User guide"
@@ -355,6 +413,7 @@ object EnStrings : Strings {
             listOf(
                 "• Tap a file under Recent to open it again.",
                 "• ⋮ next to a file → “Remove from list” (the file isn't deleted from your phone).",
+                "• “Backups” (right of the Recent heading): the previous versions of documents you overwrote.",
                 "• If a file was moved or deleted, the app tells you and removes it from the list.",
                 "• ⓘ → About: version, contact and support. ? → this guide.",
                 "• The language button (文A) changes the app's language: Romanian or English. The change shows right away and is remembered next time.",
@@ -432,7 +491,8 @@ object EnStrings : Strings {
                 "• 💾 Save writes over the open file. First it asks whether to overwrite the original or save it as a copy.",
                 "• The “Don't ask again for this document” checkbox stops the question until you close the document.",
                 "• ⋮ → “Save as…” creates a new file, with the name and location you choose.",
-                "• Backup: before the first overwrite, the app keeps an internal copy of the original (the last 10).",
+                "• Backups: before each overwrite, the app keeps the document's previous version (the last 10 for each document). Find them on the home screen under “Backups”, where you can open, save as a new file, restore or delete them.",
+                "• Verified saving: the document is first written inside the app and checked, then copied over the file, which is read back to make sure it came out identical. If something goes wrong, the previous version is put back and your changes stay in the app.",
                 "• Automatic draft: a few seconds after each change, the app keeps a draft. If the phone closes the app before you save, the next time it starts it asks whether you want to recover your changes.",
                 "• At the top, under the name, you see the status: “Unsaved changes”, “Saving…” or “Saved ✓”.",
                 "• Saving changes only the edited paragraphs; the rest of the document stays exactly as in the original.",
@@ -474,6 +534,7 @@ object EnStrings : Strings {
             listOf(
                 "The app has no internet access: your files don't go anywhere.",
                 "The draft and the backups are kept in the app's internal storage and are deleted along with it.",
+                "Very large or “poisoned” files (made to fill the phone's memory) aren't opened: the app tells you why instead of freezing.",
                 "If the app stops because of an error, it shows you the report the next time it starts; you can copy it and send it by email (About → Send an email).",
             ),
         ),

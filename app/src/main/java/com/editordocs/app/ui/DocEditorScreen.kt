@@ -1,7 +1,6 @@
 package com.editordocs.app.ui
 
 import com.editordocs.app.i18n.S
-import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,7 +53,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.editordocs.app.Drafts
+import com.editordocs.app.Backups
 import com.editordocs.app.FileUtils
+import com.editordocs.app.SafeSave
 import com.editordocs.app.core.Toc
 import com.editordocs.app.core.DocxDocument
 import com.editordocs.app.pdf.DocPdfExporter
@@ -68,15 +69,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private enum class SaveState { IDLE, SAVING, SAVED }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recoverDraft: Boolean = false) {
+fun DocEditorScreen(
+    uri: Uri?,
+    initialName: String,
+    onClose: () -> Unit,
+    recoverDraft: Boolean = false,
+    /** Deschidem o copie (ex. o copie de siguranță): „Salvează” cere mereu un loc nou. */
+    asCopy: Boolean = false,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -86,8 +91,9 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
     var controller by remember { mutableStateOf<EditorController?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     // Unde salvează „Salvează”: fișierul deschis (dacă telefonul ne lasă să scriem în el).
-    var saveUri by remember { mutableStateOf(uri) }
-    var backupDone by remember { mutableStateOf(false) }
+    var saveUri by remember { mutableStateOf(if (asCopy) null else uri) }
+    // Am suprascris deja originalul? Atunci copia de la deschidere nu mai e versiunea de pe disc.
+    var savedOverOriginal by remember { mutableStateOf(false) }
     var saveState by remember { mutableStateOf(SaveState.IDLE) }
     var exporting by remember { mutableStateOf(false) }
     var tocBusy by remember { mutableStateOf(false) }
@@ -116,21 +122,19 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                     originalCopy.delete()
                     if (uri != null) {
                         try {
-                            FileUtils.openIn(context, uri).use { input -> originalCopy.outputStream().use { input.copyTo(it) } }
+                            FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, originalCopy) }
                         } catch (_: Exception) {
                             originalCopy.delete()
                         }
                     }
                     val opened = File(context.cacheDir, "ciorna_deschisa.docx")
                     Drafts.file(context).copyTo(opened, overwrite = true)
-                    DocxDocument.open(opened).also { it.savedRevision = -1 }
+                    DocxDocument.open(opened, FileUtils.docxLimits()).also { it.savedRevision = -1 }
                 } else if (uri == null) {
                     DocxDocument.createNew()
                 } else {
-                    FileUtils.openIn(context, uri).use { input ->
-                        originalCopy.outputStream().use { input.copyTo(it) }
-                    }
-                    DocxDocument.open(originalCopy)
+                    FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, originalCopy) }
+                    DocxDocument.open(originalCopy, FileUtils.docxLimits())
                 }
             }
             controller = EditorController(doc, scope)
@@ -182,18 +186,28 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    if (!isSaveAs && target == uri && !backupDone && originalCopy.exists()) {
-                        makeBackup(context, originalCopy, name)
-                    }
-                    // Scriem întâi într-un fișier temporar, apoi îl copiem peste destinație.
+                    // 1. Scriem documentul într-un fișier temporar și verificăm că e identic cu ce trebuia scris.
                     val tmp = File(context.cacheDir, "salvare.docx")
-                    tmp.outputStream().buffered().use { job.writeTo(it) }
-                    FileUtils.openOut(context, target).use { out ->
-                        tmp.inputStream().use { it.copyTo(out) }
+                    try {
+                        SafeSave.writeLocal(tmp) { job.writeTo(it) }
+                        job.verify(tmp)
+                    } catch (e: Exception) {
+                        tmp.delete()
+                        throw SafeSave.SaveException(SafeSave.Failure.NOT_TOUCHED, e)
                     }
-                    tmp.delete()
+                    // 2. Înainte de suprascriere păstrăm versiunea de acum a fișierului (copie de siguranță).
+                    val previous = if (isSaveAs) null else Backups.beforeOverwrite(
+                        context, target, name,
+                        fallback = originalCopy.takeIf { target == uri && !savedOverOriginal },
+                    )
+                    // 3. Copiem peste destinație și verificăm; dacă nu iese, punem la loc versiunea de dinainte.
+                    try {
+                        SafeSave.replace(context, tmp, target, previous)
+                    } finally {
+                        tmp.delete()
+                    }
                 }
-                if (!isSaveAs && target == uri) backupDone = true
+                if (target == uri) savedOverOriginal = true
                 ctl.doc.markSaved(job)
                 ctl.bump()
                 saveUri = target
@@ -212,7 +226,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
             } catch (e: Throwable) {
                 saveState = SaveState.IDLE
                 closeAfterSave = false
-                if (!isSaveAs && target == saveUri) {
+                if (!isSaveAs && target == saveUri && e !is SafeSave.SaveException) {
                     // Nu avem voie să scriem în fișierul deschis: cerem alt loc.
                     saveUri = null
                     snackbar.showSnackbar(S.editor.cannotWriteOriginal)
@@ -243,7 +257,13 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                     // Așezarea în pagini și desenul rulează în fundal, pe copia făcută mai sus.
                     val bytes = withContext(Dispatchers.Default) { DocPdfExporter.export(context, snap) }
                     withContext(Dispatchers.IO) {
-                        FileUtils.openOut(context, target).use { it.write(bytes) }
+                        val tmp = File(context.cacheDir, "export.pdf")
+                        try {
+                            SafeSave.writeLocal(tmp) { it.write(bytes) }
+                            SafeSave.replace(context, tmp, target, previous = null)
+                        } finally {
+                            tmp.delete()
+                        }
                     }
                     snackbar.showSnackbar(S.editor.pdfCreated(FileUtils.displayName(context, target)))
                 } catch (e: Throwable) {
@@ -525,15 +545,6 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
             },
         )
     }
-}
-
-/** Păstrează o copie a fișierului original înainte să fie suprascris prima dată (ultimele 10). */
-private fun makeBackup(context: Context, original: File, name: String) {
-    val dir = File(context.filesDir, "copii_de_siguranta").apply { mkdirs() }
-    val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(Date())
-    val safe = FileUtils.baseName(name).replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").take(60)
-    original.copyTo(File(dir, "${safe}_$stamp.docx"), overwrite = true)
-    dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(10)?.forEach { it.delete() }
 }
 
 /** Rezultatul actualizării cuprinsului, pentru fereastra de după. */

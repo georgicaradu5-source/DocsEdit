@@ -1,5 +1,7 @@
 package com.editordocs.app.i18n
 
+import com.editordocs.app.SafeSave
+import com.editordocs.app.core.FileLimitException
 import com.editordocs.app.core.StyleNames
 
 /**
@@ -20,6 +22,7 @@ interface Strings {
     val stats: StatsStrings
     val pdf: PdfStrings
     val files: FileStrings
+    val backups: BackupStrings
     val errors: ErrorStrings
 
     /** Numele stilurilor cunoscute din Word (Titlu 1 / Heading 1…). */
@@ -84,6 +87,8 @@ interface HomeStrings {
     val optionsTip: String
     val removeFromList: String
     val removeFromListTip: String
+    val backups: String
+    val backupsTip: String
     fun today(time: String): String
     fun yesterday(time: String): String
 }
@@ -328,4 +333,39 @@ interface ErrorStrings {
     fun unexpected(detail: String): String
     val cannotOpen: String
     val cannotWrite: String
+    /** Fișierul depășește o limită de siguranță; [limit] e în octeți, număr de părți sau raport, după [reason]. */
+    fun limit(reason: FileLimitException.Reason, limit: Long): String
+    /** Salvarea n-a ieșit identică; spune ce s-a întâmplat cu fișierul. */
+    fun saveCheck(failure: SafeSave.Failure): String
+}
+
+/** Ecranul „Copii de siguranță”. */
+interface BackupStrings {
+    val title: String
+    val intro: String
+    val empty: String
+    fun count(n: Int): String
+    val open: String
+    val openTip: String
+    val restore: String
+    val restoreTip: String
+    val saveAs: String
+    val saveAsTip: String
+    val deleteTip: String
+    val deleteAll: String
+    val deleteAllTip: String
+    val oldCopyNoOriginal: String
+    val restoreTitle: String
+    fun restoreText(name: String, time: String): String
+    val deleteTitle: String
+    fun deleteText(time: String): String
+    val deleteAllTitle: String
+    val deleteAllText: String
+    fun restored(name: String): String
+    fun restoreFailed(error: String): String
+    val restoreNoAccess: String
+    fun saved(name: String): String
+    fun saveFailed(error: String): String
+    /** Numele propus când salvezi sau deschizi o copie: „Lucrare (copie 14 dec. 2026, 15.30)”. */
+    fun copyBaseName(base: String, time: String): String
 }

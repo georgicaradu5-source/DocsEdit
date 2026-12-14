@@ -1,5 +1,8 @@
 package com.editordocs.app.i18n
 
+import com.editordocs.app.SafeSave
+import com.editordocs.app.core.DocxLimits.Companion.MB
+import com.editordocs.app.core.FileLimitException
 import com.editordocs.app.core.StyleNames
 
 /** Textele aplicației în română. */
@@ -61,6 +64,8 @@ object RoStrings : Strings {
         override val optionsTip = "Opțiuni pentru acest fișier (de exemplu, scoate-l din listă)."
         override val removeFromList = "Scoate din listă"
         override val removeFromListTip = "Scoate fișierul doar din lista de recente. Fișierul în sine rămâne neatins pe telefon."
+        override val backups = "Copii de siguranță"
+        override val backupsTip = "Copii de siguranță: versiunile de dinainte ale documentelor pe care le-ai suprascris. Le poți deschide, salva în altă parte sau restaura."
         override fun today(time: String) = "azi, $time"
         override fun yesterday(time: String) = "ieri, $time"
     }
@@ -326,6 +331,41 @@ object RoStrings : Strings {
         override val fileManager = "Manager de fișiere"
     }
 
+    override val backups = object : BackupStrings {
+        override val title = "Copii de siguranță"
+        override val intro = "Înainte de fiecare suprascriere a unui document, Documénté păstrează aici versiunea lui de dinainte: " +
+            "ultimele ${com.editordocs.app.Backups.PER_DOCUMENT} pentru fiecare document. Copiile stau doar în aplicație și se șterg odată cu ea."
+        override val empty = "Nu există încă nicio copie. Apar aici după ce suprascrii un document cu „Salvează”."
+        override fun count(n: Int) = when {
+            n == 1 -> "o copie"
+            n % 100 in 1..19 -> "$n copii"
+            else -> "$n de copii"
+        }
+        override val open = "Deschide"
+        override val openTip = "Deschide copia în editor, ca să vezi ce conține. Documentul original nu e atins; dacă vrei s-o păstrezi, „Salvează” îți cere un loc nou."
+        override val restore = "Restaurează"
+        override val restoreTip = "Pune copia înapoi în locul documentului original. Versiunea de acum a documentului se păstrează și ea aici, ca să poți reveni."
+        override val saveAs = "Salvează ca…"
+        override val saveAsTip = "Salvează copia ca fișier nou, cu numele și în locul pe care le alegi. Documentul original nu e atins."
+        override val deleteTip = "Șterge definitiv această copie din aplicație. Documentul original nu e atins."
+        override val deleteAll = "Șterge toate"
+        override val deleteAllTip = "Șterge definitiv toate copiile de siguranță. Documentele tale nu sunt atinse."
+        override val oldCopyNoOriginal = "Copie dintr-o versiune mai veche a aplicației: nu știu unde e documentul original, deci o poți deschide sau salva ca fișier nou."
+        override val restoreTitle = "Restaurezi copia?"
+        override fun restoreText(name: String, time: String) = "„$name” va fi înlocuit cu copia din $time.\n\n" +
+            "Versiunea de acum a documentului se păstrează aici, ca o copie de siguranță, ca să poți reveni."
+        override val deleteTitle = "Ștergi copia?"
+        override fun deleteText(time: String) = "Copia din $time va fi ștearsă definitiv. Documentul original nu e atins."
+        override val deleteAllTitle = "Ștergi toate copiile?"
+        override val deleteAllText = "Toate copiile de siguranță vor fi șterse definitiv. Documentele tale nu sunt atinse."
+        override fun restored(name: String) = "„$name” a fost restaurat."
+        override fun restoreFailed(error: String) = "Nu am putut restaura: $error"
+        override val restoreNoAccess = "Nu mai am voie să scriu în documentul original (poate a fost mutat). Folosește „Salvează ca…” și alege locul lui."
+        override fun saved(name: String) = "Copie salvată: $name"
+        override fun saveFailed(error: String) = "Nu am putut salva copia: $error"
+        override fun copyBaseName(base: String, time: String) = "$base (copie $time)"
+    }
+
     override val errors = object : ErrorStrings {
         override val fileGone = "Fișierul nu mai există sau aplicația nu mai are acces la el."
         override val noPermission = "Aplicația nu are voie să folosească acest fișier. Deschide-l din nou cu „Deschide”."
@@ -335,6 +375,28 @@ object RoStrings : Strings {
         override fun unexpected(detail: String) = "Eroare neașteptată ($detail)."
         override val cannotOpen = "Fișierul nu a putut fi deschis."
         override val cannotWrite = "Fișierul nu a putut fi scris."
+        override fun limit(reason: FileLimitException.Reason, limit: Long) = when (reason) {
+            FileLimitException.Reason.FILE_TOO_LARGE ->
+                "Fișierul are peste ${limit / MB} MB: e prea mare ca să-l deschid în siguranță pe telefon."
+            FileLimitException.Reason.TOO_MANY_PARTS ->
+                "Documentul conține peste $limit de fișiere interne. Pare deteriorat sau construit ca să blocheze aplicațiile, așa că nu l-am deschis."
+            FileLimitException.Reason.PART_TOO_LARGE ->
+                "O parte a documentului (textul sau o imagine) ar ocupa peste ${limit / MB} MB în memorie: prea mult pentru acest telefon."
+            FileLimitException.Reason.TOTAL_TOO_LARGE ->
+                "Documentul ar ocupa peste ${limit / MB} MB în memorie: prea mult pentru acest telefon."
+            FileLimitException.Reason.SUSPICIOUS_COMPRESSION ->
+                "Documentul pare făcut ca să umple memoria telefonului (o „bombă” de arhivă: se despachetează de sute de ori mai mare). Nu l-am deschis, pentru siguranță."
+        }
+        override fun saveCheck(failure: SafeSave.Failure) = when (failure) {
+            SafeSave.Failure.NOT_TOUCHED ->
+                "nu am putut pregăti fișierul corect. Fișierul de pe telefon nu a fost atins, iar modificările tale sunt încă aici."
+            SafeSave.Failure.RESTORED ->
+                "fișierul nu a ieșit identic, așa că am pus la loc versiunea de dinainte. Modificările tale sunt încă aici: încearcă din nou sau folosește „Salvează ca…”."
+            SafeSave.Failure.NOT_RESTORED ->
+                "fișierul nu a ieșit identic și nu am putut pune la loc versiunea de dinainte. O găsești în Copii de siguranță (pe ecranul principal). Modificările tale sunt încă aici: folosește „Salvează ca…”."
+            SafeSave.Failure.NEW_FILE_BAD ->
+                "fișierul nou nu a ieșit identic. Modificările tale sunt încă aici: încearcă din nou sau alege alt loc."
+        }
     }
 
     override val guideTitle = "Ghid de utilizare"
@@ -355,6 +417,7 @@ object RoStrings : Strings {
             listOf(
                 "• Atinge un fișier din Recente ca să-l deschizi din nou.",
                 "• ⋮ de lângă fișier → „Scoate din listă” (fișierul nu se șterge din telefon).",
+                "• „Copii de siguranță” (în dreapta titlului Recente): versiunile de dinainte ale documentelor pe care le-ai suprascris.",
                 "• Dacă un fișier a fost mutat sau șters, aplicația îți spune și îl scoate din listă.",
                 "• ⓘ → Despre: versiunea, contact și susținere. ? → acest ghid.",
                 "• Butonul de limbă (文A) schimbă limba aplicației: română sau engleză. Schimbarea se vede imediat și rămâne și data viitoare.",
@@ -432,7 +495,8 @@ object RoStrings : Strings {
                 "• 💾 Salvează scrie peste fișierul deschis. Înainte, te întreabă dacă suprascrii originalul sau îl salvezi ca altă copie.",
                 "• Bifa „Nu mai întreba pentru acest document” oprește întrebarea până închizi documentul.",
                 "• ⋮ → „Salvează ca…” creează un fișier nou, cu numele și locul alese de tine.",
-                "• Copie de siguranță: înainte de prima suprascriere, aplicația păstrează intern o copie a originalului (ultimele 10).",
+                "• Copii de siguranță: înainte de fiecare suprascriere, aplicația păstrează versiunea de dinainte a documentului (ultimele 10 pentru fiecare document). Le găsești pe ecranul principal, la „Copii de siguranță”, unde le poți deschide, salva ca fișier nou, restaura sau șterge.",
+                "• Salvare verificată: documentul se scrie întâi în aplicație și se verifică, abia apoi se copiază peste fișier, care e citit înapoi ca să fie sigur că a ieșit identic. Dacă ceva nu iese bine, versiunea de dinainte e pusă la loc, iar modificările tale rămân în aplicație.",
                 "• Ciornă automată: la câteva secunde după fiecare modificare, aplicația ține o ciornă. Dacă telefonul închide aplicația înainte să salvezi, la următoarea pornire te întreabă dacă vrei să recuperezi modificările.",
                 "• Sus, sub nume, vezi starea: „Modificări nesalvate”, „Se salvează…” sau „Salvat ✓”.",
                 "• Salvarea schimbă doar paragrafele modificate; restul documentului rămâne exact ca în original.",
@@ -474,6 +538,7 @@ object RoStrings : Strings {
             listOf(
                 "Aplicația nu are acces la internet: fișierele tale nu pleacă nicăieri.",
                 "Ciorna și copiile de siguranță stau în memoria internă a aplicației și se șterg odată cu ea.",
+                "Fișierele foarte mari sau „otrăvite” (făcute să umple memoria telefonului) nu se deschid: aplicația spune de ce, în loc să se blocheze.",
                 "Dacă aplicația se oprește din cauza unei erori, la pornire îți arată raportul; îl poți copia și trimite pe e-mail (Despre → Trimite un e-mail).",
             ),
         ),

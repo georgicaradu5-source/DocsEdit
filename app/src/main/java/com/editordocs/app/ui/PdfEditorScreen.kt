@@ -85,6 +85,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.editordocs.app.FileUtils
+import com.editordocs.app.SafeSave
 import com.editordocs.app.pdf.Mark
 import com.editordocs.app.pdf.PageEdits
 import com.editordocs.app.pdf.PdfPages
@@ -146,9 +147,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                 // Ștergem copiile vechi, apoi facem o copie nouă.
                 context.cacheDir.listFiles { f -> f.name.startsWith("editare-") }?.forEach { it.delete() }
                 val file = File(context.cacheDir, "editare-${System.currentTimeMillis()}.pdf")
-                FileUtils.openIn(context, uri).use { input ->
-                    file.outputStream().use { input.copyTo(it) }
-                }
+                FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, file) }
                 file to PdfPages(file)
             }
             source = opened.first
@@ -172,8 +171,13 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    FileUtils.openOut(context, target).use {
-                        PdfSaver.save(context, file, snapshot, it)
+                    // Scriem întâi în aplicație, apoi copiem în locul ales și verificăm că a ieșit identic.
+                    val tmp = File(context.cacheDir, "salvare.pdf")
+                    try {
+                        SafeSave.writeLocal(tmp) { PdfSaver.save(context, file, snapshot, it) }
+                        SafeSave.replace(context, tmp, target, previous = null)
+                    } finally {
+                        tmp.delete()
                     }
                 }
                 dirty = false

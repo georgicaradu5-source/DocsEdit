@@ -2,6 +2,7 @@ package com.editordocs.app.pdf
 
 import android.content.Context
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -27,7 +28,9 @@ object PdfSaver {
 
     fun save(context: Context, source: File, pages: List<PageEdits>, out: OutputStream) {
         PDFBoxResourceLoader.init(context.applicationContext)
-        PDDocument.load(source).use { doc ->
+        // Pentru PDF-uri mari, pdfbox ține o parte din date în fișiere temporare, nu tot în memorie.
+        val memory = MemoryUsageSetting.setupMixed(48L * 1024 * 1024).setTempDir(context.cacheDir)
+        PDDocument.load(source, memory).use { doc ->
             if (doc.isEncrypted) doc.isAllSecurityToBeRemoved = true
 
             val needsFont = pages.any { p -> p.marks.any { it is Mark.Note } }

@@ -102,12 +102,30 @@ class DocxPackage private constructor(
     companion object {
         const val CONTENT_TYPES = "[Content_Types].xml"
 
-        fun open(file: File): DocxPackage {
+        /**
+         * Deschide arhiva cu limitele [limits]. Mărimile le numărăm din datele citite efectiv
+         * (o arhivă „otrăvită” poate minți în antet), iar citirea se oprește imediat ce o limită e depășită.
+         */
+        fun open(file: File, limits: DocxLimits = DocxLimits()): DocxPackage {
+            if (file.length() > limits.maxFileBytes) throw FileLimitException(FileLimitException.Reason.FILE_TOO_LARGE, limits.maxFileBytes)
             val parts = LinkedHashMap<String, ByteArray>()
+            var total = 0L
             ZipFile(file).use { zip ->
+                var count = 0
                 for (entry in zip.entries()) {
                     if (entry.isDirectory) continue
-                    parts[entry.name] = readTolerant(zip.getInputStream(entry))
+                    if (++count > limits.maxParts) throw FileLimitException(FileLimitException.Reason.TOO_MANY_PARTS, limits.maxParts.toLong())
+                    val partLimit = if (isXml(entry.name)) limits.maxXmlPartBytes else limits.maxPartBytes
+                    val bytes = readTolerant(zip.getInputStream(entry)) { read ->
+                        if (read > partLimit) throw FileLimitException(FileLimitException.Reason.PART_TOO_LARGE, partLimit)
+                        if (total + read > limits.maxTotalBytes) throw FileLimitException(FileLimitException.Reason.TOTAL_TOO_LARGE, limits.maxTotalBytes)
+                        val packed = entry.compressedSize
+                        if (read > limits.ratioCheckFromBytes && packed > 0 && read / packed > limits.maxRatio) {
+                            throw FileLimitException(FileLimitException.Reason.SUSPICIOUS_COMPRESSION, limits.maxRatio.toLong())
+                        }
+                    }
+                    total += bytes.size
+                    parts[entry.name] = bytes
                 }
             }
             if (parts["word/document.xml"] == null && parts["_rels/.rels"] == null) {
@@ -116,20 +134,51 @@ class DocxPackage private constructor(
             return DocxPackage(parts)
         }
 
+        /**
+         * Verifică un fișier tocmai scris: se deschide ca arhivă, sumele de control (CRC) sunt corecte
+         * și conține exact părțile din [expected], cu aceiași octeți. Altfel aruncă [SaveCheckException].
+         */
+        fun verifyWritten(file: File, expected: DocxPackage) {
+            val seen = HashSet<String>()
+            try {
+                ZipFile(file).use { zip ->
+                    for (entry in zip.entries()) {
+                        if (entry.isDirectory) continue
+                        val want = expected.parts[entry.name] ?: throw SaveCheckException("parte în plus: ${entry.name}")
+                        val got = zip.getInputStream(entry).use { it.readBytes() } // aici un CRC greșit aruncă eroare
+                        if (!got.contentEquals(want)) throw SaveCheckException("parte diferită: ${entry.name}")
+                        seen.add(entry.name)
+                    }
+                }
+            } catch (e: ZipException) {
+                throw SaveCheckException("arhivă deteriorată: ${e.message}")
+            }
+            val missing = expected.parts.keys - seen
+            if (missing.isNotEmpty()) throw SaveCheckException("lipsesc părți: ${missing.take(3)}")
+        }
+
+        private fun isXml(name: String): Boolean {
+            val n = name.lowercase()
+            return n.endsWith(".xml") || n.endsWith(".rels")
+        }
+
         fun fromParts(parts: LinkedHashMap<String, ByteArray>) = DocxPackage(parts)
 
         /**
          * Citește tot conținutul unei intrări. Dacă suma de control (CRC) e greșită, păstrăm
          * totuși datele citite: altfel un singur fișier deteriorat ar bloca tot documentul.
          */
-        private fun readTolerant(input: InputStream): ByteArray {
+        private fun readTolerant(input: InputStream, check: (Long) -> Unit = {}): ByteArray {
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(64 * 1024)
+            var read = 0L
             try {
                 input.use {
                     while (true) {
                         val n = it.read(buffer)
                         if (n < 0) break
+                        read += n
+                        check(read)
                         out.write(buffer, 0, n)
                     }
                 }
@@ -162,3 +211,37 @@ class DocxPackage private constructor(
 
 /** Fișierul nu e un document Word valid. Mesajul e pentru jurnal; aplicația arată propriul mesaj, în limba aleasă. */
 class InvalidDocxException(message: String) : IllegalArgumentException(message)
+
+/**
+ * Limitele la deschiderea unui .docx, ca un fișier uriaș sau o „bombă” de arhivă (câțiva KB care se
+ * despachetează în gigaocteți) să nu blocheze telefonul. Valorile implicite sunt pentru teste;
+ * aplicația le calculează după memoria telefonului.
+ */
+data class DocxLimits(
+    /** Mărimea fișierului .docx (comprimat). */
+    val maxFileBytes: Long = 300L * MB,
+    /** Numărul de fișiere din arhivă (un document obișnuit are 10–100). */
+    val maxParts: Int = 10_000,
+    /** Mărimea despachetată a unei părți oarecare (ex. o imagine). */
+    val maxPartBytes: Long = 200L * MB,
+    /** Mărimea despachetată a unei părți XML (textul documentului ocupă în memorie de ~10 ori mai mult). */
+    val maxXmlPartBytes: Long = 64L * MB,
+    /** Mărimea despachetată a tuturor părților la un loc. */
+    val maxTotalBytes: Long = 400L * MB,
+    /** De câte ori poate fi mai mare o parte despachetată decât comprimată (XML-ul obișnuit: 5–20). */
+    val maxRatio: Int = 200,
+    /** Raportul îl verificăm doar la părțile mai mari decât atât. */
+    val ratioCheckFromBytes: Long = 4L * MB,
+) {
+    companion object {
+        const val MB = 1024L * 1024L
+    }
+}
+
+/** Un fișier depășește o limită de siguranță. [limit] e în octeți (sau număr de părți / raport, după [reason]). */
+class FileLimitException(val reason: Reason, val limit: Long) : RuntimeException("$reason (limita: $limit)") {
+    enum class Reason { FILE_TOO_LARGE, TOO_MANY_PARTS, PART_TOO_LARGE, TOTAL_TOO_LARGE, SUSPICIOUS_COMPRESSION }
+}
+
+/** Fișierul scris nu e identic cu ce trebuia scris. */
+class SaveCheckException(message: String) : java.io.IOException(message)

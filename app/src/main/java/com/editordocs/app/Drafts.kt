@@ -18,10 +18,14 @@ object Drafts {
     fun file(context: Context) = File(dir(context), "ciorna.docx")
     private fun meta(context: Context) = File(dir(context), "ciorna.json")
 
-    /** Scrie ciorna (în fundal). Întâi într-un fișier temporar, ca să nu rămână una pe jumătate. */
+    /**
+     * Scrie ciorna (în fundal). Întâi într-un fișier temporar, pe care îl verificăm, ca să nu rămână
+     * niciodată o ciornă pe jumătate în locul celei bune.
+     */
     fun write(context: Context, job: DocxDocument.SaveJob, uri: Uri?, name: String) {
         val tmp = File(dir(context), "ciorna.tmp")
-        tmp.outputStream().buffered().use { job.writeTo(it) }
+        SafeSave.writeLocal(tmp) { job.writeTo(it) }
+        job.verify(tmp)
         tmp.renameTo(file(context)).let { ok -> if (!ok) { tmp.copyTo(file(context), overwrite = true); tmp.delete() } }
         meta(context).writeText(
             JSONObject()

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -85,8 +86,9 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
     var showExitDialog by remember { mutableStateOf(false) }
     var closeAfterSave by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    // Întrebăm o dată, înainte de prima suprascriere a fișierului original.
+    // Înainte de fiecare suprascriere a fișierului original întrebăm, dacă nu ai cerut altfel.
     var overwriteConfirmed by remember { mutableStateOf(false) }
+    var dontAskAgain by remember { mutableStateOf(false) }
     var askOverwrite by remember { mutableStateOf(false) }
 
     // Fișierul original copiat în aplicație (pentru copia de siguranță).
@@ -316,28 +318,35 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
             },
             title = { Text("Suprascrii fișierul original?") },
             text = {
-                Text(
-                    "„$name” va fi înlocuit cu versiunea modificată.\n\n" +
-                        "Poți salva în schimb o copie, iar originalul rămâne neatins."
-                )
+                Column {
+                    Text(
+                        "„$name” va fi înlocuit cu versiunea modificată.\n\n" +
+                            "Cu „Salvează ca…” alegi alt nume sau alt loc, iar originalul rămâne neatins."
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) {
+                        Checkbox(checked = dontAskAgain, onCheckedChange = { dontAskAgain = it })
+                        Text("Nu mai întreba pentru acest document", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    askOverwrite = false
-                    overwriteConfirmed = true
-                    saveUri?.let { writeTo(it, isSaveAs = false) }
-                }) { Text("Suprascrie") }
-            },
-            dismissButton = {
-                Row {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = {
+                        askOverwrite = false
+                        if (dontAskAgain) overwriteConfirmed = true
+                        saveUri?.let { writeTo(it, isSaveAs = false) }
+                    }) { Text("Suprascrie originalul") }
+                    TextButton(onClick = {
+                        askOverwrite = false
+                        saveAsLauncher.launch(FileUtils.baseName(name) + " (copie).docx")
+                    }) { Text("Salvează ca…") }
                     TextButton(onClick = {
                         askOverwrite = false
                         closeAfterSave = false
                     }) { Text("Anulează") }
-                    TextButton(onClick = {
-                        askOverwrite = false
-                        saveAsLauncher.launch(FileUtils.baseName(name) + " (copie).docx")
-                    }) { Text("Salvează copie") }
                 }
             },
         )

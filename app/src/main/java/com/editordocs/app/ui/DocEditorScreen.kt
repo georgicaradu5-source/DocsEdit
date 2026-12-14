@@ -58,6 +58,7 @@ import com.editordocs.app.ui.editor.DocumentView
 import com.editordocs.app.ui.editor.EditorController
 import com.editordocs.app.ui.editor.FormatToolbar
 import com.editordocs.app.ui.editor.FindReplaceBar
+import com.editordocs.app.ui.editor.StatsDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -89,6 +90,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
     var closeAfterSave by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
+    var statsOpen by remember { mutableStateOf(false) }
     // Înainte de fiecare suprascriere a fișierului original întrebăm, dacă nu ai cerut altfel.
     var overwriteConfirmed by remember { mutableStateOf(false) }
     var dontAskAgain by remember { mutableStateOf(false) }
@@ -324,6 +326,16 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text("Statistici") },
+                                enabled = c != null,
+                                onClick = {
+                                    menuOpen = false
+                                    // Paragraful în lucru se închide, ca numărătoarea să fie la zi.
+                                    c?.finishEditing()
+                                    statsOpen = true
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Salvează ca…") },
                                 enabled = c != null,
                                 onClick = {
@@ -397,6 +409,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
             }
         }
     }
+
+    if (statsOpen && c != null) StatsDialog(c, onDismiss = { statsOpen = false })
 
     if (askOverwrite) {
         AlertDialog(

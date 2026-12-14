@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
 import com.editordocs.app.ui.AboutScreen
+import com.editordocs.app.ui.GuideScreen
 import com.editordocs.app.ui.AppTheme
 import com.editordocs.app.ui.SplashScreen
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,7 @@ sealed interface Screen {
     data object Home : Screen
     data class Doc(val uri: Uri?, val name: String, val recover: Boolean = false) : Screen
     data object About : Screen
+    data object Guide : Screen
     data class Pdf(val uri: Uri, val name: String) : Screen
 }
 
@@ -109,8 +111,10 @@ private fun App(incoming: MutableState<Uri?>) {
                 onNewDocument = { screen = Screen.Doc(null, "Document nou.docx") },
                 onOpenFile = { open(it) },
                 onAbout = { screen = Screen.About },
+                onGuide = { screen = Screen.Guide },
             )
-            Screen.About -> AboutScreen(onBack = { screen = Screen.Home })
+            Screen.About -> AboutScreen(onBack = { screen = Screen.Home }, onGuide = { screen = Screen.Guide })
+            Screen.Guide -> GuideScreen(onBack = { screen = Screen.Home })
             is Screen.Doc -> DocEditorScreen(
                 uri = s.uri,
                 initialName = s.name,

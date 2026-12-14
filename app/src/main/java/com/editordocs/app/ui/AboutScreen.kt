@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -72,7 +73,7 @@ private val Licenses = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
     val context = LocalContext.current
     val version = remember { appVersion(context) }
     var licenseText by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -108,6 +109,14 @@ fun AboutScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            Section(
+                icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                title = "Ghid de utilizare",
+                text = "Cum funcționează fiecare parte a aplicației: editarea, formatarea, notele de subsol, căutarea, salvarea, PDF-urile.",
+            ) {
+                Button(onClick = onGuide) { Text("Deschide ghidul") }
             }
 
             Section(

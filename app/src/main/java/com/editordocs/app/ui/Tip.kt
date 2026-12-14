@@ -16,14 +16,13 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Când ții apăsat pe [content], apare o căsuță mică cu [text] (nu o fereastră).
- * Textele scurte dispar singure; cele lungi rămân până atingi în altă parte și se pot derula.
+ * Căsuța rămâne până atingi în altă parte; dacă textul e lung, se poate derula.
  * Pentru textele de mai jos (Tips) se arată descrierea lungă.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Tip(text: String, content: @Composable () -> Unit) {
     val full = Tips[text] ?: text
-    val long = full.length > 60
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = {
@@ -33,7 +32,7 @@ fun Tip(text: String, content: @Composable () -> Unit) {
                 }
             }
         },
-        state = rememberTooltipState(isPersistent = long),
+        state = rememberTooltipState(isPersistent = true),
     ) {
         content()
     }
@@ -46,7 +45,6 @@ private val Tips = mapOf(
     "Anulează" to "Anulează ultima modificare. Poți apăsa de mai multe ori.",
     "Refă" to "Refă modificarea pe care tocmai ai anulat-o.",
     "Salvează" to "Salvează documentul. Dacă e fișierul original, te întreb înainte să-l suprascriu (sau îl poți salva ca altă copie).",
-    "Mai multe" to "Mai multe: Caută și înlocuiește, Salvează ca…, zoom normal și Exportă ca PDF.",
     // Bara de formatare
     "Îngroșat" to "Îngroșat (bold): litere mai groase. Selectează textul înainte, sau apasă și apoi scrie.",
     "Cursiv" to "Cursiv (italic): litere înclinate.",
@@ -73,6 +71,8 @@ private val Tips = mapOf(
     "Mărește retragerea" to "Mută paragraful mai spre dreapta. Într-o listă, coboară un nivel (sub-punct).",
     "Spațiere între rânduri" to "Distanța dintre rândurile paragrafului: 1,0 · 1,15 · 1,5 · 2,0…",
     "Pagină nouă" to "Paragraful începe mereu pe o pagină nouă (de exemplu la un capitol nou).",
+    "Pagină standard" to "Pagina standard are 1.800 de caractere cu spații. E o normă folosită la traduceri și uneori la lucrări, ca să compari lungimea textelor indiferent de font și margini.",
+    "Mai multe" to "Mai multe: Caută și înlocuiește, Statistici, Salvează ca…, zoom normal, Exportă ca PDF.",
     // Caută și înlocuiește
     "Rezultatul anterior" to "Rezultatul anterior.",
     "Rezultatul următor" to "Rezultatul următor.",
@@ -92,6 +92,7 @@ private val Tips = mapOf(
     "Salvează PDF" to "Salvează PDF-ul modificat ca fișier nou. Originalul rămâne neschimbat.",
     "Șterge pagina" to "Scoate pagina din PDF-ul salvat. Originalul rămâne neschimbat.",
     // Ecranul principal
+    "Ghid de utilizare" to "Ghid de utilizare: cum funcționează fiecare parte a aplicației.",
     "Despre aplicație" to "Despre aplicație: versiunea, contact pentru sugestii și susținere.",
     "Opțiuni" to "Opțiuni pentru acest fișier (de exemplu, scoate-l din listă).",
 )

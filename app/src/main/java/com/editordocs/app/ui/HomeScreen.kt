@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -73,7 +74,7 @@ private val WordBlue = Color(0xFF2B579A)
 private val PdfRed = Color(0xFFC62828)
 
 @Composable
-fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: () -> Unit) {
+fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: () -> Unit, onGuide: () -> Unit) {
     val context = LocalContext.current
     var recents by remember { mutableStateOf(Recents.list(context)) }
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -114,6 +115,11 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: ()
                         modifier = Modifier.size(40.dp),
                     )
                     Spacer(Modifier.weight(1f))
+                    Tip("Ghid de utilizare") {
+                        IconButton(onClick = onGuide) {
+                            Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = "Ghid de utilizare")
+                        }
+                    }
                     Tip("Despre aplicație") {
                         IconButton(onClick = onAbout) {
                             Icon(Icons.Outlined.Info, contentDescription = "Despre aplicație")

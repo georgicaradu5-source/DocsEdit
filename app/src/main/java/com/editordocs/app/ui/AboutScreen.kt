@@ -65,10 +65,10 @@ private val Licenses = listOf(
     License("Inter (fontul aplicației)", "SIL Open Font License 1.1", "licente/inter.txt"),
     License("Liberation Serif / Sans (fonturi pentru documente)", "SIL Open Font License 1.1", "licente/liberation.txt"),
     License("Carlito (înlocuitor pentru Calibri)", "SIL Open Font License 1.1", "licente/carlito.txt"),
-    License("Jetpack Compose, AndroidX", "Apache License 2.0"),
-    License("Compose Rich Editor", "Apache License 2.0"),
-    License("PdfBox-Android", "Apache License 2.0"),
-    License("jsoup", "MIT License"),
+    License("Jetpack Compose, AndroidX", "Apache License 2.0", "licente/apache-2.0.txt"),
+    License("Compose Rich Editor", "Apache License 2.0", "licente/apache-2.0.txt"),
+    License("PdfBox-Android", "Apache License 2.0", "licente/pdfbox-android.txt"),
+    License("jsoup", "MIT License", "licente/jsoup-mit.txt"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,7 +116,7 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
                 title = "Ghid de utilizare",
                 text = "Cum funcționează fiecare parte a aplicației: editarea, formatarea, notele de subsol, căutarea, salvarea, PDF-urile.",
             ) {
-                Button(onClick = onGuide) { Text("Deschide ghidul") }
+                Tip("Deschide ghidul") { Button(onClick = onGuide) { Text("Deschide ghidul") } }
             }
 
             Section(
@@ -124,7 +124,7 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
                 title = "Sugestii și probleme",
                 text = "Ai o idee, ți-ar trebui o funcție sau ai găsit ceva ce nu merge bine? Scrie-mi, citesc tot.",
             ) {
-                Button(onClick = { sendEmail(context, version) }) { Text("Trimite un e-mail") }
+                Tip("Trimite un e-mail") { Button(onClick = { sendEmail(context, version) }) { Text("Trimite un e-mail") } }
                 Text(
                     CONTACT_EMAIL,
                     style = MaterialTheme.typography.bodySmall,
@@ -139,7 +139,7 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
                     title = "Susține aplicația",
                     text = "Documénté e gratuită și fără reclame. Dacă te-a ajutat, îmi poți face cinste cu o cafea. Mulțumesc! ☕",
                 ) {
-                    Button(onClick = { openLink(context, TIP_URL) }) { Text("Fă-mi cinste cu o cafea") }
+                    Tip("Fă-mi cinste cu o cafea") { Button(onClick = { openLink(context, TIP_URL) }) { Text("Fă-mi cinste cu o cafea") } }
                 }
             }
 
@@ -147,6 +147,7 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
             Column {
                 Licenses.forEachIndexed { i, l ->
                     if (i > 0) HorizontalDivider()
+                    Tip("Licența pentru ${l.name}: ${l.license}. Apasă ca să citești textul complet.") {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -166,6 +167,7 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
                     }
                 }
             }

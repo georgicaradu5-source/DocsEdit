@@ -92,6 +92,9 @@ private val Tips = mapOf(
     "Salvează PDF" to "Salvează PDF-ul modificat ca fișier nou. Originalul rămâne neschimbat.",
     "Șterge pagina" to "Scoate pagina din PDF-ul salvat. Originalul rămâne neschimbat.",
     // Ecranul principal
+    "Deschide ghidul" to "Deschide ghidul: cum funcționează fiecare parte a aplicației, pe capitole.",
+    "Trimite un e-mail" to "Deschide aplicația ta de e-mail cu adresa, subiectul și detaliile telefonului deja completate. Tu scrii doar mesajul.",
+    "Fă-mi cinste cu o cafea" to "Deschide pagina Revolut a autorului (revolut.me/georgidmm), unde poți trimite o sumă oricât de mică. Mulțumesc!",
     "Ghid de utilizare" to "Ghid de utilizare: cum funcționează fiecare parte a aplicației.",
     "Despre aplicație" to "Despre aplicație: versiunea, contact pentru sugestii și susținere.",
     "Opțiuni" to "Opțiuni pentru acest fișier (de exemplu, scoate-l din listă).",

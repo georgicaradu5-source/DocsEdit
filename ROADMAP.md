@@ -1,70 +1,216 @@
 # Documénté – roadmap până la lansarea pe Google Play
 
-**Ținta:** aplicația publicată pe Google Play, **gratuită și fără reclame**, apoi conturile sociale
-și campania de adopție.
+**Ținta:** aplicația publicată pe Google Play, **gratuită, fără reclame și fără conturi**. Apoi conturile
+sociale și campania de adopție.
 
 **Versiunea stabilă de acum:** [v0.1.29](https://github.com/georgicaradu5-source/DocsEdit/releases/tag/v0.1.29)
 (Word și PDF, română și engleză, salvare verificată, copii de siguranță).
 
-**Cum se folosește lista:**
-- fiecare punct are un cod (ex. `B1`) și se poate face într-un chat separat, de obicei într-o singură versiune nouă;
-- în chat spui „lucrăm la punctul B1 din ROADMAP.md”;
-- când un punct e gata, se bifează aici (☐ → ☑) și se trece versiunea în care a apărut.
+## Principiile produsului (după ele se decide orice)
 
-Ordinea fazelor contează. În interiorul unei faze, punctele sunt în ordinea recomandată.
+1. **Niciodată nu pierdem munca omului.** Un document stricat înseamnă o recenzie de o stea și un
+   utilizator pierdut pentru totdeauna. Siguranța datelor e înaintea oricărei funcții noi.
+2. **Fidelitate.** Ce nu atingi rămâne exact cum era. Documentul trebuie să se deschidă corect în
+   Word, Google Docs și LibreOffice.
+3. **Confidențialitate reală.** Fără INTERNET, fără conturi, fără analitice, fără reclame. Fișierele
+   nu pleacă din telefon, nici măcar prin backup-uri automate.
+4. **Simplu pentru oricine.** Română și engleză, explicații la apăsare lungă, mesaje de eroare pe înțeles.
+5. **Calitate verificabilă.** Ce se poate testa automat se testează automat (tu testezi doar de pe
+   un singur telefon).
 
-**Mărime:**
-- **S** = câteva ore de lucru;
-- **M** = o zi;
-- **L** = mai multe sesiuni; se împarte în pași, fiecare cu versiunea lui.
+## Cum se folosește lista
+
+- Fiecare punct are un cod (ex. `A2`) și se face într-un chat separat („lucrăm la punctul A2 din ROADMAP.md”).
+- Când e gata, se bifează (☐ → ☑) cu versiunea în care a apărut.
+- Mărimea unui punct:
+  - **S** = câteva ore;
+  - **M** = o zi;
+  - **L** = mai multe sesiuni, împărțite în pași, fiecare cu versiunea lui.
+- **„Tu”** marchează pașii pe care îi faci tu (conturi, decizii, bani, testare pe telefon).
+- Datele și regulile Google de mai jos (termene, cerințe) vin dintr-un raport din 14 dec. 2026.
+  **Se reconfirmă în documentația oficială** când se ajunge la ele: se schimbă des.
+
+### Ce înseamnă „gata” pentru orice punct
+
+- [ ] Merge pe telefon (testat de tine) și nu strică nimic din ce mergea înainte.
+- [ ] Testele automate trec (după A4/A5: și cele noi pentru funcția respectivă).
+- [ ] Fișierul salvat se deschide corect în Word sau Google Docs; ce n-a fost atins rămâne neschimbat.
+- [ ] Orice text nou e în română **și** engleză (`i18n/`), inclusiv căsuțele de la apăsare lungă.
+- [ ] Arată bine:
+  - în tema întunecată;
+  - cu textul telefonului mărit;
+  - pe ecran mic și pe tabletă;
+  - în modul orizontal.
+- [ ] Butoanele noi au descriere pentru TalkBack (cititorul de ecran).
+- [ ] Ghidul din aplicație (RO + EN), `README.md` și `CHANGELOG.md` sunt la zi.
+- [ ] Nicio permisiune nouă. Dacă una pare necesară, **decizi tu** înainte.
 
 ---
 
-## Ce înseamnă „gata” pentru orice punct
+## Ce lipsea din planul anterior (rezumatul analizei)
 
-- Merge pe telefon (testat de tine) și nu strică nimic din ce mergea înainte.
-- Orice text nou e în română **și** engleză (`i18n/`), inclusiv căsuțele de la apăsare lungă.
-- Ghidul din aplicație (RO + EN) și `README.md` descriu funcția nouă.
-- Ce se schimbă în `core/` e verificat cu `tools/coretest` (pe lucrarea de licență, unde se poate).
-- Fișierul salvat se deschide corect în Word sau Google Docs, iar ce n-a fost atins rămâne neschimbat.
-- Aplicația rămâne fără permisiunea INTERNET. Dacă un punct ar cere-o, întâi decizi tu, pentru că
-  schimbă promisiunea „fișierele nu pleacă nicăieri”.
+| # | Ce am trecut cu vederea | De ce contează | Unde se rezolvă |
+|---|---|---|---|
+| 1 | **Backup-ul automat Google e pornit** (`allowBackup="true"`, fără reguli) | Ciorna și copiile de siguranță ale documentelor tale ajung în backup-ul Google Drive. Asta contrazice promisiunea „fișierele nu pleacă nicăieri” și politica de confidențialitate | **A1** |
+| 2 | **`applicationId` (`com.editordocs.app`) e permanent pe Play** | După prima publicare nu se mai poate schimba. Dacă îl vrei altfel, trebuie schimbat **odată cu cheia**: o singură dezinstalare, nu două | **Z1** |
+| 3 | **Fiecare push publică direct „ultima versiune”** | Nu există o diferență între „în lucru” și „stabil”. Un build stricat ajunge la toți cei care descarcă de pe GitHub | **A3** |
+| 4 | **Numerotarea versiunilor** depinde de numărul rulării GitHub | Dacă workflow-ul e refăcut, numărul o ia de la 1, iar Play refuză versiuni „mai mici” | **Z4** |
+| 5 | **Lipsesc testele pe telefon virtual (emulator)** | Tu testezi pe un singur Xiaomi. Un emulator în CI poate deschide, edita și salva un document la fiecare versiune și poate face automat capturile pentru Play | **A5** |
+| 6 | **Lipsește un set de documente de referință** (Word, Google Docs, LibreOffice, WPS, protejate cu parolă, cu modificări urmărite) | Fidelitatea „ca în Word” trebuie dovedită pe documente variate, nu doar pe lucrarea de licență | **A6** |
+| 7 | **Modificările urmărite și documentele protejate** | Editarea unui paragraf cu modificări urmărite poate da rezultate neașteptate. Un .docx protejat cu parolă primește acum mesajul greșit („nu e document valid”) | **A7** |
+| 8 | **PDF-urile „otrăvite”** nu au limite (doar .docx are) | Un PDF construit special poate bloca aplicația | **A8** |
+| 9 | **Biblioteca editorului e versiune de test** (`richeditor-compose 1.0.0-rc13`) | Fără plan de actualizare a bibliotecilor, apar probleme de securitate și de compatibilitate cu Android nou | **A9** |
+| 10 | **Arhitectura pentru selecția pe mai multe paragrafe** | Editorul e construit în jurul unui singur paragraf. B1 fără un plan întâi riscă să strice ce merge | **B0** |
+| 11 | **Accesibilitate, tablete, orientare, tema întunecată** | Raportul pre-launch din Play le semnalează. Android 16 ignoră blocarea orientării pe ecrane mari | **Q1–Q3** |
+| 12 | **Testul închis de 14 zile e pe drumul critic** | Contul Play, verificarea identității și cei 12 testeri durează săptămâni. Trebuie pornite **în paralel** cu dezvoltarea, nu la final. Testul închis e și programul de beta | **E-timpuriu** |
+| 13 | **Tipul contului Play** (personal sau organizație) | Contul de organizație (ex. PFA cu D-U-N-S) e scutit de testul cu 12 testeri, dar vine cu alte obligații. Decizia se ia înainte de a plăti | **Z3** |
+| 14 | **Numele și marca** | „Documénté” trebuie verificat la mărci (OSIM, EUIPO), în Play, la domenii și la conturile sociale **înainte** de investiția în marketing | **Z2** |
+| 15 | **Securitatea conturilor** | Pierderea contului GitHub sau Google = pierderea aplicației. Trebuie 2FA și copii ale cheii în două locuri | **Z5** |
+| 16 | **Cum afli dacă merge bine, fără analitice** | Play Console arată gratuit, fără nicio bibliotecă în aplicație: instalări, dezinstalări, crash-uri (Android vitals), recenzii. Trebuie stabilite ținte clare | **F7** |
+| 17 | **Partajarea sigură a fișierelor** (la Trimite) | Trebuie făcută prin `FileProvider`, fără a expune fișierele interne ale aplicației | **C1** |
+| 18 | **Ce e nou + istoricul versiunilor** | Utilizatorii și Play cer note pentru fiecare versiune | **A3** |
 
 ---
 
-## Faza A – Fundație: siguranță și stabilitate
+## Drumul critic (ordinea recomandată)
+
+```
+Z (decizii ireversibile) → A (fundație) → B (editare)
+                                   ↘ E-timpuriu: cont Play + test închis pornit cu versiunea de după B
+                                              → C (birocrație) + Q (calitate) → E (Play) → lansare → F
+D (documente de lucru) poate veni înainte sau după lansare, după feedback-ul testerilor.
+```
+
+Lansarea nu trebuie să aștepte tot. **Versiunea 1.0 = fazele Z + A + B + C1–C3 + Q + E.**
+C4–C7 și D devin actualizări după lansare. Fiecare actualizare e și un „episod” pentru campanie.
+
+---
+
+## Faza Z – Decizii ireversibile (înainte să dai aplicația altcuiva)
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|
-| A0 | Verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile | S | ☐ |
-| A1 | Siguranța fișierelor: limite la deschidere, salvare verificată, copie la fiecare suprascriere, ecranul „Copii de siguranță” | M | ☑ v0.1.29 |
-| A2 | **Cheie de semnare privată** în locul `debug.keystore` | S | ☐ |
-| A3 | Teste automate în CI | M | ☐ |
-| A4 | Stabilitate pe documente mari | M | ☐ |
+| Z1 | **Identitatea tehnică finală**: `applicationId` + **cheia de semnare privată** | S | ☐ |
+| Z2 | **Tu:** verificarea numelui „Documénté” | – | ☐ |
+| Z3 | **Tu:** decizia pentru contul Play, **personal** sau **organizație** | – | ☐ |
+| Z4 | **Versiuni profesioniste** | S | ☐ |
+| Z5 | **Tu:** securitatea conturilor | – | ☐ |
 
-**A2 – cheie de semnare privată.** Cheia de acum e publică în repo, cu parola „android”. Oricine
-poate face un APK fals care se instalează ca „actualizare” peste Documénté.
-- Ce se face:
-  - se generează o cheie nouă, care nu intră în repo;
-  - cheia ajunge în GitHub Secrets (`UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD`);
-  - `build.gradle.kts` o citește din variabile de mediu. Dacă lipsesc (de exemplu într-un PR), se folosește cheia debug, ca construirea să nu pice;
-  - `*.jks` și `upload*.keystore` se adaugă în `.gitignore`.
-- Ce faci tu:
+**Z1 – identitatea tehnică finală.** Le schimbăm **împreună**, ca dezinstalarea să fie una singură.
+- **`applicationId`:** decizi dacă rămâne `com.editordocs.app` sau devine altul (ex. legat de numele final sau de domeniu). După Play nu se mai poate schimba.
+- **Cheia de semnare privată:**
+  - cheia de acum e publică în repo, cu parola „android”, deci oricine poate face un APK fals ca „actualizare”;
+  - se face o cheie nouă (PKCS12, RSA 4096, alias „upload”), care nu intră în repo;
+  - cheia stă în GitHub Secrets: `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD`;
+  - dacă secretele lipsesc (într-un PR), se folosește cheia debug, ca build-ul să nu pice;
+  - `*.jks` și `upload*.keystore` intră în `.gitignore`.
+- **Tu:**
   - pui secretele din browser (repo → Settings → Secrets and variables → Actions);
-  - salvezi fișierul cheii și parolele într-un loc sigur (de exemplu Google Drive). **Fără ele nu mai poți publica actualizări.**
-- De știut: după schimbare, versiunea veche trebuie **dezinstalată o singură dată**, apoi se instalează cea nouă. De aceea punctul se face **înainte** să dai aplicația altor oameni.
+  - păstrezi fișierul cheii și parolele în **două** locuri sigure (ex. Google Drive + un manager de parole). Pierderea lor = varianta de pe GitHub nu mai poate fi actualizată niciodată;
+  - dezinstalezi o dată versiunea veche, după ce salvezi ce ai în „Copii de siguranță”.
 
-**A3 – teste automate în CI.** Testele din `tools/coretest` rulează la fiecare push:
+**Z2 – verificarea numelui „Documénté”.** Se verifică în:
+- bazele de mărci OSIM și EUIPO (TMview);
+- Google Play: nume asemănătoare;
+- domenii libere (.ro / .app);
+- numele de cont pe TikTok, Instagram, YouTube și Facebook.
+
+Dacă numele e liber, rezervi imediat conturile sociale și domeniul, chiar dacă nu le folosești încă.
+
+**Z3 – contul Play: personal sau organizație.**
+- **Personal:**
+  - 25 $;
+  - verificare cu buletinul;
+  - test închis obligatoriu: 12 testeri × 14 zile.
+- **Organizație** (ex. PFA, cu număr D-U-N-S gratuit):
+  - scutit de testul cu 12 testeri (de reconfirmat);
+  - datele firmei apar în Play;
+  - are obligații contabile.
+
+Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e oricum util ca beta.
+
+**Z4 – versiuni profesioniste.**
+- **Numele versiunii:** `MAJOR.MINOR.PATCH` (la lansare devine **1.0.0**).
+- **`versionCode`:** se calculează sigur, fără să depindă de numărul rulării.
+- **`CHANGELOG.md`** în română și engleză.
+
+**Z5 – securitatea conturilor.**
+- 2FA pe GitHub și pe contul Google al dezvoltatorului.
+- Un **e-mail dedicat** proiectului (pentru Play, feedback și conturi sociale), schimbat și în aplicație (Despre).
+- Codurile de recuperare puse la loc sigur.
+
+---
+
+## Faza A – Fundație: siguranță, calitate, automatizare
+
+| Cod | Ce | Mărime | Stare |
+|---|---|---|---|
+| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile | S | ☐ |
+| A1 | **Confidențialitate: fără backup automat al documentelor** | S | ☐ |
+| A2 | Siguranța fișierelor .docx: limite la deschidere, salvare verificată, copie la fiecare suprascriere, ecranul „Copii de siguranță” | M | ☑ v0.1.29 |
+| A3 | **Flux de versiuni: „în lucru” vs „stabil”** | S | ☐ |
+| A4 | **Teste automate în CI** | M | ☐ |
+| A5 | **Test pe emulator în CI** | M | ☐ |
+| A6 | **Setul de documente de referință** (fidelitate) | M | ☐ |
+| A7 | **Documente speciale tratate cinstit** | S | ☐ |
+| A8 | **Limite pentru PDF** | S | ☐ |
+| A9 | **Bibliotecile la zi** | S | ☐ |
+| A10 | **Performanță și memorie** | M | ☐ |
+
+**A1 – fără backup automat al documentelor.**
+- Reguli de backup (`dataExtractionRules` + `fullBackupContent`) care exclud ciorna, copiile de siguranță și cache-ul.
+- Rămân doar setările (limba, Recente fără conținut).
+- Sau `allowBackup="false"`, mai simplu și mai strict. Decizia o luăm în chat.
+
+**A3 – flux de versiuni „în lucru” vs „stabil”.**
+- Push pe `main` → build marcat **„pre-release”**, ca să nu apară ca „ultima versiune”.
+- Versiunea **stabilă** se publică doar când tu spui „e bună” (printr-o etichetă `vX.Y.Z`).
+- Linkul permanent „ultima versiune stabilă” arată mereu versiunea testată.
+- În aplicație, „Ce e nou” apare la prima pornire după actualizare.
+
+**A4 – teste automate în CI.** `tools/coretest` devine test JUnit rulat la fiecare push. Acoperă:
 - deschidere, editare, salvare, căutare, statistici, cuprins;
 - fișiere stricate sau „otrăvite”;
-- verificarea că `RoStrings` și `EnStrings` nu au texte goale.
+- **„dus-întors”**: deschis și salvat fără modificări = aceleași părți, octet cu octet;
+- `RoStrings`/`EnStrings` fără texte goale.
 
 Dacă un test pică, nu se publică versiunea.
 
-**A4 – stabilitate pe documente mari.**
-- Se măsoară timpul și memoria la deschidere, derulare, editare și export PDF, pe documente de 100+ pagini cu imagini.
-- Se repară ce e lent sau crapă.
-- Se pregătește un set de documente de test (lucrarea de licență, un document cu multe tabele, unul cu multe imagini, unul generat de Google Docs și unul de LibreOffice).
+**A5 – test pe emulator în CI.**
+- Un telefon Android virtual rulează aplicația la fiecare versiune: o pornește, deschide un document, editează, salvează, exportă PDF, schimbă limba.
+- Face **capturi de ecran automate** (RO și EN, temă luminoasă și întunecată), atașate la build. Ele devin capturile pentru Play (E6) și îți arată UI-ul fără să instalezi.
+
+**A6 – setul de documente de referință.** Folderul de test conține documente făcute în:
+- Word (cu stiluri, liste, tabele, note, imagini, cuprins automat);
+- Google Docs;
+- LibreOffice;
+- WPS;
+- plus lucrarea de licență (dacă vrei s-o incluzi; altfel o copie anonimizată).
+
+Pentru fiecare document există valorile de referință (cuvinte, caractere, pagini din Word) și testul de „dus-întors”.
+
+**A7 – documente speciale tratate cinstit.**
+- **.docx protejat cu parolă:** mesajul spune asta (acum zice „nu e document valid”).
+- **.doc, .odt, .rtf:** mesaj clar cu ce poate face omul.
+- **Documente cu modificări urmărite sau comentarii:** avertisment la deschidere („se păstrează, dar nu se văd; editarea paragrafelor cu modificări urmărite le poate accepta”) sau blocarea editării doar pe acele paragrafe.
+- **Formatul .dotx/.docm:** comportament clar.
+
+**A8 – limite pentru PDF.**
+- Mărime, număr de pagini și memorie la randare.
+- Mesaj clar pentru PDF-uri stricate, protejate sau uriașe, în loc de blocare.
+
+**A9 – bibliotecile la zi.**
+- Actualizări automate propuse (Dependabot).
+- Un plan pentru `richeditor-compose`: versiunea finală, când apare; altfel rămânem pe versiunea fixată, cu teste care o acoperă.
+- Pentru fiecare actualizare: testele A4/A5 trebuie să treacă.
+
+**A10 – performanță și memorie.** Ținte măsurate pe emulator, inclusiv pe un telefon modest (2–3 GB RAM):
+- pornire < 1,5 s;
+- deschiderea lucrării de licență < 3 s;
+- derulare fără sacadări;
+- export PDF de 100 de pagini fără să se blocheze.
+
+Se repară ce nu se încadrează.
 
 ---
 
@@ -72,17 +218,21 @@ Dacă un test pică, nu se publică versiunea.
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|
-| B1 | **Selecție pe mai multe paragrafe**: ștergerea unui bloc de text, formatare aplicată pe toată selecția | L | ☐ |
-| B2 | **Copiază / Taie / Lipește** între paragrafe și din alte aplicații, păstrând formatarea simplă (B/I/U) | M | ☐ |
-| B3 | „Corectează diacriticele”: ş/ţ cu sedilă → ș/ț cu virgulă în tot documentul, cu un singur Anulează; opțional ghilimele „ ” | S | ☐ |
-| B4 | Caractere speciale (§ – „ ” ² ° € etc.) dintr-un panou | S | ☐ |
+| B0 | **Planul de arhitectură** pentru selecție peste paragrafe | S | ☐ |
+| B1 | **Selecție pe mai multe paragrafe**: ștergerea unui bloc, formatare pe toată selecția, Anulează pentru toată operația | L | ☐ |
+| B2 | **Copiază / Taie / Lipește** între paragrafe și din alte aplicații, păstrând formatarea simplă (B/I/U, liste) | M | ☐ |
+| B3 | **„Corectează diacriticele”**: ş/ţ cu sedilă → ș/ț cu virgulă în tot documentul, cu un singur Anulează; opțional ghilimele „ ” | S | ☐ |
+| B4 | **Caractere speciale** (§ – „ ” ² ° € etc.) dintr-un panou | S | ☐ |
+| B5 | **Corector ortografic al tastaturii** și sugestiile ei: verificare că merg normal în editor (RO și EN) | S | ☐ |
 
-B1 e cel mai mare punct din tot roadmap-ul. Modelul de acum editează un singur paragraf odată
-(`EditorController`, `DocxDocument.applyEdit`), deci B1 se împarte în pași:
-1. selecția vizuală;
-2. ștergerea;
-3. formatarea;
-4. Anulează pentru toată operația.
+**B0 – planul de arhitectură.** Editorul de acum lucrează pe un singur paragraf (`EditorController`,
+`DocxDocument.applyEdit`). Planul descrie:
+- cum se modelează o selecție peste paragrafe, tabele și note;
+- cum se șterge sau formatează;
+- cum funcționează Anulează;
+- ce se împarte din `DocxDocument.kt` (peste 1.300 de rânduri) ca să rămână ușor de întreținut.
+
+Planul se scrie în `docs/arhitectura-selectie.md`, înainte de cod.
 
 ---
 
@@ -90,23 +240,32 @@ B1 e cel mai mare punct din tot roadmap-ul. Modelul de acum editează un singur 
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|
-| C1 | **Trimite și Printează**: „Trimite ca PDF” / „Trimite .docx” spre WhatsApp, e-mail etc. și printare prin sistemul Android | S | ☐ |
-| C2 | **Ecranul PDF refăcut** în stilul celui de Word: nume sub unelte, aceeași bară, aceleași căsuțe | M | ☐ |
-| C3 | **Pagini PDF**: reordonare (trage cu degetul), rotire, **îmbinarea mai multor PDF-uri** într-unul | M | ☐ |
-| C4 | **Semnătură**: o desenezi o dată, se salvează în aplicație și o pui cu un deget pe PDF și pe .docx (ca imagine) | M | ☐ |
-| C5 | **Formulare PDF**: completarea câmpurilor reale (casete de text, bife, liste), nu doar text pus peste pagină | M | ☐ |
+| C1 | **Trimite și Printează** | S | ☐ |
+| C2 | **Ecranul PDF refăcut** în stilul celui de Word: nume sub unelte, aceeași bară, aceleași căsuțe, Refă | M | ☐ |
+| C3 | **Pagini PDF**: reordonare (trage cu degetul), rotire, **îmbinarea mai multor PDF-uri**, extragerea unor pagini | M | ☐ |
+| C4 | **Semnătură** | M | ☐ |
+| C5 | **Formulare PDF**: câmpurile reale (casete de text, bife, liste), nu doar text pus peste pagină | M | ☐ |
 | C6 | **Scanare cu camera în PDF**, cu decuparea automată a marginilor | L | ☐ |
-| C7 | Deschiderea directă a atașamentelor din Gmail și WhatsApp, verificată cu fișiere reale | S | ☐ |
+| C7 | **Atașamente din Gmail și WhatsApp**: deschidere directă, verificată cu fișiere reale; „Salvează ca” când fișierul primit nu poate fi suprascris | S | ☐ |
 
-**Capcane:**
-- C4 pe .docx are nevoie de inserarea imaginilor (D3). Se poate face întâi doar pe PDF.
-- C6: scannerul gata făcut de la Google (ML Kit Document Scanner) e cel mai simplu.
-  - Aplicația tot n-ar cere INTERNET, dar Play Services descarcă modulul de scanare.
-  - Nu ar mai merge pe F-Droid.
-  - Alternativa e o scanare proprie (CameraX + decupare). E mai mult de lucru, dar fără Google.
-  - **Decizia e a ta** înainte de începere.
+**C1 – Trimite și Printează.**
+- „Trimite ca PDF” / „Trimite .docx” spre WhatsApp, e-mail etc., prin `FileProvider`, fără a expune fișierele interne.
+- Printare prin sistemul Android.
 
-Cu fazele A–C gata, scenariul „completezi și trimiți un formular de pe telefon” e complet.
+**C4 – semnătură.**
+- O desenezi o dată și se salvează în aplicație.
+- Pe PDF o pui cu un deget, o muți și o redimensionezi.
+- Pe .docx se pune ca imagine, după D3, sau mai întâi doar pe PDF.
+
+**C6 – decizia ta înainte de începere.**
+- **Scannerul Google (ML Kit):**
+  - simplu și de calitate;
+  - aplicația tot n-ar cere INTERNET, dar Play Services descarcă modulul;
+  - nu mai merge pe F-Droid.
+- **Scanare proprie (CameraX + decupare):**
+  - mai mult de lucru;
+  - fără Google;
+  - cere permisiunea CAMERĂ (doar la folosire).
 
 ---
 
@@ -114,119 +273,187 @@ Cu fazele A–C gata, scenariul „completezi și trimiți un formular de pe tel
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|
-| D1 | **Verificare după ghidul facultății** (UCB Pitești): font, mărime, spațiere, margini, titluri, cu raport. Ghidul îl dai tu ca PDF | M | ☐ |
-| D2 | **Tabele editabile**: inserare tabel, adăugare/ștergere de rânduri și coloane | L | ☐ |
+| D1 | **Verificare după ghidul facultății** (UCB Pitești; ghidul îl dai tu ca PDF): font, mărime, spațiere, margini, titluri, cu raport. Gândit general, ca alte facultăți să poată fi adăugate ușor | M | ☐ |
+| D2 | **Tabele editabile**: inserare, rânduri și coloane noi sau șterse | L | ☐ |
 | D3 | **Inserare imagini** (din galerie sau cameră), cu mărime și aliniere | M | ☐ |
 | D4 | **Pagină**: margini, orientare, antet și subsol editabile (ex. logo de firmă), numere de pagină | M | ☐ |
-| D5 | **Șabloane**: cerere, declarație pe proprie răspundere, ofertă, deviz, contract simplu, proces-verbal. Datele tale (nume, adresă, CNP opțional) se completează o dată și se pun singure | M | ☐ |
+| D5 | **Șabloane**: cerere, declarație pe proprie răspundere, ofertă, deviz, contract simplu, proces-verbal | M | ☐ |
+
+**D5 – datele personale din șabloane.** Datele tale (nume, adresă) se completează o dată și se pun
+singure. Ele stau doar în aplicație și se pot șterge oricând. CNP-ul doar dacă vrei, cu avertisment.
 
 ---
 
-## Faza E – Pregătirea pentru Google Play
-
-Se face **după** fazele A–C (D poate continua în paralel). Regulile Google se schimbă, așa că
-la începutul fiecărui punct se reverifică în documentația oficială. Datele de mai jos vin dintr-un
-raport din 14 dec. 2026 și **trebuie confirmate atunci**.
+## Faza Q – Calitate pentru lansare (ce verifică Google și ce observă oamenii)
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|
-| E1 | **Două variante de build** (`github` și `play`), cu același `applicationId` | S | ☐ |
-| E2 | **API 36** (`compileSdk`/`targetSdk` = 36) | M | ☐ |
-| E3 | **Android App Bundle (.aab)** în workflow | S | ☐ |
-| E4 | **Politica de confidențialitate** pe GitHub Pages | S | ☐ |
-| E5 | **Fișa din magazin** (`docs/play-listing.md`, RO + EN) | S | ☐ |
-| E6 | **Grafică**: icon 512×512, imagine 1024×500, 4–8 capturi de ecran (RO și EN) | S | ☐ |
-| E7 | **Donații în afara Play** | S | ☐ |
-| E8 | **Cont Play Console + test închis** | – | ☐ |
-| E9 | **Raportul pre-launch** din Play Console | S | ☐ |
-| E10 | **Producție**: cererea de acces, review, publicare | – | ☐ |
+| Q1 | **Accesibilitate** | M | ☐ |
+| Q2 | **Ecrane și moduri** | M | ☐ |
+| Q3 | **Android 16 / API 36** | M | ☐ |
+| Q4 | **Prima pornire** | S | ☐ |
+| Q5 | **Iconul final**, adaptiv și monocrom (Android 13+), plus ecranul de pornire curat pe toate versiunile | S | ☐ |
+| Q6 | **Revizia textelor** RO și EN: ton, greșeli, consecvență, plurale corecte | S | ☐ |
 
-**E1 – două variante de build.**
-- `github`: ca acum, cu butonul Revolut.
-- `play`: fără niciun link spre plăți sau donații și fără `<queries>` pentru Revolut.
-- `TIP_URL` din `AboutScreen.kt` devine un câmp `BuildConfig`.
-- Motivul: politica de plăți Google Play interzice trimiterea spre alte metode de plată, inclusiv donații.
+**Q1 – accesibilitate.**
+- TalkBack: toate butoanele au nume.
+- Contrast suficient.
+- Ținte de atingere de cel puțin 48 dp.
+- Textul mărit al telefonului nu strică ecranele.
 
-**E2 – API 36.** Cerut pentru aplicațiile noi.
+**Q2 – ecrane și moduri.**
+- Tema întunecată verificată peste tot.
+- Tabletă și telefon pliabil.
+- Orizontal.
+- Tastatura nu acoperă textul editat.
+
+**Q3 – Android 16 / API 36.**
+- Edge-to-edge obligatoriu.
+- „Predictive back”.
+- Pe ecrane mari, blocarea orientării e ignorată.
 - Se verifică dacă AGP 8.10.1 ajunge.
-- Efectele Android 16 de verificat:
-  - edge-to-edge obligatoriu (barele de sistem și tastatura);
-  - „predictive back”;
-  - pe ecrane mari, restricțiile de orientare și redimensionare sunt ignorate.
+- Necesar pentru Play (E2).
 
-**E3 – .aab în workflow.**
-- `bundlePlayRelease` se adaugă în workflow.
-- `Documente-play-<N>.aab` se atașează la release.
-- APK-ul `github` se publică în continuare la Releases.
-- Pe PR-uri doar se construiește, fără publicare și fără secrete.
-
-**E4 – politica de confidențialitate.** `docs/privacy.html` în română și engleză, cu adevărul:
-- fără INTERNET;
-- nu se colectează, trimite sau partajează date;
-- fișierele rămân pe telefon;
-- e-mailul de contact.
-
-GitHub Pages se activează din Settings → Pages.
-
-**E5 – fișa din magazin.**
-- Titlu (max 30 de caractere, cu cuvinte cheie, ex. „Documénté: editor DOCX și PDF”).
-- Descriere scurtă (max 80) și lungă (max 4000).
-- Răspunsurile pentru formularul *Data safety* și pentru chestionarul de clasificare a conținutului.
-- **Fără „Word” sau „Microsoft”** ca nume de produs. Se poate scrie „compatibil cu fișiere .docx”.
-
-**E7 – donații în afara Play.**
-- Secțiunea „Susține proiectul” în README.
-- `.github/FUNDING.yml` cu linkul Revolut.
-
-**E8 – cont Play Console și test închis.**
-- Contul: 25 $ o singură dată, verificare cu buletinul. Se face din Chrome, cu „Site pentru desktop”.
-- Se creează aplicația: gratuită, fără reclame.
-- Formularele: Data safety, clasificare, public țintă.
-- Testul închis: **minimum 12 testeri, înscriși continuu 14 zile**, care chiar folosesc aplicația. Strângi 15–20, ca rezervă; colegii de facultate sunt ideali.
-- Tot aici: înregistrarea pachetului `com.editordocs.app` cu cheia de la GitHub (verificarea dezvoltatorilor Android), ca APK-ul de pe GitHub să se poată instala în continuare.
-
-**E9 – raportul pre-launch.** Play Console rulează aplicația pe telefoane reale. Se repară
-crash-urile și problemele de afișare găsite.
-
-**De știut:**
-- Play semnează aplicația cu cheia Google. Versiunea din Play **nu** se instalează peste APK-ul de pe GitHub, nici invers: fiecare utilizator alege o sursă.
-- **Declarația de trader** (raportul spune că termenul e 1 februarie 2027):
-  - cât timp aplicația e gratuită, fără reclame și fără plăți în aplicație, ești *non-trader* și se văd doar numele, țara și e-mailul;
-  - folosește un **e-mail separat** de dezvoltator.
+**Q4 – prima pornire.**
+- 2–3 ecrane scurte: ce face aplicația, unde sunt copiile de siguranță, că fișierele rămân pe telefon.
+- Ecranele goale arată ce poți face.
+- Un document demonstrativ pe care îl poți încerca fără risc.
 
 ---
 
-## Faza F – Lansare și adopție (în mare parte fără cod)
+## Faza E – Google Play
+
+### E-timpuriu (pornit după faza B, în paralel cu C și Q)
 
 | Cod | Ce | Stare |
 |---|---|---|
-| F1 | Rezervă numele de cont pe TikTok, Instagram, YouTube, Facebook (chiar dacă nu postezi încă) | ☐ |
-| F2 | E-mail dedicat pentru feedback și pentru Play Console; schimbat în aplicație (`AboutScreen`) | ☐ |
-| F3 | Iconul final și o pagină simplă de prezentare (GitHub Pages, lângă politica de confidențialitate) | ☐ |
-| F4 | Legarea conturilor în aplicație: completezi `url` în `ui/SocialLinks.kt` | ☐ |
-| F5 | Personajul și campania: fiecare funcție nouă devine un episod („acum face și devize”) | ☐ |
-| F6 | Opțional: IzzyOnDroid (preia APK-ul direct din Releases) și F-Droid (construiește din sursă; nu merge dacă C6 folosește Play Services) | ☐ |
+| E0 | **Tu:** contul Play Console (din Chrome, „Site pentru desktop”), după decizia Z3; verificarea identității poate dura zile | ☐ |
+| E1 | **Două variante de build** (`github` / `play`), același `applicationId` | ☐ |
+| E2 | **API 36** (vezi Q3) și **.aab** în workflow | ☐ |
+| E3 | **Politica de confidențialitate** pe GitHub Pages | ☐ |
+| E4 | **Tu:** **testul închis** | ☐ |
+
+**E1 – două variante de build.**
+- `github`: cu butonul Revolut.
+- `play`: fără niciun link spre plăți sau donații și fără `<queries>` pentru Revolut.
+- `TIP_URL` devine câmp `BuildConfig`.
+- Motivul: politica de plăți Google interzice trimiterea spre alte metode de plată, inclusiv donații.
+
+**E2 – .aab în workflow.**
+- `bundlePlayRelease` se adaugă în workflow.
+- `.aab` se atașează la release.
+- Pe PR-uri doar se construiește, fără publicare și fără secrete.
+
+**E3 – politica de confidențialitate** (`docs/privacy.html`, RO + EN). Spune adevărul:
+- fără INTERNET;
+- nu se colectează, trimite sau partajează date;
+- fără backup automat al documentelor (după A1);
+- e-mailul de contact.
+
+**E4 – testul închis.** 15–20 de testeri (colegi de facultate), ca să rămână cel puțin 12 înscriși
+14 zile la rând și care chiar folosesc aplicația.
+- Testerii primesc **o listă scurtă de sarcini pe săptămână** (deschide lucrarea, editează, exportă PDF, trimite), ca utilizarea să fie reală.
+- Primești feedback structurat (un formular simplu sau e-mailul dedicat).
+- Testul e totodată **programul de beta**: fiecare versiune nouă ajunge la ei.
+
+### E-final (înainte de producție)
+
+| Cod | Ce | Stare |
+|---|---|---|
+| E5 | **Fișa din magazin**, localizată RO + EN (`docs/play-listing.md`) | ☐ |
+| E6 | **Grafica** | ☐ |
+| E7 | **Formularele Play** | ☐ |
+| E8 | **Raportul pre-launch** din Play Console: zero crash-uri, problemele de accesibilitate rezolvate | ☐ |
+| E9 | **Donații în afara Play**: secțiunea „Susține proiectul” în README, `.github/FUNDING.yml` cu Revolut | ☐ |
+| E10 | **Tu:** cererea de acces la producție, apoi **lansare treptată** (ex. 20% → 50% → 100%), urmărind crash-urile | ☐ |
+| E11 | **Tu:** înregistrarea pachetului și a cheii de pe GitHub la verificarea dezvoltatorilor Android, ca APK-ul de pe GitHub să se poată instala în continuare | ☐ |
+
+**E5 – fișa din magazin.**
+- Titlu de max 30 de caractere, cu cuvinte cheie: „Documénté: editor DOCX și PDF”.
+- Descriere scurtă (max 80) și lungă (max 4000).
+- Cuvinte cheie gândite pentru căutare („editor docx”, „pdf”, „semnătură”, „lucrare licență”).
+- **Fără „Word” sau „Microsoft”** ca nume de produs. Se poate scrie „compatibil cu fișiere .docx”.
+
+**E6 – grafica.**
+- Icon 512×512.
+- Imagine 1024×500.
+- 4–8 capturi cu texte scurte deasupra, din A5, în RO și EN.
+- Opțional un clip scurt.
+
+**E7 – formularele Play.**
+- **Data safety:** fără colectare și fără partajare.
+- **Clasificarea conținutului** (IARC).
+- **Publicul țintă:** 13+ sau 18+, ca să evităm regulile pentru copii.
+- Aplicație gratuită, fără reclame.
+- **Declarația de trader:** non-trader cât nu există plăți (raportul indica termenul 1 februarie 2027).
+
+**De știut:** Play semnează aplicația cu cheia Google. Versiunea din Play **nu** se instalează peste
+APK-ul de pe GitHub, nici invers: fiecare utilizator alege o sursă.
 
 ---
 
-## Mai târziu (după lansare, după cerere)
+## Faza F – Lansare și adopție
 
-- Comentarii și modificări urmărite: le vezi, accepți sau respingi (pentru avocați și HR). Mare.
-- Deschiderea fișierelor .doc, .odt, .rtf.
-- Mai multe documente deschise odată.
-- Câmpuri: cuprins automat generat, trimiteri, numerotarea figurilor.
-- PDF: editarea textului existent.
-- „Bacșiș” prin Google Play Billing. **Doar** dacă aplicația are sute sau mii de utilizatori activi și după ce vorbești cu un contabil:
-  - te face „trader”, iar adresa și telefonul devin publice;
-  - au loc obligații fiscale (D212, eventual cod de TVA pentru servicii din străinătate);
+| Cod | Ce | Stare |
+|---|---|---|
+| F1 | **Tu:** conturile sociale rezervate (în Z2); legate în aplicație în `ui/SocialLinks.kt` | ☐ |
+| F2 | **Pagina de prezentare** pe GitHub Pages (sau domeniul propriu): ce face, capturi, buton Play, întrebări frecvente, politica de confidențialitate, contact | ☐ |
+| F3 | **Tu:** personajul și campania; calendar de conținut: fiecare funcție nouă = un episod | ☐ |
+| F4 | **Canale de lansare**: grupuri de studenți, facultăți, forumuri, Reddit România, comunități de freelanceri | ☐ |
+| F5 | **Recenzii**: răspunzi la fiecare în 48 de ore; problemele raportate devin puncte în acest roadmap | ☐ |
+| F6 | **Alte magazine** (opțional): IzzyOnDroid (preia APK-ul din Releases), F-Droid (din sursă; nu merge dacă C6 folosește Google), Obtainium pentru actualizări de pe GitHub | ☐ |
+| F7 | **Ținte măsurabile** | ☐ |
+
+**F7 – ținte măsurabile.** Se urmăresc doar din Play Console, fără analitice în aplicație:
+- utilizatori fără crash ≥ 99,5%;
+- nota ≥ 4,3;
+- dezinstalări în prima zi < 30%;
+- primele 1.000 de instalări în 3 luni.
+
+---
+
+## După lansare (în funcție de cerere)
+
+- **Ritm:** o actualizare la 2–4 săptămâni, cu note „Ce e nou”, plus verificarea lunară a crash-urilor și a recenziilor.
+- **Funcții:**
+  - comentarii și modificări urmărite: le vezi, accepți sau respingi (avocați, HR). Mare;
+  - .doc, .odt, .rtf;
+  - mai multe documente deschise odată;
+  - cuprins automat generat, trimiteri, numerotarea figurilor;
+  - editarea textului existent în PDF.
+- **„Bacșiș” prin Google Play Billing:** **doar** cu sute sau mii de utilizatori activi și după discuția cu un contabil:
+  - te face „trader”, deci adresa și telefonul devin publice;
+  - aduce obligații fiscale (D212, eventual cod de TVA pentru servicii din străinătate);
   - un PFA și o adresă de firmă ar ajuta.
 
 ---
 
-## Decizii luate
+## Riscuri principale
 
-- Aplicația din Play e **complet gratuită, fără reclame și fără plăți**. Donațiile rămân în afara
-  Play: butonul Revolut în varianta de pe GitHub, README, FUNDING.yml.
+| Risc | Cât de grav | Cum îl prevenim |
+|---|---|---|
+| Un document stricat la salvare | Foarte grav | Salvare verificată + copii (A2), teste „dus-întors” (A4, A6) |
+| Pierderea cheii de semnare sau a contului | Foarte grav | Două copii ale cheii, 2FA, e-mail dedicat (Z1, Z5) |
+| Respingere la review Play | Mediu | Varianta `play` curată (E1), politica de confidențialitate (E3), formulare corecte (E7) |
+| Testerii nu folosesc aplicația 14 zile | Mediu | 15–20 de testeri, sarcini săptămânale (E4) |
+| B1 (selecția) strică editorul | Mediu | Plan întâi (B0), teste (A4/A5), pași mici |
+| Probleme de marcă la nume | Mediu | Verificarea din Z2 înainte de marketing |
+| Crash-uri pe telefoane pe care nu le avem | Mediu | Emulator în CI (A5), raport pre-launch (E8), lansare treptată (E10) |
+
+---
+
+## Decizii
+
+**Luate:**
+- Aplicația din Play e **complet gratuită, fără reclame, fără plăți, fără conturi, fără analitice**.
+  Donațiile rămân în afara Play: butonul Revolut în varianta de pe GitHub, README, FUNDING.yml.
 - Google Play Billing nu se adaugă deocamdată.
-- Interfața e în română și engleză (făcut în v0.1.28).
+- Interfața e în română și engleză (din v0.1.28).
 - Aplicația nu cere permisiunea INTERNET.
+
+**De luat (de tine):**
+- Z1: `applicationId` final.
+- Z3: cont personal sau organizație.
+- A1: fără backup deloc sau doar al setărilor.
+- C6: scanner Google sau propriu.
+- Dacă lucrarea de licență intră în setul de test (A6) sau doar o copie anonimizată.

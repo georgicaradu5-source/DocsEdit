@@ -56,6 +56,7 @@ private val Guide = listOf(
             "• ⋮ de lângă fișier → „Scoate din listă” (fișierul nu se șterge din telefon).",
             "• Dacă un fișier a fost mutat sau șters, aplicația îți spune și îl scoate din listă.",
             "• ⓘ → Despre: versiunea, contact și susținere. ? → acest ghid.",
+            "• Atinge logo-ul ca să vezi paginile aplicației pe Instagram, Facebook, TikTok, YouTube și site-ul (vor fi active în curând).",
             "• „Înapoi” te întreabă dacă vrei să ieși; dacă da, aplicația se închide complet.",
             "Poți deschide fișiere și din alte aplicații (WhatsApp, Gmail, manager de fișiere): „Deschide cu” → Documénté.",
         ),

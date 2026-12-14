@@ -124,5 +124,6 @@ private val Tips = mapOf(
     "Salvează ca…" to "Salvează documentul ca fișier nou, cu numele și în locul pe care le alegi. Originalul rămâne neschimbat.",
     "Zoom normal" to "Readuce pagina la mărimea obișnuită, după ce ai mărit sau micșorat cu două degete.",
     "Exportă ca PDF" to "Creează un PDF cu documentul, așezat pe pagini ca aici. Documentul Word rămâne neschimbat.",
+    "Logo" to "Atinge logo-ul ca să vezi paginile aplicației pe Instagram, Facebook, TikTok, YouTube și site-ul. Atinge-l din nou ca să le ascunzi.",
     "Opțiuni" to "Opțiuni pentru acest fișier (de exemplu, scoate-l din listă).",
 )

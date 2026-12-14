@@ -73,6 +73,7 @@ private val Licenses = listOf(
     License("Compose Rich Editor", "Apache License 2.0", "licente/apache-2.0.txt"),
     License("PdfBox-Android", "Apache License 2.0", "licente/pdfbox-android.txt"),
     License("jsoup", "MIT License", "licente/jsoup-mit.txt"),
+    License("Simple Icons (siglele rețelelor sociale; mărcile aparțin proprietarilor lor)", "CC0 1.0", "licente/simple-icons-cc0.txt"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

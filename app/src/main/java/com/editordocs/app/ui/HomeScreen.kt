@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -108,11 +109,18 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: ()
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 12.dp, bottom = 20.dp),
                 ) {
-                    Image(
-                        painterResource(R.drawable.logo),
-                        contentDescription = "Documénté",
-                        modifier = Modifier.size(40.dp),
-                    )
+                    var socialOpen by remember { mutableStateOf(false) }
+                    Tip("Logo") {
+                        Image(
+                            painterResource(R.drawable.logo),
+                            contentDescription = "Documénté: arată rețelele sociale",
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { socialOpen = !socialOpen },
+                        )
+                    }
+                    SocialRow(visible = socialOpen)
                     Spacer(Modifier.weight(1f))
                     Tip("Ghid de utilizare") {
                         IconButton(onClick = onGuide) {

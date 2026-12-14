@@ -145,7 +145,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|
-| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile | S | ☐ |
+| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile; **găsit: rândul de sus al ecranului principal trebuie regândit** | S | ☐ |
 | A1 | **Confidențialitate: fără backup automat al documentelor** | S | ☐ |
 | A2 | Siguranța fișierelor .docx: limite la deschidere, salvare verificată, copie la fiecare suprascriere, ecranul „Copii de siguranță” | M | ☑ v0.1.29 |
 | A3 | **Flux de versiuni: „în lucru” vs „stabil”** | S | ☐ |
@@ -156,6 +156,21 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A8 | **Limite pentru PDF** | S | ☐ |
 | A9 | **Bibliotecile la zi** | S | ☐ |
 | A10 | **Performanță și memorie** | M | ☐ |
+
+**A0 – ce s-a găsit pe telefon (14 dec. 2026, v0.1.29, Xiaomi):**
+- **Rândul de sus al ecranului principal e prea aglomerat.** Când atingi logo-ul, iconițele sociale (Instagram, Facebook, TikTok, YouTube, Site) nu încap: ultima („Site”) e tăiată pe jumătate și se lipește de butonul de limbă. Rândul se poate derula, dar nu se vede asta, deci pare stricat.
+  - **Se regândește ecranul**, nu doar se micșorează iconițele. De exemplu:
+    - rândul de sus păstrează doar logo-ul + limbă / ? / ⓘ;
+    - iconițele sociale apar pe un rând propriu, sub logo (animat, pe toată lățimea);
+    - sau ajung într-o secțiune „Urmărește-ne” în Despre / în partea de jos a ecranului principal.
+  - Trebuie să arate bine:
+    - pe telefoane înguste (360 dp);
+    - cu textul mărit;
+    - în ambele limbi;
+    - pe tabletă.
+  - Se verifică și cu o captură din emulator (după A5) sau cu o captură de la tine.
+- Ce merge: limba se schimbă peste tot pe ecranul principal (EN în captură); butonul „Copii de siguranță” încape lângă „Recente”; locațiile din Recente apar corect.
+- De verificat în continuare: căsuțele din meniuri (apăsare lungă vs scurtă), ecranul „Copii de siguranță”, restaurarea.
 
 **A1 – fără backup automat al documentelor.**
 - Reguli de backup (`dataExtractionRules` + `fullBackupContent`) care exclud ciorna, copiile de siguranță și cache-ul.

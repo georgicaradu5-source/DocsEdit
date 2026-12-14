@@ -28,19 +28,19 @@ jobs:
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Redenumește APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk EditorDocumente-${{ github.run_number }}.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk Documente-${{ github.run_number }}.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: EditorDocumente-${{ github.run_number }}
-          path: EditorDocumente-${{ github.run_number }}.apk
+          name: Documente-${{ github.run_number }}
+          path: Documente-${{ github.run_number }}.apk
 
       - name: Publică la Releases
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.1.${{ github.run_number }}
-          name: Editor Documente 0.1.${{ github.run_number }}
+          name: Documénté 0.1.${{ github.run_number }}
           body: |
             Descarcă fișierul `.apk` de mai jos pe telefon și deschide-l ca să instalezi aplicația.
-          files: EditorDocumente-${{ github.run_number }}.apk
+          files: Documente-${{ github.run_number }}.apk

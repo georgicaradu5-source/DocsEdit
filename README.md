@@ -1,4 +1,4 @@
-# Editor Documente
+# Documénté
 
 Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF direct pe telefon.
 
@@ -41,9 +41,9 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 ## Cum instalezi aplicația pe telefon
 
 1. Pe telefon, intră pe pagina proiectului de pe GitHub, apoi la **Releases** (în dreapta sau jos pe pagină).
-2. Deschide cea mai nouă versiune și apasă pe fișierul `EditorDocumente-….apk`.
+2. Deschide cea mai nouă versiune și apasă pe fișierul `Documente-….apk`.
 3. După descărcare, deschide fișierul. Telefonul te poate întreba dacă permiți instalarea din această sursă: alege **Permite**.
-4. Gata! Aplicația apare ca „Editor Documente”.
+4. Gata! Aplicația apare ca „Documénté”.
 
 Pentru o versiune nouă, repeți pașii. Se instalează peste cea veche și nu trebuie să o dezinstalezi.
 

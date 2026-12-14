@@ -48,7 +48,7 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit) {
         ) {
             Spacer(Modifier.size(24.dp))
             Text(
-                "Editor Documente",
+                "Documénté",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -75,7 +75,7 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit) {
             Spacer(Modifier.size(8.dp))
             Text(
                 "Sfat: poți deschide un fișier și din managerul de fișiere sau din e-mail, " +
-                    "alegând „Deschide cu → Editor Documente”.",
+                    "alegând „Deschide cu → Documénté”.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

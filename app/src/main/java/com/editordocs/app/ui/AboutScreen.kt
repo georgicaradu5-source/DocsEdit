@@ -55,8 +55,8 @@ import com.editordocs.app.R
 /** Adresa de contact pentru sugestii și probleme. */
 const val CONTACT_EMAIL = "georgicaradu5@gmail.com"
 
-/** Linkul pentru „Fă-mi cinste cu o cafea”. Gol = secțiunea nu se afișează. */
-const val TIP_URL = ""
+/** Linkul pentru „Fă-mi cinste cu o cafea” (Revolut). Gol = secțiunea nu se afișează. */
+const val TIP_URL = "https://revolut.me/georgidmm"
 
 private data class License(val name: String, val license: String, val asset: String? = null)
 

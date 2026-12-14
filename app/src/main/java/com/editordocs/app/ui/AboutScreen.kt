@@ -8,6 +8,10 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -77,6 +81,7 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
     val context = LocalContext.current
     val version = remember { appVersion(context) }
     var licenseText by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var askInstall by remember { mutableStateOf(false) }
     BackHandler { onBack() }
 
     Scaffold(
@@ -124,7 +129,13 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
                 title = "Sugestii și probleme",
                 text = "Ai o idee, ți-ar trebui o funcție sau ai găsit ceva ce nu merge bine? Scrie-mi, citesc tot.",
             ) {
-                Tip("Trimite un e-mail") { Button(onClick = { sendEmail(context, version) }) { Text("Trimite un e-mail") } }
+                Tip("Trimite un e-mail") {
+                    Button(onClick = { sendEmail(context, version) }) {
+                        Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Trimite un e-mail")
+                    }
+                }
                 Text(
                     CONTACT_EMAIL,
                     style = MaterialTheme.typography.bodySmall,
@@ -139,7 +150,25 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
                     title = "Susține aplicația",
                     text = "Documénté e gratuită și fără reclame. Dacă te-a ajutat, îmi poți face cinste cu o cafea. Mulțumesc! ☕",
                 ) {
-                    Tip("Fă-mi cinste cu o cafea") { Button(onClick = { openLink(context, TIP_URL) }) { Text("Fă-mi cinste cu o cafea") } }
+                    // Iconița reală a aplicației Revolut, dacă e instalată (altfel una generică de plată).
+                    val revolutIcon = remember { revolutIcon(context) }
+                    Tip("Fă-mi cinste cu o cafea") {
+                        Button(onClick = { if (revolutIcon != null) openRevolut(context) else askInstall = true }) {
+                            if (revolutIcon != null) {
+                                Image(revolutIcon, contentDescription = null, modifier = Modifier.size(20.dp).clip(CircleShape))
+                            } else {
+                                Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text("Fă-mi cinste prin Revolut")
+                        }
+                    }
+                    Text(
+                        if (revolutIcon != null) "Se deschide aplicația Revolut." else "Se deschide Revolut (aplicația nu e instalată pe telefon).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                 }
             }
 
@@ -173,6 +202,29 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
         }
+    }
+
+    if (askInstall) {
+        AlertDialog(
+            onDismissRequest = { askInstall = false },
+            title = { Text("Revolut nu e instalat") },
+            text = {
+                Text("Poți instala aplicația Revolut din Magazin Play, sau poți deschide pagina în browser, unde poți plăti și cu cardul.")
+            },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = {
+                        askInstall = false
+                        installRevolut(context)
+                    }) { Text("Instalează Revolut") }
+                    TextButton(onClick = {
+                        askInstall = false
+                        openLink(context, TIP_URL)
+                    }) { Text("Deschide în browser") }
+                    TextButton(onClick = { askInstall = false }) { Text("Anulează") }
+                }
+            },
+        )
     }
 
     licenseText?.let { (title, text) ->
@@ -221,10 +273,48 @@ private fun sendEmail(context: Context, version: String) {
         putExtra(Intent.EXTRA_SUBJECT, subject)
         putExtra(Intent.EXTRA_TEXT, body)
     }
+    // Dacă ai o aplicație de e-mail aleasă ca implicită, se deschide direct; altfel Android te întreabă cu care.
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "Nu am găsit o aplicație de e-mail. Scrie-mi la $CONTACT_EMAIL", Toast.LENGTH_LONG).show()
+        // Nicio aplicație de e-mail: copiem adresa, ca s-o poți lipi oriunde.
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("e-mail", CONTACT_EMAIL))
+        Toast.makeText(context, "Nu am găsit o aplicație de e-mail. Am copiat adresa: $CONTACT_EMAIL", Toast.LENGTH_LONG).show()
+    }
+}
+
+private const val REVOLUT_PACKAGE = "com.revolut.revolut"
+
+/** Iconița aplicației Revolut instalate pe telefon, sau null dacă nu e instalată. */
+private fun revolutIcon(context: Context): androidx.compose.ui.graphics.ImageBitmap? = try {
+    val d = context.packageManager.getApplicationIcon(REVOLUT_PACKAGE)
+    val size = 96
+    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    d.setBounds(0, 0, size, size)
+    d.draw(canvas)
+    bmp.asImageBitmap()
+} catch (_: Exception) {
+    null
+}
+
+/** Deschide linkul direct în aplicația Revolut. */
+private fun openRevolut(context: Context) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(TIP_URL)).setPackage(REVOLUT_PACKAGE)
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        openLink(context, TIP_URL)
+    }
+}
+
+/** Pagina Revolut din Magazin Play (sau din browser, dacă Magazin Play lipsește). */
+private fun installRevolut(context: Context) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$REVOLUT_PACKAGE")))
+    } catch (_: ActivityNotFoundException) {
+        openLink(context, "https://play.google.com/store/apps/details?id=$REVOLUT_PACKAGE")
     }
 }
 

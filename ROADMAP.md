@@ -145,7 +145,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|
-| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile; **găsit: rândul de sus al ecranului principal trebuie regândit** | S | ☐ |
+| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile; **găsit: pagina „fuge” la atingere în editor (prioritar), rândul de sus al ecranului principal, sortare în Recente și Copii de siguranță** | M | ☐ |
 | A1 | **Confidențialitate: fără backup automat al documentelor** | S | ☐ |
 | A2 | Siguranța fișierelor .docx: limite la deschidere, salvare verificată, copie la fiecare suprascriere, ecranul „Copii de siguranță” | M | ☑ v0.1.29 |
 | A3 | **Flux de versiuni: „în lucru” vs „stabil”** | S | ☐ |
@@ -158,6 +158,18 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A10 | **Performanță și memorie** | M | ☐ |
 
 **A0 – ce s-a găsit pe telefon (14 dec. 2026, v0.1.29, Xiaomi):**
+- 🔴 **Prioritar: pagina „fuge” când atingi un paragraf ca să-l editezi.**
+  - Documentul se derulează singur, iar omul nu mai găsește locul unde voia să scrie. E cea mai gravă problemă de folosire găsită până acum: se repară **prima**.
+  - Cauze posibile, de verificat în `ui/editor/DocumentView.kt` și `EditorController`:
+    1. textul afișat (`DisplayText`) e înlocuit cu editorul (`BasicRichTextEditor`), care are altă înălțime;
+    2. la activare se confirmă paragraful anterior, se recalculează lista sau paginile și se mută ce e deasupra;
+    3. tastatura apare (`imePadding`) și micșorează ecranul;
+    4. cererea de focus derulează pentru a aduce câmpul în vedere;
+    5. `scrollTarget` sau `LaunchedEffect(target, rev)` se declanșează după o modificare.
+  - **Ce înseamnă „gata”:**
+    - paragraful atins rămâne pe ecran în același loc (sau urcă doar cât să nu fie acoperit de tastatură);
+    - cursorul apare unde ai atins;
+    - merge la fel la trecerea de la un paragraf la altul, în tabele, în note și cu zoom.
 - **Rândul de sus al ecranului principal e prea aglomerat.** Când atingi logo-ul, iconițele sociale (Instagram, Facebook, TikTok, YouTube, Site) nu încap: ultima („Site”) e tăiată pe jumătate și se lipește de butonul de limbă. Rândul se poate derula, dar nu se vede asta, deci pare stricat.
   - **Se regândește ecranul**, nu doar se micșorează iconițele. De exemplu:
     - rândul de sus păstrează doar logo-ul + limbă / ? / ⓘ;
@@ -169,6 +181,11 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
     - în ambele limbi;
     - pe tabletă.
   - Se verifică și cu o captură din emulator (după A5) sau cu o captură de la tine.
+- **Sortare în liste (cerere):**
+  - **Recente:** după ultima deschidere (implicit), nume (A–Z / Z–A), tip (Word / PDF), locație. Opțional un filtru Word/PDF și căutare după nume când lista e lungă.
+  - **Copii de siguranță:** după dată (cele mai noi / cele mai vechi), document (grupat, ca acum), mărime.
+  - Alegerea se ține minte. Butonul de sortare are căsuță la apăsare lungă și texte în RO + EN.
+  - Se face odată cu ecranul principal regândit.
 - Ce merge: limba se schimbă peste tot pe ecranul principal (EN în captură); butonul „Copii de siguranță” încape lângă „Recente”; locațiile din Recente apar corect.
 - De verificat în continuare: căsuțele din meniuri (apăsare lungă vs scurtă), ecranul „Copii de siguranță”, restaurarea.
 

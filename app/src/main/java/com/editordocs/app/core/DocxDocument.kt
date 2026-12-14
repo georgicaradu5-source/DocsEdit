@@ -648,6 +648,52 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         return listOf(p) + created
     }
 
+    /**
+     * Înlocuiește potrivirile găsite cu [replacement] (Caută și înlocuiește).
+     * Textul nou ia formatarea primului caracter înlocuit; elementele invizibile din interior
+     * (marcaje, câmpuri) rămân. Toate se anulează dintr-o dată, cu un singur „Anulează”.
+     * Întoarce câte înlocuiri s-au făcut.
+     */
+    fun replaceMatches(matches: List<TextMatch>, replacement: String): Int {
+        val repl = replacement.replace("\r", "").replace('\n', ' ')
+        val changes = ArrayList<Triple<ParagraphBlock, ParaContent, ParaContent>>()
+        var count = 0
+        for ((p, ms) in matches.groupBy { it.p }) {
+            val before = p.content
+            var cur = before
+            var lastStart = Int.MAX_VALUE
+            // De la coadă spre început, ca pozițiile celorlalte să rămână valabile.
+            for (m in ms.sortedByDescending { it.start }) {
+                if (m.start < 0 || m.end > cur.length || m.start >= m.end || m.end > lastStart) continue
+                val info = cur.info
+                // Nu atingem trimiteri la note, imagini etc.; capetele trebuie să fie text obișnuit.
+                if (info[m.start].atom != null || info[m.end - 1].atom != null) continue
+                if ((m.start until m.end).any { info[it].atom.let { a -> a != null && a.kind != AtomKind.INVISIBLE } }) continue
+                val first = info[m.start]
+                val ci = CharInfo(first.style, first.src, first.wraps, null)
+                val kept = (m.start until m.end).filter { info[it].atom != null }
+                val mid = ParaContent(
+                    repl + kept.map { cur.text[it] }.joinToString(""),
+                    List(repl.length) { ci } + kept.map { info[it] },
+                )
+                cur = cur.sub(0, m.start) + mid + cur.sub(m.end, cur.length)
+                lastStart = m.start
+                count++
+            }
+            if (cur !== before) {
+                setContent(p, cur)
+                changes.add(Triple(p, before, cur))
+            }
+        }
+        if (changes.isEmpty()) return 0
+        history.record(History.Entry(
+            undo = { changes.forEach { (p, b, _) -> setContent(p, b) } },
+            redo = { changes.forEach { (p, _, a) -> setContent(p, a) } },
+            focus = { changes.first().first },
+        ))
+        return count
+    }
+
     private fun sameContent(a: ParaContent, b: ParaContent): Boolean {
         if (a.text != b.text) return false
         for (i in 0 until a.length) {

@@ -57,6 +57,7 @@ import com.editordocs.app.pdf.DocPdfExporter
 import com.editordocs.app.ui.editor.DocumentView
 import com.editordocs.app.ui.editor.EditorController
 import com.editordocs.app.ui.editor.FormatToolbar
+import com.editordocs.app.ui.editor.FindReplaceBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -87,6 +88,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
     var showExitDialog by remember { mutableStateOf(false) }
     var closeAfterSave by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
     // Înainte de fiecare suprascriere a fișierului original întrebăm, dacă nu ai cerut altfel.
     var overwriteConfirmed by remember { mutableStateOf(false) }
     var dontAskAgain by remember { mutableStateOf(false) }
@@ -261,6 +263,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
     BackHandler { requestClose() }
     // Cât editezi un paragraf, „Înapoi” doar închide editarea.
     BackHandler(enabled = controller?.active != null) { controller?.deactivate() }
+    // Cu căutarea deschisă, „Înapoi” o închide.
+    BackHandler(enabled = searchOpen && controller?.active == null) { searchOpen = false }
 
     Scaffold(
         topBar = {
@@ -301,6 +305,14 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                             Icon(Icons.Filled.MoreVert, contentDescription = "Mai multe")
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Caută și înlocuiește") },
+                                enabled = c != null,
+                                onClick = {
+                                    menuOpen = false
+                                    searchOpen = true
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text("Salvează ca…") },
                                 enabled = c != null,
@@ -346,6 +358,13 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                     CircularProgressIndicator()
                 }
                 else -> {
+                    if (searchOpen) {
+                        FindReplaceBar(
+                            c,
+                            onClose = { searchOpen = false },
+                            onMessage = { msg -> scope.launch { snackbar.showSnackbar(msg) } },
+                        )
+                    }
                     Box(Modifier.weight(1f)) {
                         DocumentView(c, listState, Modifier.fillMaxSize())
                         if (exporting) {

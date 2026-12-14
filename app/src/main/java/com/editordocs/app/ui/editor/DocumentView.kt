@@ -1,5 +1,8 @@
 package com.editordocs.app.ui.editor
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -64,6 +67,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.withStyle
@@ -86,6 +90,8 @@ import kotlinx.coroutines.withContext
 
 private val PageColor = Color.White
 private val DeskColor = Color(0xFFE3E5E8)
+private val SearchHitColor = Color(0xFFFFF59D)
+private val SearchCurrentColor = Color(0xFFFF9800)
 private val BreakColor = Color(0xFFB0B4BA)
 
 /** Un rând din lista afișată. */
@@ -459,6 +465,7 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DisplayText(
     controller: EditorController,
@@ -468,8 +475,33 @@ private fun DisplayText(
     zoom: Float,
 ) {
     val version = p.version
-    val text = remember(version, zoom) { displayText(p, zoom) }
+    val plain = remember(version, zoom) { displayText(p, zoom) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // Rezultatele căutării din acest paragraf: galben, iar cel curent portocaliu.
+    val hits = controller.searchHits
+    val mine = hits?.byPara?.get(p)
+    val text = remember(plain, mine, hits?.current) {
+        if (mine == null) plain else buildAnnotatedString {
+            append(plain)
+            for ((i, m) in mine) {
+                if (m.end <= plain.length) {
+                    addStyle(
+                        SpanStyle(background = if (i == hits.current) SearchCurrentColor else SearchHitColor, color = Color.Black),
+                        m.start, m.end,
+                    )
+                }
+            }
+        }
+    }
+    // Dacă potrivirea curentă e aici, o aducem în ecran (paragrafele lungi pot depăși ecranul).
+    val current = hits?.currentMatch?.takeIf { it.p === p }
+    val bringer = remember { BringIntoViewRequester() }
+    LaunchedEffect(current, layout) {
+        val l = layout ?: return@LaunchedEffect
+        if (current == null || current.start >= l.layoutInput.text.length) return@LaunchedEffect
+        val box = l.getBoundingBox(current.start)
+        bringer.bringIntoView(box.copy(top = box.top - 160f, bottom = box.bottom + 160f))
+    }
     val empty = text.isEmpty()
     val markStyle = remember(version) { controller.doc.markStyle(p) }
     Text(
@@ -478,6 +510,7 @@ private fun DisplayText(
         onTextLayout = { layout = it },
         modifier = Modifier
             .fillMaxWidth()
+            .bringIntoViewRequester(bringer)
             .pointerInput(p.id, version) {
                 detectTapGestures { pos ->
                     val l = layout

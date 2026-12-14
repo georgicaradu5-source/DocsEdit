@@ -351,6 +351,28 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         activate(np, 0)
     }
 
+    // ---------- Caută și înlocuiește ----------
+
+    /** Rezultatele căutării, evidențiate în document (null = căutarea e închisă). */
+    var searchHits by mutableStateOf<SearchHits?>(null)
+
+    /** Termină editarea paragrafului curent, ca rezultatele căutării să fie la zi. */
+    fun finishEditing() {
+        if (active == null) return
+        commit()
+        deactivateInternal()
+        bump()
+    }
+
+    /** Înlocuiește potrivirile date; întoarce câte au fost înlocuite. */
+    fun replace(matches: List<com.editordocs.app.core.TextMatch>, replacement: String): Int {
+        commit()
+        deactivateInternal()
+        val n = doc.replaceMatches(matches, replacement)
+        bump()
+        return n
+    }
+
     // ---------- Anulează / Refă ----------
 
     val canUndo get() = pendingEdits || doc.history.canUndo

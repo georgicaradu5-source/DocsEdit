@@ -59,6 +59,8 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     private var commitJob: Job? = null
     private var pendingEdits by mutableStateOf(false)
     private var ignoreChanges = false
+    /** Textul din editor la ultima verificare (fără caracterul de la început). */
+    private var lastText = ""
 
     val hasUnsavedChanges get() = pendingEdits || doc.hasUnsavedChanges
 
@@ -94,6 +96,7 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         st.selection = TextRange(offset.coerceIn(0, len) + 1, selectionEnd.coerceIn(0, len) + 1)
         ignoreChanges = false
         activeBase = base
+        lastText = c.text
         active = p
         editor = st
         pendingEdits = false
@@ -121,9 +124,14 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
                 if (ignoreChanges || editor !== st) return@collect
                 val text = ann.text
                 when {
-                    !text.startsWith(SENTINEL) -> onBackspaceAtStart(p, st)
+                    !text.startsWith(SENTINEL) -> {
+                        // Doar Backspace la începutul paragrafului șterge caracterul ascuns și lasă restul neatins.
+                        // (Dacă ai selectat tot și ai scris peste, e o modificare obișnuită.)
+                        if (text == lastText) onBackspaceAtStart(p, st) else repairStart(p, st)
+                    }
                     '\n' in text -> onEnter()
                     else -> {
+                        lastText = text.substring(1)
                         val sel = st.selection
                         if (sel.min == 0) st.selection = TextRange(maxOf(1, sel.start), maxOf(1, sel.end))
                         pendingEdits = true
@@ -180,6 +188,17 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         bump()
         val target = result.last()
         activate(target, 0)
+    }
+
+    /** Pune la loc caracterul ascuns de la început, păstrând ce ai scris. */
+    private fun repairStart(p: ParagraphBlock, st: RichTextState) {
+        val (text, styles) = readEditor(st)
+        val cursor = st.selection.max
+        doc.applyEdit(p, text.replace("\n", ""), styles.filterIndexed { i, _ -> text[i] != '\n' })
+        pendingEdits = false
+        deactivateInternal()
+        bump()
+        activate(p, cursor.coerceAtMost(p.content.length))
     }
 
     private fun onBackspaceAtStart(p: ParagraphBlock, st: RichTextState) {

@@ -2,17 +2,24 @@
 
 Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF direct pe telefon.
 
-## Ce știe să facă (versiunea 0.1)
+## Ce știe să facă
 
 **Documente Word (.docx)**
-- document nou sau deschiderea unui fișier .docx existent;
-- îngroșat, cursiv, subliniat, tăiat;
-- mărimea literelor, titluri (Titlu 1, 2, 3);
-- culoarea textului și evidențiere (marker);
-- aliniere stânga, centru, dreapta, stânga-dreapta;
-- liste cu buline și liste numerotate;
-- salvare ca .docx (se deschide în Word, Google Docs, LibreOffice);
-- export ca PDF.
+- deschide documente mari (ex. o lucrare de licență) și le arată aproape ca în Word:
+  stiluri, titluri, retrageri, spațiere, aliniere, liste numerotate, tabele, imagini,
+  note de subsol, salturi de pagină;
+- fonturi incluse în aplicație (echivalente pentru Times New Roman, Arial, Calibri),
+  ca textul să arate la fel pe orice telefon;
+- atingi un paragraf și îl editezi: îngroșat, cursiv, subliniat, tăiat, exponent, indice,
+  font, mărime, culoare, evidențiere (marker);
+- pentru paragraf: stil (Normal, Titlu 1, 2, 3...), aliniere, liste, retragere,
+  spațiere între rânduri, pagină nouă înainte;
+- note de subsol noi (se renumerotează singure); atingi numărul unei note ca să sari la ea;
+- Anulează / Refă;
+- salvare rapidă în același fișier; înainte de prima suprascriere se păstrează o copie
+  de siguranță în aplicație (ultimele 10);
+- la salvare se rescriu doar paragrafele modificate; restul documentului rămâne exact ca în original;
+- export ca PDF, cu pagini A4, margini, note de subsol jos pe pagină și numere de pagină.
 
 **PDF**
 - vizualizarea tuturor paginilor;
@@ -24,8 +31,11 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 
 ## Limite actuale
 
-- Imaginile și tabelele din fișierele .docx nu sunt încă afișate (tabelele apar ca rânduri de text).
-- La deschiderea unui .docx, prima salvare îți cere un fișier nou, ca să nu pierzi din greșeală ceva din original.
+- Se editează un paragraf pe rând; nu poți selecta text din mai multe paragrafe deodată.
+- Imaginile, tabelele și câmpurile (cuprins, trimiteri) se păstrează și se afișează,
+  dar nu se pot modifica (textul din celulele tabelelor se poate modifica).
+- Antetul și subsolul paginii nu se pot modifica (se păstrează).
+- Exportul PDF e foarte apropiat de Word, dar nu identic (împărțirea pe pagini poate diferi puțin).
 - Textul deja existent într-un PDF nu poate fi modificat, doar acoperit sau completat.
 
 ## Cum instalezi aplicația pe telefon
@@ -44,7 +54,10 @@ GitHub construiește aplicația singur (în fila **Actions**) la fiecare modific
 
 Pentru programatori: proiectul e scris în Kotlin, cu Jetpack Compose.
 - `app/src/main/java/com/editordocs/app/ui/`: ecranele aplicației;
-- `app/src/main/java/com/editordocs/app/docx/`: citirea și scrierea fișierelor .docx;
-- `app/src/main/java/com/editordocs/app/pdf/`: afișarea, adnotarea și salvarea PDF-urilor.
+- `app/src/main/java/com/editordocs/app/core/`: citirea, modificarea și salvarea fișierelor .docx (Kotlin simplu, fără Android);
+- `app/src/main/java/com/editordocs/app/ui/editor/`: afișarea și editarea documentului;
+- `app/src/main/java/com/editordocs/app/pdf/`: afișarea, adnotarea și salvarea PDF-urilor, exportul documentelor ca PDF.
+
+Fonturile incluse (Liberation, Carlito) sunt libere, sub licența SIL Open Font License; textele licențelor sunt în `app/src/main/assets/licente/`.
 
 Construire locală: `./gradlew assembleDebug` (necesită Android SDK).

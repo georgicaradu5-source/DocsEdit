@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
@@ -208,6 +210,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
     }
 
     BackHandler { requestClose() }
+    // Cât editezi un paragraf, „Înapoi” doar închide editarea.
+    BackHandler(enabled = controller?.active != null) { controller?.deactivate() }
 
     Scaffold(
         topBar = {
@@ -232,6 +236,14 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                     }
                 },
                 actions = {
+                    if (c != null) {
+                        IconButton(onClick = { c.undo() }, enabled = c.canUndo) {
+                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Anulează")
+                        }
+                        IconButton(onClick = { c.redo() }, enabled = c.canRedo) {
+                            Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Refă")
+                        }
+                    }
                     IconButton(onClick = { save() }, enabled = c != null && saveState != SaveState.SAVING) {
                         Icon(Icons.Filled.Save, contentDescription = "Salvează")
                     }
@@ -285,8 +297,6 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                     CircularProgressIndicator()
                 }
                 else -> {
-                    FormatToolbar(c)
-                    HorizontalDivider()
                     Box(Modifier.weight(1f)) {
                         DocumentView(c, listState, Modifier.fillMaxSize())
                         if (exporting) {
@@ -303,6 +313,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                             }
                         }
                     }
+                    // Bara de formatare apare jos (deasupra tastaturii) doar cât editezi.
+                    if (c.active != null) FormatToolbar(c)
                 }
             }
         }

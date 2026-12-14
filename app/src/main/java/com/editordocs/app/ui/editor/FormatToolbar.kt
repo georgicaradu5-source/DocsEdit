@@ -24,6 +24,8 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.FormatAlignCenter
 import androidx.compose.material.icons.filled.FormatAlignJustify
 import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.FormatColorText
 import androidx.compose.material.icons.filled.FormatItalic
@@ -37,6 +39,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.Text
@@ -87,7 +90,7 @@ private val FontSizes = listOf(8, 9, 10, 10.5f, 11, 12, 14, 16, 18, 20, 22, 24, 
 
 private val LineSpacings = listOf("1,0" to 240, "1,15" to 276, "1,5" to 360, "2,0" to 480, "2,5" to 600, "3,0" to 720)
 
-/** Bara de formatare (două rânduri, ca pe telefon să încapă tot). */
+/** Bara de formatare, jos deasupra tastaturii; apare doar cât editezi un paragraf. */
 @Composable
 fun FormatToolbar(controller: EditorController) {
     // Citim revizia ca bara să se actualizeze după fiecare schimbare.
@@ -99,23 +102,19 @@ fun FormatToolbar(controller: EditorController) {
     val f = controller.activeFormat
     val doc = controller.doc
 
-    Column(Modifier.fillMaxWidth()) {
-        // ---- Rândul 1: caractere ----
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { controller.undo() }, enabled = controller.canUndo) {
-                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Anulează")
-            }
-            IconButton(onClick = { controller.redo() }, enabled = controller.canRedo) {
-                Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Refă")
-            }
-            Sep()
+    var panel by remember { mutableStateOf(Panel.NONE) }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
 
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        HorizontalDivider()
+        // ---- Panoul ales (deasupra barei principale) ----
+        if (panel == Panel.TEXT) {
+            ToolRow {
             // Stilul paragrafului
             TextMenu(
                 label = if (enabled) doc.styles.displayName(f?.styleId) else "Stil",
@@ -165,10 +164,6 @@ fun FormatToolbar(controller: EditorController) {
                 }
             }
             Sep()
-
-            Toggle(Icons.Filled.FormatBold, "Îngroșat", enabled && controller.isBold, enabled) { controller.toggleBold() }
-            Toggle(Icons.Filled.FormatItalic, "Cursiv", enabled && controller.isItalic, enabled) { controller.toggleItalic() }
-            Toggle(Icons.Filled.FormatUnderlined, "Subliniat", enabled && controller.isUnderline, enabled) { controller.toggleUnderline() }
             Toggle(Icons.Filled.FormatStrikethrough, "Tăiat", enabled && controller.isStrike, enabled) { controller.toggleStrike() }
             Toggle(Icons.Filled.Superscript, "Exponent", enabled && controller.vertAlign == VertAlign.SUPER, enabled) {
                 controller.setVertAlign(VertAlign.SUPER)
@@ -176,40 +171,11 @@ fun FormatToolbar(controller: EditorController) {
             Toggle(Icons.Filled.Subscript, "Indice", enabled && controller.vertAlign == VertAlign.SUB, enabled) {
                 controller.setVertAlign(VertAlign.SUB)
             }
-            IconMenu(Icons.Filled.FormatColorText, "Culoare text", enabled) { close ->
-                TextColors.forEach { (label, color) ->
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        leadingIcon = { ColorDot(color) },
-                        onClick = {
-                            close()
-                            controller.setColor(color)
-                        },
-                    )
-                }
             }
-            IconMenu(Icons.Filled.FormatColorFill, "Evidențiere", enabled) { close ->
-                HighlightColors.forEach { (label, color) ->
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        leadingIcon = { ColorDot(color) },
-                        onClick = {
-                            close()
-                            controller.setHighlight(color)
-                        },
-                    )
-                }
-            }
+            HorizontalDivider()
         }
-        HorizontalDivider()
-        // ---- Rândul 2: paragraf ----
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        if (panel == Panel.PARAGRAPH) {
+            ToolRow {
             val align = f?.align
             Toggle(Icons.AutoMirrored.Filled.FormatAlignLeft, "Aliniere la stânga", enabled && align == "left", enabled) {
                 controller.setAlignment("left")
@@ -251,14 +217,75 @@ fun FormatToolbar(controller: EditorController) {
                 }
             }
             Sep()
-            TextButton(onClick = { controller.insertFootnote() }, enabled = enabled && controller.canInsertFootnote) {
-                Text("Notă¹")
-            }
             TextButton(onClick = { controller.togglePageBreakBefore() }, enabled = enabled) {
                 Text(if (f?.pageBreakBefore == true) "Pagină nouă ✓" else "Pagină nouă")
             }
+            }
+            HorizontalDivider()
+        }
+        // ---- Bara principală ----
+        ToolRow {
+            Toggle(Icons.Filled.FormatBold, "Îngroșat", enabled && controller.isBold, enabled) { controller.toggleBold() }
+            Toggle(Icons.Filled.FormatItalic, "Cursiv", enabled && controller.isItalic, enabled) { controller.toggleItalic() }
+            Toggle(Icons.Filled.FormatUnderlined, "Subliniat", enabled && controller.isUnderline, enabled) { controller.toggleUnderline() }
+            IconMenu(Icons.Filled.FormatColorText, "Culoare text", enabled) { close ->
+                TextColors.forEach { (label, color) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        leadingIcon = { ColorDot(color) },
+                        onClick = {
+                            close()
+                            controller.setColor(color)
+                        },
+                    )
+                }
+            }
+            IconMenu(Icons.Filled.FormatColorFill, "Evidențiere", enabled) { close ->
+                HighlightColors.forEach { (label, color) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        leadingIcon = { ColorDot(color) },
+                        onClick = {
+                            close()
+                            controller.setHighlight(color)
+                        },
+                    )
+                }
+            }
+            Sep()
+            Toggle(Icons.Filled.TextFields, "Text: stil, font, mărime", panel == Panel.TEXT, enabled) {
+                panel = if (panel == Panel.TEXT) Panel.NONE else Panel.TEXT
+            }
+            Toggle(Icons.Filled.FormatAlignJustify, "Paragraf: aliniere, liste, spațiere", panel == Panel.PARAGRAPH, enabled) {
+                panel = if (panel == Panel.PARAGRAPH) Panel.NONE else Panel.PARAGRAPH
+            }
+            Sep()
+            TextButton(onClick = { controller.insertFootnote() }, enabled = enabled && controller.canInsertFootnote) {
+                Text("Notă¹")
+            }
+            IconButton(onClick = {
+                controller.deactivate()
+                focus.clearFocus()
+                keyboard?.hide()
+            }) {
+                Icon(Icons.Filled.Check, contentDescription = "Gata", tint = MaterialTheme.colorScheme.primary)
+            }
         }
     }
+}
+
+private enum class Panel { NONE, TEXT, PARAGRAPH }
+
+@Composable
+private fun ToolRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }
 
 private fun formatSize(pt: Float): String =

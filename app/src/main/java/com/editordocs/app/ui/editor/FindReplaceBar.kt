@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.editordocs.app.core.SearchOptions
 import com.editordocs.app.core.TextMatch
 import com.editordocs.app.core.TextSearch
+import com.editordocs.app.ui.Tip
 
 /**
  * Bara „Caută și înlocuiește”, sub bara de sus a editorului.
@@ -148,14 +149,20 @@ fun FindReplaceBar(controller: EditorController, onClose: () -> Unit, onMessage:
                     .weight(1f)
                     .focusRequester(focus),
             )
-            IconButton(onClick = { show(current - 1) }, enabled = matches.isNotEmpty()) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Rezultatul anterior")
+            Tip("Rezultatul anterior") {
+                IconButton(onClick = { show(current - 1) }, enabled = matches.isNotEmpty()) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Rezultatul anterior")
+                }
             }
-            IconButton(onClick = { show(current + 1) }, enabled = matches.isNotEmpty()) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Rezultatul următor")
+            Tip("Rezultatul următor") {
+                IconButton(onClick = { show(current + 1) }, enabled = matches.isNotEmpty()) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Rezultatul următor")
+                }
             }
-            IconButton(onClick = onClose) {
-                Icon(Icons.Filled.Close, contentDescription = "Închide căutarea")
+            Tip("Închide căutarea") {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.Close, contentDescription = "Închide căutarea")
+                }
             }
         }
         Row(
@@ -165,15 +172,17 @@ fun FindReplaceBar(controller: EditorController, onClose: () -> Unit, onMessage:
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilterChip(
-                selected = showReplace,
-                onClick = { showReplace = !showReplace },
-                label = { Text("Înlocuiește") },
-                leadingIcon = { Icon(Icons.Filled.FindReplace, contentDescription = null) },
-            )
-            FilterChip(selected = matchCase, onClick = { matchCase = !matchCase }, label = { Text("Aa") })
-            FilterChip(selected = ignoreDiacritics, onClick = { ignoreDiacritics = !ignoreDiacritics }, label = { Text("ă = a") })
-            FilterChip(selected = wholeWord, onClick = { wholeWord = !wholeWord }, label = { Text("Cuvânt întreg") })
+            Tip("Înlocuiește (arată)") {
+                FilterChip(
+                    selected = showReplace,
+                    onClick = { showReplace = !showReplace },
+                    label = { Text("Înlocuiește") },
+                    leadingIcon = { Icon(Icons.Filled.FindReplace, contentDescription = null) },
+                )
+            }
+            Tip("Aa") { FilterChip(selected = matchCase, onClick = { matchCase = !matchCase }, label = { Text("Aa") }) }
+            Tip("ă = a") { FilterChip(selected = ignoreDiacritics, onClick = { ignoreDiacritics = !ignoreDiacritics }, label = { Text("ă = a") }) }
+            Tip("Cuvânt întreg") { FilterChip(selected = wholeWord, onClick = { wholeWord = !wholeWord }, label = { Text("Cuvânt întreg") }) }
         }
         if (showReplace) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,8 +193,12 @@ fun FindReplaceBar(controller: EditorController, onClose: () -> Unit, onMessage:
                     placeholder = { Text("Înlocuiește cu") },
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { replaceCurrent() }, enabled = matches.isNotEmpty()) { Text("Înlocuiește") }
-                TextButton(onClick = { replaceAll() }, enabled = matches.isNotEmpty()) { Text("Toate") }
+                Tip("Înlocuiește rezultatul") {
+                    TextButton(onClick = { replaceCurrent() }, enabled = matches.isNotEmpty()) { Text("Înlocuiește") }
+                }
+                Tip("Înlocuiește tot") {
+                    TextButton(onClick = { replaceAll() }, enabled = matches.isNotEmpty()) { Text("Toate") }
+                }
             }
         }
     }

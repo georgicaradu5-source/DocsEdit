@@ -103,6 +103,7 @@ private val PenColors = listOf(
     Color(0xFF2E7D32),
     Color(0xFFFFEB3B),
 )
+private val PenColorNames = listOf("negru", "albastru", "roșu", "verde", "galben")
 
 /** Grosimea creionului și mărimea textului, ca fracție din lățimea paginii. */
 private const val PEN_WIDTH = 0.004f
@@ -207,22 +208,28 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
             TopAppBar(
                 title = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = { if (dirty) showExitDialog = true else onClose() }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Înapoi")
+                    Tip("Înapoi") {
+                        IconButton(onClick = { if (dirty) showExitDialog = true else onClose() }) {
+                            Icon(Icons.Filled.ArrowBack, contentDescription = "Înapoi")
+                        }
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = {
-                            val page = history.removeLastOrNull()
-                            page?.marks?.removeLastOrNull()
-                        },
-                        enabled = history.isNotEmpty(),
-                    ) {
-                        Icon(Icons.Filled.Undo, contentDescription = "Anulează ultima modificare")
+                    Tip("Anulează ultima modificare") {
+                        IconButton(
+                            onClick = {
+                                val page = history.removeLastOrNull()
+                                page?.marks?.removeLastOrNull()
+                            },
+                            enabled = history.isNotEmpty(),
+                        ) {
+                            Icon(Icons.Filled.Undo, contentDescription = "Anulează ultima modificare")
+                        }
                     }
-                    IconButton(onClick = { askSave() }, enabled = pdf != null && !busy) {
-                        Icon(Icons.Filled.Save, contentDescription = "Salvează")
+                    Tip("Salvează PDF") {
+                        IconButton(onClick = { askSave() }, enabled = pdf != null && !busy) {
+                            Icon(Icons.Filled.Save, contentDescription = "Salvează")
+                        }
                     }
                 },
             )
@@ -239,7 +246,8 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                     ToolButton(Icons.Filled.Draw, "Creion", tool == Tool.Pen) { tool = Tool.Pen }
                     ToolButton(Icons.Filled.BorderColor, "Marker", tool == Tool.Highlighter) { tool = Tool.Highlighter }
                     ToolButton(Icons.Filled.TextFields, "Text", tool == Tool.Text) { tool = Tool.Text }
-                    PenColors.forEach { c ->
+                    PenColors.forEachIndexed { ci, c ->
+                        Tip("Culoare: " + PenColorNames[ci]) {
                         Box(
                             Modifier
                                 .padding(6.dp)
@@ -252,6 +260,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                                 )
                                 .clickable { color = c }
                         )
+                        }
                     }
                 }
             }
@@ -319,8 +328,10 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                                     style = MaterialTheme.typography.labelLarge,
                                     modifier = Modifier.weight(1f),
                                 )
-                                IconButton(onClick = { pageToDelete = page }, enabled = pages.size > 1) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Șterge pagina")
+                                Tip("Șterge pagina") {
+                                    IconButton(onClick = { pageToDelete = page }, enabled = pages.size > 1) {
+                                        Icon(Icons.Filled.Delete, contentDescription = "Șterge pagina")
+                                    }
                                 }
                             }
                             PdfPageView(
@@ -410,8 +421,10 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
 
 @Composable
 private fun ToolButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    IconToggleButton(checked = selected, onCheckedChange = { onClick() }) {
-        Icon(icon, contentDescription = label)
+    Tip(label) {
+        IconToggleButton(checked = selected, onCheckedChange = { onClick() }) {
+            Icon(icon, contentDescription = label)
+        }
     }
 }
 

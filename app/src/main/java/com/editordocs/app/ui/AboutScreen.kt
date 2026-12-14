@@ -83,7 +83,7 @@ fun AboutScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = { Text("Despre") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Înapoi") }
+                    Tip("Înapoi") { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Înapoi") } }
                 },
             )
         },

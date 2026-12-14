@@ -114,8 +114,10 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: ()
                         modifier = Modifier.size(40.dp),
                     )
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onAbout) {
-                        Icon(Icons.Outlined.Info, contentDescription = "Despre aplicație")
+                    Tip("Despre aplicație") {
+                        IconButton(onClick = onAbout) {
+                            Icon(Icons.Outlined.Info, contentDescription = "Despre aplicație")
+                        }
                     }
                 }
             }
@@ -247,8 +249,10 @@ private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) 
         }
         Box {
             var menu by remember { mutableStateOf(false) }
-            IconButton(onClick = { menu = true }) {
-                Icon(Icons.Filled.MoreVert, contentDescription = "Opțiuni")
+            Tip("Opțiuni") {
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Opțiuni")
+                }
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(

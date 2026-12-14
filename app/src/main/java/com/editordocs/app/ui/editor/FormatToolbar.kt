@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.editordocs.app.ui.Tip
 import androidx.compose.ui.unit.sp
 import com.editordocs.app.core.FontKind
 import com.editordocs.app.core.VertAlign
@@ -117,6 +118,7 @@ fun FormatToolbar(controller: EditorController) {
             ToolRow {
             // Stilul paragrafului
             TextMenu(
+                tip = "Stil",
                 label = if (enabled) doc.styles.displayName(f?.styleId) else "Stil",
                 enabled = enabled,
                 width = 116,
@@ -139,7 +141,7 @@ fun FormatToolbar(controller: EditorController) {
             }
 
             // Fontul
-            TextMenu(label = if (enabled) controller.currentFontName else "Font", enabled = enabled, width = 112) { close ->
+            TextMenu(tip = "Font", label = if (enabled) controller.currentFontName else "Font", enabled = enabled, width = 112) { close ->
                 FontKind.entries.forEach { kind ->
                     DropdownMenuItem(
                         text = { Text(kind.displayName, fontFamily = AppFonts.family(kind)) },
@@ -152,7 +154,7 @@ fun FormatToolbar(controller: EditorController) {
             }
 
             // Mărimea
-            TextMenu(label = if (enabled) formatSize(controller.currentSizePt) else "12", enabled = enabled, width = 52) { close ->
+            TextMenu(tip = "Mărime", label = if (enabled) formatSize(controller.currentSizePt) else "12", enabled = enabled, width = 52) { close ->
                 FontSizes.forEach { size ->
                     DropdownMenuItem(
                         text = { Text(formatSize(size)) },
@@ -198,11 +200,15 @@ fun FormatToolbar(controller: EditorController) {
             Toggle(Icons.Filled.FormatListNumbered, "Listă numerotată", enabled && isList && !isBullet, enabled) {
                 controller.toggleList(bullet = false)
             }
-            IconButton(onClick = { controller.changeIndent(-1) }, enabled = enabled) {
-                Icon(Icons.AutoMirrored.Filled.FormatIndentDecrease, contentDescription = "Micșorează retragerea")
+            Tip("Micșorează retragerea") {
+                IconButton(onClick = { controller.changeIndent(-1) }, enabled = enabled) {
+                    Icon(Icons.AutoMirrored.Filled.FormatIndentDecrease, contentDescription = "Micșorează retragerea")
+                }
             }
-            IconButton(onClick = { controller.changeIndent(1) }, enabled = enabled) {
-                Icon(Icons.AutoMirrored.Filled.FormatIndentIncrease, contentDescription = "Mărește retragerea")
+            Tip("Mărește retragerea") {
+                IconButton(onClick = { controller.changeIndent(1) }, enabled = enabled) {
+                    Icon(Icons.AutoMirrored.Filled.FormatIndentIncrease, contentDescription = "Mărește retragerea")
+                }
             }
             IconMenu(Icons.Filled.FormatLineSpacing, "Spațiere între rânduri", enabled) { close ->
                 LineSpacings.forEach { (label, value) ->
@@ -217,8 +223,10 @@ fun FormatToolbar(controller: EditorController) {
                 }
             }
             Sep()
-            TextButton(onClick = { controller.togglePageBreakBefore() }, enabled = enabled) {
-                Text(if (f?.pageBreakBefore == true) "Pagină nouă ✓" else "Pagină nouă")
+            Tip("Pagină nouă") {
+                TextButton(onClick = { controller.togglePageBreakBefore() }, enabled = enabled) {
+                    Text(if (f?.pageBreakBefore == true) "Pagină nouă ✓" else "Pagină nouă")
+                }
             }
             }
             HorizontalDivider()
@@ -262,18 +270,22 @@ fun FormatToolbar(controller: EditorController) {
                 panel = if (panel == Panel.PARAGRAPH) Panel.NONE else Panel.PARAGRAPH
             }
             Sep()
-            TextButton(onClick = { controller.insertFootnote() }, enabled = enabled && controller.canInsertFootnote) {
-                Text("Notă¹")
+            Tip("Notă de subsol") {
+                TextButton(onClick = { controller.insertFootnote() }, enabled = enabled && controller.canInsertFootnote) {
+                    Text("Notă¹")
+                }
             }
         }
         }
             VerticalDivider(Modifier.height(28.dp))
-            IconButton(onClick = {
-                controller.deactivate()
-                focus.clearFocus()
-                keyboard?.hide()
-            }) {
-                Icon(Icons.Filled.Check, contentDescription = "Gata", tint = MaterialTheme.colorScheme.primary)
+            Tip("Gata") {
+                IconButton(onClick = {
+                    controller.deactivate()
+                    focus.clearFocus()
+                    keyboard?.hide()
+                }) {
+                    Icon(Icons.Filled.Check, contentDescription = "Gata", tint = MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }
@@ -315,8 +327,10 @@ private fun Sep() {
 
 @Composable
 private fun Toggle(icon: ImageVector, description: String, checked: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    IconToggleButton(checked = checked, onCheckedChange = { onClick() }, enabled = enabled) {
-        Icon(icon, contentDescription = description)
+    Tip(description) {
+        IconToggleButton(checked = checked, onCheckedChange = { onClick() }, enabled = enabled) {
+            Icon(icon, contentDescription = description)
+        }
     }
 }
 
@@ -329,7 +343,9 @@ private fun IconMenu(
 ) {
     Box {
         var open by remember { mutableStateOf(false) }
-        IconButton(onClick = { open = true }, enabled = enabled) { Icon(icon, contentDescription = description) }
+        Tip(description) {
+            IconButton(onClick = { open = true }, enabled = enabled) { Icon(icon, contentDescription = description) }
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             items { open = false }
         }
@@ -338,6 +354,7 @@ private fun IconMenu(
 
 @Composable
 private fun TextMenu(
+    tip: String,
     label: String,
     enabled: Boolean,
     width: Int,
@@ -345,8 +362,10 @@ private fun TextMenu(
 ) {
     Box {
         var open by remember { mutableStateOf(false) }
-        TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.width(width.dp)) {
-            Text(label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Tip(tip) {
+            TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.width(width.dp)) {
+                Text(label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             items { open = false }

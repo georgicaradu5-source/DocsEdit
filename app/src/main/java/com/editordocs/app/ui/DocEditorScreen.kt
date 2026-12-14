@@ -284,25 +284,35 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = { requestClose() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Înapoi")
+                    Tip("Înapoi") {
+                        IconButton(onClick = { requestClose() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Înapoi")
+                        }
                     }
                 },
                 actions = {
                     if (c != null) {
-                        IconButton(onClick = { c.undo() }, enabled = c.canUndo) {
-                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Anulează")
+                        Tip("Anulează") {
+                            IconButton(onClick = { c.undo() }, enabled = c.canUndo) {
+                                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Anulează")
+                            }
                         }
-                        IconButton(onClick = { c.redo() }, enabled = c.canRedo) {
-                            Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Refă")
+                        Tip("Refă") {
+                            IconButton(onClick = { c.redo() }, enabled = c.canRedo) {
+                                Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Refă")
+                            }
                         }
                     }
-                    IconButton(onClick = { save() }, enabled = c != null && saveState != SaveState.SAVING) {
-                        Icon(Icons.Filled.Save, contentDescription = "Salvează")
+                    Tip("Salvează") {
+                        IconButton(onClick = { save() }, enabled = c != null && saveState != SaveState.SAVING) {
+                            Icon(Icons.Filled.Save, contentDescription = "Salvează")
+                        }
                     }
                     Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "Mai multe")
+                        Tip("Mai multe") {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "Mai multe")
+                            }
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(

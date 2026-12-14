@@ -1,0 +1,1230 @@
+package com.editordocs.app.core
+
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import java.io.File
+import java.io.OutputStream
+
+/**
+ * Un document Word deschis pentru editare.
+ *
+ * Principiul de bază: păstrăm fișierul original exact cum e și rescriem doar paragrafele
+ * pe care le modifici. Tot ce nu înțelege aplicația (note de subsol, câmpuri, comentarii,
+ * antete/subsoluri, imagini, setări) rămâne neatins.
+ */
+class DocxDocument private constructor(val pkg: DocxPackage) {
+
+    val documentPath = pkg.mainDocumentPath()
+    val document: Document = Xml.parse(pkg.text(documentPath) ?: error("Lipsește conținutul documentului."))
+    private val themeFonts = ThemeFonts.parse(pkg.relatedPart(documentPath, "/theme")?.let { pkg.text(it) })
+
+    private var stylesPath = pkg.relatedPart(documentPath, "/styles")
+    private val stylesDoc: Document? = stylesPath?.let { pkg.text(it) }?.let { Xml.parse(it) }
+    val styles = Styles(stylesDoc, themeFonts)
+
+    private var numberingPath = pkg.relatedPart(documentPath, "/numbering")
+    val numbering = Numbering(numberingPath?.let { pkg.text(it) }?.let { Xml.parse(it) }, styles)
+
+    private var footnotesPath = pkg.relatedPart(documentPath, "/footnotes")
+    private var footnotesDoc: Document? = footnotesPath?.let { pkg.text(it) }?.let { Xml.parse(it) }
+
+    val body: Container
+    /** Notele de subsol, în ordinea în care apar în text. */
+    val footnotes = ArrayList<Container>()
+    /** id notă -> număr afișat */
+    var footnoteNumbers: Map<String, Int> = emptyMap()
+        private set
+
+    private var stylesModified = false
+    private var numberingModified = false
+    private var footnotesModified = false
+    private var documentModified = false
+
+    /** Crește la fiecare modificare a documentului. */
+    var revision = 0
+        private set
+
+    /** Revizia salvată ultima dată (pentru a ști dacă există modificări nesalvate). */
+    var savedRevision = 0
+
+    val hasUnsavedChanges get() = revision != savedRevision
+
+    val history = History()
+
+    private var labels: Map<ParagraphBlock, String> = emptyMap()
+
+    init {
+        val bodyEl = document.getElementsByTag("w:body").first() ?: error("Documentul nu are conținut.")
+        footnoteNumbers = scanFootnoteNumbersFromXml()
+        body = buildContainer(bodyEl, ContainerKind.BODY, null)
+        loadFootnotes()
+        refreshLabels()
+    }
+
+    // =====================================================================
+    // Citire
+    // =====================================================================
+
+    private fun scanFootnoteNumbersFromXml(): Map<String, Int> {
+        val map = LinkedHashMap<String, Int>()
+        var n = 0
+        for (ref in document.getElementsByTag("w:footnoteReference")) {
+            if (ref.attr("w:customMarkFollows") == "1") continue
+            val id = ref.attr("w:id")
+            if (id !in map) map[id] = ++n
+        }
+        return map
+    }
+
+    private fun buildContainer(el: Element, kind: ContainerKind, noteId: String?): Container {
+        val c = Container(el, kind, noteId)
+        fillBlocks(el, c)
+        return c
+    }
+
+    private fun fillBlocks(parent: Element, c: Container) {
+        for (child in parent.children()) {
+            when (child.tagName()) {
+                "w:p" -> addBlock(c, ParagraphBlock(child, parseContent(child, c.noteId)))
+                "w:tbl" -> addBlock(c, buildTable(child))
+                "w:sdt" -> child.child("w:sdtContent")?.let { fillBlocks(it, c) }
+                "w:customXml" -> fillBlocks(child, c)
+            }
+        }
+    }
+
+    private fun addBlock(c: Container, b: Block) {
+        b.container = c
+        c.blocks.add(b)
+    }
+
+    private fun buildTable(tbl: Element): TableBlock {
+        val widths = tbl.child("w:tblGrid")?.childrenNamed("w:gridCol")?.map { it.intAttr("w:w") ?: 0 } ?: emptyList()
+        val rows = ArrayList<TableRow>()
+        for (tr in tbl.childrenNamed("w:tr")) {
+            val header = tr.child("w:trPr")?.child("w:tblHeader") != null
+            val cells = ArrayList<TableCell>()
+            for (tc in tr.childrenNamed("w:tc")) {
+                val tcPr = tc.child("w:tcPr")
+                val vMerge = tcPr?.child("w:vMerge")?.let { it.attr("w:val").ifEmpty { "continue" } }
+                cells.add(
+                    TableCell(
+                        el = tc,
+                        content = buildContainer(tc, ContainerKind.CELL, null),
+                        gridSpan = tcPr?.child("w:gridSpan")?.intAttr("w:val") ?: 1,
+                        vMerge = vMerge,
+                        shading = tcPr?.child("w:shd")?.attr("w:fill")?.takeIf { RPr.isHex(it) }?.uppercase(),
+                    )
+                )
+            }
+            rows.add(TableRow(tr, cells, header))
+        }
+        return TableBlock(tbl, rows, widths)
+    }
+
+    private fun loadFootnotes() {
+        footnotes.clear()
+        val root = footnotesDoc ?: return
+        val byId = HashMap<String, Element>()
+        for (fn in root.getElementsByTag("w:footnote")) {
+            val type = fn.attr("w:type")
+            if (type.isNotEmpty() && type != "normal") continue
+            byId[fn.attr("w:id")] = fn
+        }
+        for ((id, _) in footnoteNumbers.entries.sortedBy { it.value }) {
+            val fn = byId[id] ?: continue
+            footnotes.add(buildContainer(fn, ContainerKind.FOOTNOTE, id))
+        }
+    }
+
+    private fun paragraphStyleId(p: Element): String? = p.child("w:pPr")?.child("w:pStyle")?.attr("w:val")
+
+    /** Citește textul și formatarea unui paragraf. [noteId] = id-ul notei, dacă paragraful e într-o notă. */
+    fun parseContent(p: Element, noteId: String?): ParaContent {
+        val pStyle = paragraphStyleId(p)
+        val text = StringBuilder()
+        val info = ArrayList<CharInfo>()
+
+        fun add(s: String, ci: CharInfo) {
+            text.append(s)
+            repeat(s.length) { info.add(ci) }
+        }
+
+        fun runShell(r: Element): Element {
+            val shell = Xml.el("w:r")
+            r.attributes().forEach { shell.set(it.key, it.value) }
+            r.child("w:rPr")?.let { shell.appendChild(it.clone()) }
+            return shell
+        }
+
+        fun addAtom(display: String, atom: Atom, style: CharStyle, src: SrcRun?, wraps: List<Element>) {
+            add(display, CharInfo(style, src, wraps, atom))
+        }
+
+        fun run(r: Element, wraps: List<Element>) {
+            val rPrEl = r.child("w:rPr")
+            val direct = styles.parseRPr(rPrEl)
+            val full = styles.runStyle(pStyle, direct)
+            val eff = full.resolve()
+            val src = SrcRun(r, rPrEl, eff)
+            if (full.hidden == true) {
+                addAtom(Chars.INVISIBLE.toString(), Atom(listOf(r.clone()), AtomKind.INVISIBLE), eff, src, wraps)
+                return
+            }
+            val plain = CharInfo(eff, src, wraps, null)
+            val pending = StringBuilder()
+            fun flush() {
+                if (pending.isNotEmpty()) {
+                    add(pending.toString(), plain); pending.setLength(0)
+                }
+            }
+            for (c in r.children()) {
+                when (c.tagName()) {
+                    "w:rPr" -> {}
+                    "w:t" -> pending.append(c.wholeText().replace("\r", ""))
+                    "w:tab", "w:ptab" -> pending.append('\t')
+                    "w:br", "w:cr" -> {
+                        val type = c.attr("w:type")
+                        if (type == "page" || type == "column") {
+                            flush()
+                            addAtom(
+                                Chars.INVISIBLE.toString(),
+                                Atom(listOf(runShell(r).appendChild(c.clone())), AtomKind.PAGE_BREAK), eff, src, wraps,
+                            )
+                        } else {
+                            pending.append(Chars.LINE_BREAK)
+                        }
+                    }
+                    "w:noBreakHyphen" -> pending.append(Chars.NB_HYPHEN)
+                    "w:softHyphen" -> pending.append(Chars.SOFT_HYPHEN)
+                    "w:lastRenderedPageBreak" -> {} // doar o informație de afișare; Word o recalculează
+                    "w:footnoteReference" -> {
+                        flush()
+                        val id = c.attr("w:id")
+                        val number = footnoteNumbers[id]?.toString() ?: "*"
+                        addAtom(number, Atom(listOf(runShell(r).appendChild(c.clone())), AtomKind.FOOTNOTE_REF, id), eff, src, wraps)
+                    }
+                    "w:endnoteReference" -> {
+                        flush()
+                        addAtom("*", Atom(listOf(runShell(r).appendChild(c.clone())), AtomKind.ENDNOTE_REF, c.attr("w:id")), eff, src, wraps)
+                    }
+                    "w:footnoteRef", "w:endnoteRef" -> {
+                        flush()
+                        val number = noteId?.let { footnoteNumbers[it]?.toString() } ?: "*"
+                        addAtom(number, Atom(listOf(runShell(r).appendChild(c.clone())), AtomKind.NOTE_MARK, noteId), eff, src, wraps)
+                    }
+                    "w:drawing", "w:pict", "w:object" -> {
+                        flush()
+                        val blip = c.getElementsByTag("a:blip").first()
+                        val imagedata = c.getElementsByTag("v:imagedata").first()
+                        val rel = blip?.attr("r:embed")?.ifEmpty { null } ?: imagedata?.attr("r:id")?.ifEmpty { null }
+                        val extent = c.getElementsByTag("wp:extent").first()
+                        addAtom(
+                            Chars.OBJECT.toString(),
+                            Atom(
+                                listOf(runShell(r).appendChild(c.clone())),
+                                if (rel != null) AtomKind.IMAGE else AtomKind.OBJECT,
+                                imageRel = rel,
+                                imageCx = extent?.attr("cx")?.toLongOrNull() ?: 0,
+                                imageCy = extent?.attr("cy")?.toLongOrNull() ?: 0,
+                            ),
+                            eff, src, wraps,
+                        )
+                    }
+                    else -> {
+                        // Câmpuri (fldChar, instrText), simboluri, comentarii etc.: păstrate ca atare.
+                        flush()
+                        addAtom(Chars.INVISIBLE.toString(), Atom(listOf(runShell(r).appendChild(c.clone())), AtomKind.INVISIBLE), eff, src, wraps)
+                    }
+                }
+            }
+            flush()
+        }
+
+        fun walk(container: Element, wraps: List<Element>) {
+            for (child in container.children()) {
+                when (child.tagName()) {
+                    "w:r" -> run(child, wraps)
+                    "w:hyperlink", "w:ins", "w:smartTag", "w:fldSimple", "w:customXml", "w:dir", "w:bdo", "w:moveTo" ->
+                        walk(child, wraps + child)
+                    "w:pPr", "w:bookmarkStart", "w:bookmarkEnd", "w:commentRangeStart", "w:commentRangeEnd",
+                    "w:permStart", "w:permEnd", "w:proofErr", "w:moveFromRangeStart", "w:moveFromRangeEnd",
+                    "w:moveToRangeStart", "w:moveToRangeEnd" -> {}
+                    "m:oMath", "m:oMathPara" -> {
+                        val shown = child.getElementsByTag("m:t").joinToString("") { it.wholeText() }.ifEmpty { Chars.OBJECT.toString() }
+                        val base = styles.paragraphRPr(pStyle).resolve()
+                        addAtom(shown, Atom(listOf(child.clone()), AtomKind.OBJECT), base.copy(italic = true), null, wraps)
+                    }
+                    else -> {
+                        // w:del, w:sdt (în rând), alte elemente: păstrate, nu se pot edita.
+                        val base = styles.paragraphRPr(pStyle).resolve()
+                        val shown = if (child.tagName() == "w:sdt") {
+                            child.getElementsByTag("w:t").joinToString("") { it.wholeText() }.ifEmpty { Chars.INVISIBLE.toString() }
+                        } else {
+                            Chars.INVISIBLE.toString()
+                        }
+                        addAtom(shown, Atom(listOf(child.clone()), if (shown.length == 1 && shown[0] == Chars.INVISIBLE) AtomKind.INVISIBLE else AtomKind.OBJECT), base, null, wraps)
+                    }
+                }
+            }
+        }
+        walk(p, emptyList())
+        return ParaContent(text.toString(), info)
+    }
+
+    // =====================================================================
+    // Informații pentru afișare
+    // =====================================================================
+
+    /** Formatarea finală a unui paragraf (stil + numerotare + formatare directă). */
+    fun paraFormat(p: ParagraphBlock): ParaFormat {
+        val pPrEl = p.el.child("w:pPr")
+        val styleId = pPrEl?.child("w:pStyle")?.attr("w:val")
+        val direct = PPr.parse(pPrEl)
+        val fromStyle = styles.paragraphPPr(styleId)
+        val merged = fromStyle.over(direct)
+        val numId = merged.numId?.takeIf { it != "0" }
+        val lvl = numbering.level(numId, merged.ilvl ?: 0)
+        val withList = if (lvl != null) fromStyle.over(lvl.pPr).over(direct) else merged
+        return withList.resolve(styleId ?: styles.defaultParagraphStyleId)
+    }
+
+    /** Stilul textului nou dintr-un paragraf (sau al unui paragraf gol). */
+    fun baseStyle(p: ParagraphBlock): CharStyle {
+        val pPrEl = p.el.child("w:pPr")
+        val styleId = pPrEl?.child("w:pStyle")?.attr("w:val")
+        return styles.paragraphRPr(styleId).resolve()
+    }
+
+    /** Stilul „semnului de paragraf” (dă înălțimea unui paragraf gol). */
+    fun markStyle(p: ParagraphBlock): CharStyle {
+        val pPrEl = p.el.child("w:pPr")
+        val styleId = pPrEl?.child("w:pStyle")?.attr("w:val")
+        return styles.runStyle(styleId, styles.parseRPr(pPrEl?.child("w:rPr"))).resolve()
+    }
+
+    /** Eticheta de listă („1.”, „•”) a paragrafului, dacă face parte dintr-o listă. */
+    fun listLabel(p: ParagraphBlock): String? = labels[p]
+
+    /** Stilul etichetei de listă. */
+    fun listLabelStyle(p: ParagraphBlock): CharStyle {
+        val f = paraFormat(p)
+        val lvl = numbering.level(f.numId, f.ilvl)
+        val base = styles.paragraphRPr(f.styleId).over(styles.parseRPr(p.el.child("w:pPr")?.child("w:rPr")))
+        return base.over(lvl?.rPr).resolve()
+    }
+
+    fun refreshLabels() {
+        val counter = numbering.Counter()
+        val map = HashMap<ParagraphBlock, String>()
+        for (p in body.allParagraphs()) {
+            val f = paraFormat(p)
+            val numId = f.numId ?: continue
+            counter.next(numId, f.ilvl)?.let { map[p] = it }
+        }
+        labels = map
+    }
+
+    /** Dacă paragraful are un sfârșit de secțiune (sectPr), care începe pagină nouă. */
+    fun hasSectionBreak(p: ParagraphBlock): Boolean = p.el.child("w:pPr")?.child("w:sectPr") != null
+
+    /** Imaginea dintr-o relație a documentului, ca octeți. */
+    fun imageBytes(relId: String, fromFootnote: Boolean = false): ByteArray? {
+        val part = if (fromFootnote) footnotesPath ?: documentPath else documentPath
+        val target = pkg.relationships(part)[relId]?.second ?: return null
+        return pkg.bytes(target)
+    }
+
+    /** Setările paginii din ultima secțiune: mărime și margini, în twips. */
+    fun pageSetup(sectPr: Element? = document.getElementsByTag("w:body").first()?.child("w:sectPr")): PageSetup {
+        val sz = sectPr?.child("w:pgSz")
+        val mar = sectPr?.child("w:pgMar")
+        val landscape = sz?.attr("w:orient") == "landscape"
+        return PageSetup(
+            width = sz?.intAttr("w:w") ?: if (landscape) 16838 else 11906,
+            height = sz?.intAttr("w:h") ?: if (landscape) 11906 else 16838,
+            top = mar?.intAttr("w:top") ?: 1440,
+            bottom = mar?.intAttr("w:bottom") ?: 1440,
+            left = mar?.intAttr("w:left") ?: 1440,
+            right = mar?.intAttr("w:right") ?: 1440,
+            footer = mar?.intAttr("w:footer") ?: 708,
+            pageNumberStart = sectPr?.child("w:pgNumType")?.intAttr("w:start"),
+            pageNumberFormat = sectPr?.child("w:pgNumType")?.attr("w:fmt")?.ifEmpty { null },
+        )
+    }
+
+    /** Toate secțiunile: paragraful de final (sau null pentru ultima) și setările ei. */
+    fun sectionSetups(): List<Pair<Element, PageSetup>> {
+        val list = ArrayList<Pair<Element, PageSetup>>()
+        for (s in document.getElementsByTag("w:sectPr")) list.add(s to pageSetup(s))
+        return list
+    }
+
+    /** Textul subsolului implicit al unei secțiuni (cu „{PAGE}” în locul numărului de pagină). */
+    fun footerTemplate(sectPr: Element?): FooterTemplate? {
+        val ref = sectPr?.childrenNamed("w:footerReference")?.firstOrNull { it.attr("w:type") == "default" } ?: return null
+        val target = pkg.relationships(documentPath)[ref.attr("r:id")]?.second ?: return null
+        val doc = Xml.parse(pkg.text(target) ?: return null)
+        val paragraphs = doc.getElementsByTag("w:p")
+        val lines = ArrayList<Pair<String, String>>()
+        for (p in paragraphs) {
+            val sb = StringBuilder()
+            var inInstr = false
+            var fieldIsPage = false
+            for (el in p.getAllElements()) {
+                when (el.tagName()) {
+                    "w:fldSimple" -> if (el.attr("w:instr").trim().startsWith("PAGE", ignoreCase = true)) {
+                        sb.append("{PAGE}")
+                    }
+                    "w:fldChar" -> when (el.attr("w:fldCharType")) {
+                        "begin" -> { inInstr = true; fieldIsPage = false }
+                        "separate" -> { inInstr = false; if (fieldIsPage) sb.append("{PAGE}") }
+                        "end" -> { inInstr = false; fieldIsPage = false }
+                    }
+                    "w:instrText" -> if (el.wholeText().trim().startsWith("PAGE", ignoreCase = true)) fieldIsPage = true
+                    "w:t" -> if (!inInstr && !fieldIsPage && el.parents().none { it.tagName() == "w:fldSimple" }) sb.append(el.wholeText())
+                    "w:tab" -> sb.append('\t')
+                }
+            }
+            val align = PPr.parse(p.child("w:pPr")).align
+                ?: styles.paragraphPPr(p.child("w:pPr")?.child("w:pStyle")?.attr("w:val")).align ?: "left"
+            if (sb.isNotBlank()) lines.add(sb.toString() to align)
+        }
+        if (lines.isEmpty()) return null
+        return FooterTemplate(lines)
+    }
+
+    // =====================================================================
+    // Scriere înapoi în XML
+    // =====================================================================
+
+    private val markerStart = setOf("w:bookmarkStart", "w:commentRangeStart", "w:permStart", "w:moveToRangeStart", "w:moveFromRangeStart")
+    private val markerEnd = setOf("w:bookmarkEnd", "w:commentRangeEnd", "w:permEnd", "w:moveToRangeEnd", "w:moveFromRangeEnd")
+
+    /** Scrie conținutul paragrafului în elementul lui XML. */
+    private fun writeContent(p: ParagraphBlock) {
+        val el = p.el
+        val pStyle = paragraphStyleId(el)
+        val starts = el.getAllElements().filter { it.tagName() in markerStart }
+        val ends = el.getAllElements().filter { it.tagName() in markerEnd }
+        val pPr = el.child("w:pPr")
+        for (c in el.children().toList()) c.remove()
+        el.textNodes().forEach { it.remove() }
+        pPr?.let { el.appendChild(it) }
+        starts.forEach { it.remove(); el.appendChild(it) }
+
+        val content = p.content
+        // Stiva de elemente înconjurătoare deschise: (original, copie)
+        val open = ArrayList<Pair<Element, Element>>()
+        fun target(): Element = open.lastOrNull()?.second ?: el
+        fun syncWraps(wraps: List<Element>) {
+            var common = 0
+            while (common < open.size && common < wraps.size && open[common].first === wraps[common]) common++
+            while (open.size > common) open.removeAt(open.lastIndex)
+            for (k in common until wraps.size) {
+                val orig = wraps[k]
+                val copy = Xml.el(orig.tagName())
+                orig.attributes().forEach { copy.set(it.key, it.value) }
+                target().appendChild(copy)
+                open.add(orig to copy)
+            }
+        }
+
+        var i = 0
+        val n = content.length
+        while (i < n) {
+            val ci = content.info[i]
+            syncWraps(ci.wraps)
+            val atom = ci.atom
+            if (atom != null) {
+                for (e in atom.elements) target().appendChild(e.clone())
+                var j = i + 1
+                while (j < n && content.info[j].atom === atom) j++
+                i = j
+                continue
+            }
+            var j = i + 1
+            while (j < n) {
+                val cj = content.info[j]
+                if (cj.atom != null || cj.src !== ci.src || cj.style != ci.style || cj.wraps != ci.wraps) break
+                j++
+            }
+            target().appendChild(buildRun(content.text.substring(i, j), ci, pStyle))
+            i = j
+        }
+        open.clear()
+        ends.forEach { it.remove(); el.appendChild(it) }
+    }
+
+    private fun buildRun(text: String, ci: CharInfo, pStyle: String?): Element {
+        val r = Xml.el("w:r")
+        ci.src?.run?.attributes()?.forEach { r.set(it.key, it.value) }
+        val rPr = buildRPr(ci, pStyle)
+        if (rPr.children().isNotEmpty()) r.appendChild(rPr)
+        val pending = StringBuilder()
+        fun flush() {
+            if (pending.isNotEmpty()) {
+                r.appendChild(Xml.el("w:t").set("xml:space", "preserve").text(pending.toString()))
+                pending.setLength(0)
+            }
+        }
+        for (ch in text) {
+            when (ch) {
+                '\t' -> { flush(); r.appendChild(Xml.el("w:tab")) }
+                Chars.LINE_BREAK, '\n' -> { flush(); r.appendChild(Xml.el("w:br")) }
+                Chars.NB_HYPHEN -> { flush(); r.appendChild(Xml.el("w:noBreakHyphen")) }
+                Chars.SOFT_HYPHEN -> { flush(); r.appendChild(Xml.el("w:softHyphen")) }
+                Chars.OBJECT, Chars.INVISIBLE -> {} // caractere speciale fără element: nu le scriem
+                else -> if (ch == '\t' || ch >= ' ') pending.append(ch)
+            }
+        }
+        flush()
+        return r
+    }
+
+    /**
+     * Proprietățile run-ului: pornim de la cele originale și schimbăm doar ce e diferit,
+     * ca fișierul să rămână cât mai aproape de original.
+     */
+    private fun buildRPr(ci: CharInfo, pStyle: String?): Element {
+        val src = ci.src
+        val rPr = src?.rPr?.clone() ?: Xml.el("w:rPr")
+        val want = ci.style
+        val templ = src?.eff ?: styles.paragraphRPr(pStyle).resolve()
+        if (want.sameEditable(templ)) return rPr
+
+        val inherited = styles.paragraphRPr(pStyle)
+            .over(styles.characterChain(rPr.child("w:rStyle")?.attr("w:val")))
+            .resolve()
+
+        fun setToggle(tags: List<String>, w: Boolean, inh: Boolean, t: Boolean) {
+            if (w == t) return
+            tags.forEach { tag -> rPr.child(tag)?.remove() }
+            if (w != inh) for (tag in tags) {
+                val e = Xml.el(tag)
+                if (!w) e.set("w:val", "0")
+                rPr.insertOrdered(e, RPR_ORDER)
+            }
+        }
+        setToggle(listOf("w:b", "w:bCs"), want.bold, inherited.bold, templ.bold)
+        setToggle(listOf("w:i", "w:iCs"), want.italic, inherited.italic, templ.italic)
+        if (want.strike != templ.strike) rPr.child("w:dstrike")?.remove()
+        setToggle(listOf("w:strike"), want.strike, inherited.strike, templ.strike)
+
+        if (want.underline != templ.underline) {
+            rPr.child("w:u")?.remove()
+            if (want.underline != inherited.underline) {
+                rPr.insertOrdered(Xml.el("w:u").set("w:val", if (want.underline) "single" else "none"), RPR_ORDER)
+            }
+        }
+        if (want.sizeHalfPt != templ.sizeHalfPt) {
+            rPr.child("w:sz")?.remove()
+            rPr.child("w:szCs")?.remove()
+            if (want.sizeHalfPt != inherited.sizeHalfPt) {
+                rPr.insertOrdered(Xml.el("w:sz").set("w:val", want.sizeHalfPt.toString()), RPR_ORDER)
+                rPr.insertOrdered(Xml.el("w:szCs").set("w:val", want.sizeHalfPt.toString()), RPR_ORDER)
+            }
+        }
+        if (want.color != templ.color) {
+            rPr.child("w:color")?.remove()
+            if (want.color != inherited.color) {
+                rPr.insertOrdered(Xml.el("w:color").set("w:val", want.color ?: "auto"), RPR_ORDER)
+            }
+        }
+        if (want.highlight != templ.highlight) {
+            rPr.child("w:highlight")?.remove()
+            rPr.child("w:shd")?.remove()
+            if (want.highlight != inherited.highlight) {
+                val h = want.highlight
+                if (h == null) {
+                    rPr.insertOrdered(Xml.el("w:highlight").set("w:val", "none"), RPR_ORDER)
+                } else {
+                    val named = RPr.HIGHLIGHT_COLORS.entries.firstOrNull { it.value == h }?.key
+                    if (named != null) {
+                        rPr.insertOrdered(Xml.el("w:highlight").set("w:val", named), RPR_ORDER)
+                    } else {
+                        rPr.insertOrdered(Xml.el("w:shd").set("w:val", "clear").set("w:color", "auto").set("w:fill", h), RPR_ORDER)
+                    }
+                }
+            }
+        }
+        if (want.vertAlign != templ.vertAlign) {
+            rPr.child("w:vertAlign")?.remove()
+            if (want.vertAlign != inherited.vertAlign) {
+                val v = when (want.vertAlign) {
+                    VertAlign.SUPER -> "superscript"
+                    VertAlign.SUB -> "subscript"
+                    VertAlign.NONE -> "baseline"
+                }
+                rPr.insertOrdered(Xml.el("w:vertAlign").set("w:val", v), RPR_ORDER)
+            }
+        }
+        if (want.font != templ.font) {
+            val fonts = rPr.child("w:rFonts")
+            fonts?.let { f ->
+                listOf("w:ascii", "w:hAnsi", "w:cs", "w:asciiTheme", "w:hAnsiTheme", "w:cstheme").forEach { f.removeAttr(it) }
+                if (f.attributes().size() == 0) f.remove()
+            }
+            if (want.font != inherited.font) {
+                val f = rPr.child("w:rFonts") ?: Xml.el("w:rFonts").also { rPr.insertOrdered(it, RPR_ORDER) }
+                f.set("w:ascii", want.font).set("w:hAnsi", want.font).set("w:cs", want.font)
+            }
+        }
+        return rPr
+    }
+
+    private fun flushAll() {
+        var any = false
+        for (p in allEditableParagraphs()) {
+            if (p.dirty) {
+                writeContent(p)
+                p.dirty = false
+                if (p.container.kind == ContainerKind.FOOTNOTE) footnotesModified = true else documentModified = true
+                any = true
+            }
+        }
+        if (any) removeOrphanFootnotes()
+    }
+
+    fun allEditableParagraphs(): List<ParagraphBlock> = body.allParagraphs() + footnotes.flatMap { it.allParagraphs() }
+
+    // =====================================================================
+    // Editare
+    // =====================================================================
+
+    private fun touch(p: ParagraphBlock?) {
+        if (p != null) {
+            p.version++
+        }
+        revision++
+    }
+
+    /**
+     * Aplică textul și stilurile noi venite din editor pentru paragraful [p].
+     * Un „\n” în text înseamnă paragraf nou. Întoarce paragrafele rezultate (primul e [p]).
+     */
+    fun applyEdit(p: ParagraphBlock, newText: String, newStyles: List<CharStyle>, recordUndo: Boolean = true): List<ParagraphBlock> {
+        val before = p.content
+        val merged = mergeContent(before, newText, newStyles, baseStyle(p))
+        val pieces = splitOnNewlines(merged)
+        if (pieces.size == 1) {
+            if (sameContent(before, pieces[0])) return listOf(p)
+            setContent(p, pieces[0])
+            if (recordUndo) history.record(contentEntry(p, before, pieces[0]))
+            if (before.hasAtom(AtomKind.FOOTNOTE_REF) || pieces[0].hasAtom(AtomKind.FOOTNOTE_REF)) refreshFootnotes()
+            return listOf(p)
+        }
+        // Paragraful a fost împărțit în mai multe (Enter).
+        val created = ArrayList<ParagraphBlock>()
+        var prev = p
+        for (k in 1 until pieces.size) {
+            val np = newParagraphAfter(prev, pieces[k], atEnd = pieces[k - 1].length > 0 && k == pieces.size - 1 && pieces[k].length == 0)
+            created.add(np)
+            prev = np
+        }
+        moveSectionBreakTo(p, created.last())
+        setContent(p, pieces[0])
+        refreshLabels()
+        if (recordUndo) {
+            val firstAfter = pieces[0]
+            history.record(History.Entry(
+                undo = {
+                    created.asReversed().forEach { removeBlock(it) }
+                    moveSectionBreakTo(created.last(), p)
+                    setContent(p, before)
+                    refreshLabels(); refreshFootnotes()
+                },
+                redo = {
+                    var anchor: Block = p
+                    for (c in created) { insertBlockAfter(anchor, c); anchor = c }
+                    moveSectionBreakTo(p, created.last())
+                    setContent(p, firstAfter)
+                    refreshLabels(); refreshFootnotes()
+                },
+                focus = { created.lastOrNull() ?: p },
+            ))
+        }
+        refreshFootnotes()
+        return listOf(p) + created
+    }
+
+    private fun sameContent(a: ParaContent, b: ParaContent): Boolean {
+        if (a.text != b.text) return false
+        for (i in 0 until a.length) {
+            val x = a.info[i]
+            val y = b.info[i]
+            if (x === y) continue
+            if (x.atom !== y.atom || x.src !== y.src || x.style != y.style || x.wraps != y.wraps) return false
+        }
+        return true
+    }
+
+    /** Combină conținutul vechi cu textul nou, păstrând originea fiecărui caracter. */
+    private fun mergeContent(old: ParaContent, newText: String, newStyles: List<CharStyle>, base: CharStyle): ParaContent {
+        val map = mapChars(old.text, newText)
+        // Atomii supraviețuiesc doar dacă toate caracterele lor au rămas, în ordine.
+        val inverse = IntArray(old.length) { -1 }
+        for (j in map.indices) if (map[j] >= 0) inverse[map[j]] = j
+        val surviving = HashSet<Atom>()
+        run {
+            var i = 0
+            while (i < old.length) {
+                val atom = old.info[i].atom
+                if (atom == null) { i++; continue }
+                var j = i
+                while (j < old.length && old.info[j].atom === atom) j++
+                var ok = true
+                for (k in i until j) {
+                    if (inverse[k] < 0 || (k > i && inverse[k] != inverse[k - 1] + 1)) { ok = false; break }
+                }
+                if (ok) surviving.add(atom)
+                i = j
+            }
+        }
+        val text = StringBuilder()
+        val info = ArrayList<CharInfo>()
+        var lastSrc: CharInfo? = null
+        for (j in newText.indices) {
+            val ch = newText[j]
+            val oi = map[j]
+            val oldInfo = if (oi >= 0) old.info[oi] else null
+            val atom = oldInfo?.atom
+            if (atom != null) {
+                if (atom in surviving) {
+                    text.append(ch); info.add(oldInfo); lastSrc = oldInfo
+                }
+                continue // atom distrus: îi eliminăm și resturile
+            }
+            if (ch == Chars.OBJECT || ch == Chars.INVISIBLE) continue // caractere speciale fără atom
+            val styleFromEditor = newStyles.getOrNull(j) ?: base
+            if (oldInfo != null) {
+                val style = oldInfo.style.withEditable(styleFromEditor)
+                val ci = if (style == oldInfo.style) oldInfo else CharInfo(style, oldInfo.src, oldInfo.wraps, null)
+                text.append(ch); info.add(ci); lastSrc = oldInfo
+            } else {
+                // Text nou: ia run-ul vecinului (cel dinainte, sau primul de după).
+                val neighbour = lastSrc?.takeIf { it.atom == null }
+                    ?: (j + 1 until newText.length).firstNotNullOfOrNull { k -> map[k].takeIf { it >= 0 }?.let { old.info[it] }?.takeIf { it.atom == null } }
+                    ?: old.info.firstOrNull { it.atom == null }
+                val extraFrom = neighbour?.style ?: base
+                val wraps = if (neighbour != null && lastSrc === neighbour) {
+                    // în interiorul unei legături, textul nou rămâne în legătură doar dacă și urmează legătura
+                    val next = (j + 1 until newText.length).firstNotNullOfOrNull { k -> map[k].takeIf { it >= 0 }?.let { old.info[it] } }
+                    if (next != null && next.wraps == neighbour.wraps) neighbour.wraps else neighbour.wraps.filter { it.tagName() == "w:ins" }
+                } else emptyList()
+                val style = extraFrom.withEditable(styleFromEditor)
+                text.append(ch); info.add(CharInfo(style, neighbour?.src, wraps, null))
+            }
+        }
+        return ParaContent(text.toString(), info)
+    }
+
+    private fun splitOnNewlines(c: ParaContent): List<ParaContent> {
+        if ('\n' !in c.text) return listOf(c)
+        val out = ArrayList<ParaContent>()
+        var start = 0
+        for (i in c.text.indices) {
+            if (c.text[i] == '\n' && c.info[i].atom == null) {
+                out.add(c.sub(start, i)); start = i + 1
+            }
+        }
+        out.add(c.sub(start, c.length))
+        return out
+    }
+
+    private fun setContent(p: ParagraphBlock, c: ParaContent) {
+        p.content = c
+        p.dirty = true
+        touch(p)
+    }
+
+    private fun contentEntry(p: ParagraphBlock, before: ParaContent, after: ParaContent) = History.Entry(
+        undo = { setContent(p, before); refreshFootnotes() },
+        redo = { setContent(p, after); refreshFootnotes() },
+        focus = { p },
+    )
+
+    /** Creează un paragraf nou după [after], cu aceleași proprietăți de paragraf. */
+    private fun newParagraphAfter(after: ParagraphBlock, content: ParaContent, atEnd: Boolean): ParagraphBlock {
+        val el = Xml.el("w:p")
+        after.el.attributes().forEach { if (it.key.startsWith("w14:paraId").not() && it.key.startsWith("w14:textId").not()) el.set(it.key, it.value) }
+        after.el.child("w:pPr")?.clone()?.let { pPr ->
+            pPr.child("w:sectPr")?.remove()
+            // După un titlu, Word continuă cu stilul „următor” (de obicei Normal).
+            if (atEnd && content.length == 0) {
+                val styleId = pPr.child("w:pStyle")?.attr("w:val")
+                val next = styleId?.let { styles.byId[it]?.next }
+                if (next != null && next != styleId) {
+                    pPr.child("w:pStyle")?.set("w:val", next)
+                }
+            }
+            el.appendChild(pPr)
+        }
+        val np = ParagraphBlock(el, content)
+        np.container = after.container
+        insertBlockAfter(after, np)
+        np.dirty = true
+        touch(np)
+        return np
+    }
+
+    private fun insertBlockAfter(anchor: Block, b: Block) {
+        anchor.el.after(b.el)
+        val list = anchor.container.blocks
+        val idx = list.indexOf(anchor)
+        list.add(if (idx < 0) list.size else idx + 1, b)
+        b.container = anchor.container
+        touch(b as? ParagraphBlock)
+    }
+
+    private fun removeBlock(b: Block) {
+        b.el.remove()
+        b.container.blocks.remove(b)
+        revision++
+    }
+
+    /** Mută sfârșitul de secțiune (dacă există) de pe [from] pe [to]. */
+    private fun moveSectionBreakTo(from: ParagraphBlock, to: ParagraphBlock) {
+        val sect = from.el.child("w:pPr")?.child("w:sectPr") ?: return
+        sect.remove()
+        val pPr = to.el.child("w:pPr") ?: Xml.el("w:pPr").also { to.el.prependChild(it) }
+        pPr.insertOrdered(sect, PPR_ORDER)
+    }
+
+    /** Paragraful de dinaintea lui [p] din același loc, dacă există. */
+    fun previousParagraph(p: ParagraphBlock): ParagraphBlock? {
+        val list = p.container.blocks
+        val idx = list.indexOf(p)
+        return if (idx > 0) list[idx - 1] as? ParagraphBlock else null
+    }
+
+    fun nextParagraph(p: ParagraphBlock): ParagraphBlock? {
+        val list = p.container.blocks
+        val idx = list.indexOf(p)
+        return if (idx >= 0 && idx + 1 < list.size) list[idx + 1] as? ParagraphBlock else null
+    }
+
+    /**
+     * Unește paragraful [p] cu cel dinainte (Backspace la începutul paragrafului).
+     * Întoarce paragraful rezultat și poziția cursorului, sau null dacă nu se poate.
+     */
+    fun mergeWithPrevious(p: ParagraphBlock): Pair<ParagraphBlock, Int>? {
+        val prev = previousParagraph(p) ?: return null
+        // Un paragraf gol dinaintea unei liste: doar scoatem paragraful din listă.
+        val prevBefore = prev.content
+        val pBefore = p.content
+        val prevPPr = prev.el.child("w:pPr")?.clone()
+        val joined = prevBefore + pBefore
+        val idx = p.container.blocks.indexOf(p)
+        val hadSect = p.el.child("w:pPr")?.child("w:sectPr") != null
+        removeBlock(p)
+        if (hadSect) moveSectionBreakTo(p, prev)
+        setContent(prev, joined)
+        refreshLabels()
+        history.record(History.Entry(
+            undo = {
+                if (hadSect) moveSectionBreakTo(prev, p)
+                prev.el.after(p.el)
+                p.container.blocks.add(idx.coerceAtMost(p.container.blocks.size), p)
+                setContent(prev, prevBefore)
+                prevPPr?.let { orig -> prev.el.child("w:pPr")?.replaceWith(orig.clone()) }
+                setContent(p, pBefore)
+                refreshLabels()
+            },
+            redo = {
+                removeBlock(p)
+                if (hadSect) moveSectionBreakTo(p, prev)
+                setContent(prev, joined)
+                refreshLabels()
+            },
+            focus = { prev },
+        ))
+        return prev to prevBefore.length
+    }
+
+    /** Șterge un paragraf gol de după un tabel sau o imagine etc. (nu se folosește pentru text). */
+    fun insertParagraphAfter(block: Block): ParagraphBlock {
+        val el = Xml.el("w:p")
+        val np = ParagraphBlock(el, ParaContent.EMPTY)
+        np.container = block.container
+        insertBlockAfter(block, np)
+        np.dirty = true
+        refreshLabels()
+        history.record(History.Entry(
+            undo = { removeBlock(np); refreshLabels() },
+            redo = { insertBlockAfter(block, np); refreshLabels() },
+            focus = { np },
+        ))
+        return np
+    }
+
+    // ---------- Formatarea paragrafului ----------
+
+    /**
+     * Schimbă proprietățile paragrafului ([change] primește elementul w:pPr).
+     * Scrie întâi textul în XML, apoi îl recitește, ca stilurile noi să se aplice corect.
+     */
+    private fun changePPr(p: ParagraphBlock, change: (Element) -> Unit) {
+        if (p.dirty) {
+            writeContent(p); p.dirty = false
+            if (p.container.kind == ContainerKind.FOOTNOTE) footnotesModified = true else documentModified = true
+        }
+        val beforePPr = p.el.child("w:pPr")?.clone()
+        val beforeContent = p.content
+        val pPr = p.el.child("w:pPr") ?: Xml.el("w:pPr").also { p.el.prependChild(it) }
+        change(pPr)
+        if (pPr.children().isEmpty() && pPr.attributes().size() == 0) pPr.remove()
+        val afterPPr = p.el.child("w:pPr")?.clone()
+        reparse(p)
+        val afterContent = p.content
+        refreshLabels()
+        history.record(History.Entry(
+            undo = { replacePPr(p, beforePPr); p.content = beforeContent; reparseKeepingText(p); refreshLabels() },
+            redo = { replacePPr(p, afterPPr); p.content = afterContent; reparseKeepingText(p); refreshLabels() },
+            focus = { p },
+        ))
+    }
+
+    private fun replacePPr(p: ParagraphBlock, pPr: Element?) {
+        p.el.child("w:pPr")?.remove()
+        if (pPr != null) p.el.prependChild(pPr.clone())
+    }
+
+    /** Recitește conținutul din XML după o schimbare a stilului paragrafului. */
+    private fun reparse(p: ParagraphBlock) {
+        p.content = parseContent(p.el, p.container.noteId)
+        p.dirty = false
+        if (p.container.kind == ContainerKind.FOOTNOTE) footnotesModified = true else documentModified = true
+        touch(p)
+    }
+
+    private fun reparseKeepingText(p: ParagraphBlock) {
+        writeContent(p)
+        reparse(p)
+    }
+
+    fun setAlignment(p: ParagraphBlock, align: String) = changePPr(p) { pPr ->
+        pPr.child("w:jc")?.remove()
+        val styleAlign = styles.paragraphPPr(pPr.child("w:pStyle")?.attr("w:val")).align ?: "left"
+        if (align != styleAlign) pPr.insertOrdered(Xml.el("w:jc").set("w:val", align), PPR_ORDER)
+    }
+
+    fun setParagraphStyle(p: ParagraphBlock, styleId: String) = changePPr(p) { pPr ->
+        pPr.child("w:pStyle")?.remove()
+        if (styleId != styles.defaultParagraphStyleId) {
+            pPr.insertOrdered(Xml.el("w:pStyle").set("w:val", styleId), PPR_ORDER)
+        }
+    }
+
+    /** Pornește/oprește lista cu buline ([bullet]) sau numerotată pentru paragraf. */
+    fun toggleList(p: ParagraphBlock, bullet: Boolean) {
+        val f = paraFormat(p)
+        val inSameKind = f.numId != null && numbering.isBullet(f.numId, f.ilvl) == bullet
+        val numId = if (inSameKind) null else numbering.ensureList(bullet) { createNumberingPart() }
+        numberingModified = true
+        changePPr(p) { pPr ->
+            pPr.child("w:numPr")?.remove()
+            if (numId == null) {
+                // Dacă stilul paragrafului are listă, o oprim explicit.
+                if (styles.paragraphPPr(pPr.child("w:pStyle")?.attr("w:val")).numId != null) {
+                    val np = Xml.el("w:numPr")
+                    np.appendChild(Xml.el("w:numId").set("w:val", "0"))
+                    pPr.insertOrdered(np, PPR_ORDER)
+                }
+            } else {
+                val np = Xml.el("w:numPr")
+                np.appendChild(Xml.el("w:ilvl").set("w:val", f.ilvl.coerceIn(0, 8).toString()))
+                np.appendChild(Xml.el("w:numId").set("w:val", numId))
+                pPr.insertOrdered(np, PPR_ORDER)
+            }
+        }
+    }
+
+    /** Mărește (+1) sau micșorează (-1) retragerea paragrafului, sau nivelul în listă. */
+    fun changeIndent(p: ParagraphBlock, delta: Int) {
+        val f = paraFormat(p)
+        if (f.numId != null) {
+            val newLevel = (f.ilvl + delta).coerceIn(0, 8)
+            if (newLevel == f.ilvl) return
+            changePPr(p) { pPr ->
+                val np = pPr.getOrCreate("w:numPr", PPR_ORDER)
+                np.child("w:ilvl")?.remove()
+                np.prependChild(Xml.el("w:ilvl").set("w:val", newLevel.toString()))
+                if (np.child("w:numId") == null) np.appendChild(Xml.el("w:numId").set("w:val", f.numId))
+                // retragerea vine din nivelul listei
+                pPr.child("w:ind")?.let { ind -> ind.removeAttr("w:left"); ind.removeAttr("w:start"); if (ind.attributes().size() == 0) ind.remove() }
+            }
+            return
+        }
+        val newLeft = (f.indLeft + delta * 720).coerceAtLeast(0)
+        changePPr(p) { pPr ->
+            val ind = pPr.getOrCreate("w:ind", PPR_ORDER)
+            ind.removeAttr("w:start")
+            ind.set("w:left", newLeft.toString())
+        }
+    }
+
+    /** Spațiere între rânduri: 240 = 1 rând, 360 = 1,5 rânduri etc. */
+    fun setLineSpacing(p: ParagraphBlock, line: Int) = changePPr(p) { pPr ->
+        val sp = pPr.getOrCreate("w:spacing", PPR_ORDER)
+        sp.set("w:line", line.toString()).set("w:lineRule", "auto")
+    }
+
+    /** Pagină nouă înainte de paragraf. */
+    fun setPageBreakBefore(p: ParagraphBlock, on: Boolean) = changePPr(p) { pPr ->
+        pPr.child("w:pageBreakBefore")?.remove()
+        if (on) pPr.insertOrdered(Xml.el("w:pageBreakBefore"), PPR_ORDER)
+    }
+
+    // ---------- Note de subsol ----------
+
+    /** Inserează o notă de subsol nouă în paragraful [p], la poziția [at]. Întoarce nota. */
+    fun insertFootnote(p: ParagraphBlock, at: Int): Container {
+        val fdoc = footnotesDoc ?: createFootnotesPart()
+        val root = fdoc.getElementsByTag("w:footnotes").first()!!
+        val ids = root.getElementsByTag("w:footnote").mapNotNull { it.attr("w:id").toIntOrNull() }
+        val newId = ((ids.maxOrNull() ?: 0) + 1).coerceAtLeast(1).toString()
+        val refStyle = ensureFootnoteStyle(character = true)
+        val textStyle = ensureFootnoteStyle(character = false)
+
+        val fn = Xml.el("w:footnote").set("w:id", newId)
+        val fp = Xml.el("w:p")
+        val fpPr = Xml.el("w:pPr")
+        fpPr.appendChild(Xml.el("w:pStyle").set("w:val", textStyle))
+        fp.appendChild(fpPr)
+        val markRun = Xml.el("w:r")
+        markRun.appendChild(Xml.el("w:rPr").appendChild(Xml.el("w:rStyle").set("w:val", refStyle)))
+        markRun.appendChild(Xml.el("w:footnoteRef"))
+        fp.appendChild(markRun)
+        fp.appendChild(Xml.el("w:r").appendChild(Xml.el("w:t").set("xml:space", "preserve").text(" ")))
+        fn.appendChild(fp)
+        root.appendChild(fn)
+        footnotesModified = true
+
+        // Trimiterea din text
+        val refRun = Xml.el("w:r")
+        refRun.appendChild(Xml.el("w:rPr").appendChild(Xml.el("w:rStyle").set("w:val", refStyle)))
+        refRun.appendChild(Xml.el("w:footnoteReference").set("w:id", newId))
+        val pStyle = paragraphStyleId(p.el)
+        val refStyleEff = styles.runStyle(pStyle, RPr(styleId = refStyle)).resolve()
+            .let { if (it.vertAlign == VertAlign.NONE) it.copy(vertAlign = VertAlign.SUPER) else it }
+        val atom = Atom(listOf(refRun), AtomKind.FOOTNOTE_REF, newId)
+        val before = p.content
+        val pos = at.coerceIn(0, before.length)
+        val wraps = if (pos > 0) before.info[pos - 1].wraps else emptyList()
+        val inserted = ParaContent("*", listOf(CharInfo(refStyleEff, null, wraps, atom)))
+        val after = before.sub(0, pos) + inserted + before.sub(pos, before.length)
+        setContent(p, after)
+        refreshFootnotes()
+        val container = footnotes.first { it.noteId == newId }
+        history.record(History.Entry(
+            undo = { setContent(p, before); refreshFootnotes() },
+            redo = { setContent(p, after); refreshFootnotes() },
+            focus = { p },
+        ))
+        return container
+    }
+
+    private fun createFootnotesPart(): Document {
+        val xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="${Xml.W_NS}" xmlns:r="${Xml.R_NS}"><w:footnote w:type="separator" w:id="-1"><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:continuationSeparator/></w:r></w:p></w:footnote></w:footnotes>"""
+        val path = "word/footnotes.xml"
+        pkg.putText(path, xml)
+        pkg.addRelationship(documentPath, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes", path)
+        pkg.addContentTypeOverride(path, "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml")
+        footnotesPath = path
+        val doc = Xml.parse(xml)
+        footnotesDoc = doc
+        return doc
+    }
+
+    private fun createNumberingPart(): Document {
+        val xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="${Xml.W_NS}" xmlns:r="${Xml.R_NS}"></w:numbering>"""
+        val path = "word/numbering.xml"
+        pkg.putText(path, xml)
+        pkg.addRelationship(documentPath, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering", path)
+        pkg.addContentTypeOverride(path, "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml")
+        numberingPath = path
+        return Xml.parse(xml)
+    }
+
+    /** Găsește (sau creează) stilul pentru notele de subsol. Întoarce id-ul stilului. */
+    private fun ensureFootnoteStyle(character: Boolean): String {
+        val name = if (character) "footnote reference" else "footnote text"
+        styles.findByName(name, if (character) "character" else "paragraph")?.let { return it.id }
+        val sdoc = stylesDoc ?: return if (character) "FootnoteReference" else "FootnoteText"
+        val root = sdoc.getElementsByTag("w:styles").first()!!
+        val id = if (character) "FootnoteReference" else "FootnoteText"
+        val s = Xml.el("w:style").set("w:type", if (character) "character" else "paragraph").set("w:styleId", id)
+        s.appendChild(Xml.el("w:name").set("w:val", name))
+        if (character) {
+            s.appendChild(Xml.el("w:rPr").appendChild(Xml.el("w:vertAlign").set("w:val", "superscript")))
+        } else {
+            styles.defaultParagraphStyleId?.let { s.appendChild(Xml.el("w:basedOn").set("w:val", it)) }
+            val pPr = Xml.el("w:pPr")
+            pPr.appendChild(Xml.el("w:spacing").set("w:after", "0").set("w:line", "240").set("w:lineRule", "auto"))
+            s.appendChild(pPr)
+            val rPr = Xml.el("w:rPr")
+            rPr.appendChild(Xml.el("w:sz").set("w:val", "20"))
+            rPr.appendChild(Xml.el("w:szCs").set("w:val", "20"))
+            s.appendChild(rPr)
+        }
+        root.appendChild(s)
+        stylesModified = true
+        styles.reload()
+        return id
+    }
+
+    /** Renumerotează notele de subsol după ordinea trimiterilor din text. */
+    fun refreshFootnotes() {
+        val numbers = LinkedHashMap<String, Int>()
+        var n = 0
+        for (p in body.allParagraphs()) {
+            for (ci in p.content.info) {
+                val a = ci.atom ?: continue
+                if (a.kind == AtomKind.FOOTNOTE_REF && a.noteId != null && a.noteId !in numbers) numbers[a.noteId] = ++n
+            }
+        }
+        val changed = numbers != footnoteNumbers
+        footnoteNumbers = numbers
+        if (!changed && footnotes.size == numbers.size) return
+        // Actualizăm numerele afișate în paragrafe.
+        for (p in body.allParagraphs()) renumberAtoms(p, null)
+        // Reconstruim lista notelor, păstrând containerele existente.
+        val existing = footnotes.associateBy { it.noteId }
+        val byId = HashMap<String, Element>()
+        footnotesDoc?.getElementsByTag("w:footnote")?.forEach { byId[it.attr("w:id")] = it }
+        footnotes.clear()
+        for ((id, _) in numbers.entries.sortedBy { it.value }) {
+            val c = existing[id] ?: byId[id]?.let { buildContainer(it, ContainerKind.FOOTNOTE, id) } ?: continue
+            footnotes.add(c)
+            for (p in c.allParagraphs()) renumberAtoms(p, id)
+        }
+        revision++
+    }
+
+    private fun renumberAtoms(p: ParagraphBlock, noteId: String?) {
+        val c = p.content
+        if (c.info.none { it.atom?.kind == AtomKind.FOOTNOTE_REF || it.atom?.kind == AtomKind.NOTE_MARK }) return
+        val text = StringBuilder()
+        val info = ArrayList<CharInfo>()
+        var i = 0
+        var changed = false
+        while (i < c.length) {
+            val ci = c.info[i]
+            val a = ci.atom
+            if (a != null && (a.kind == AtomKind.FOOTNOTE_REF || a.kind == AtomKind.NOTE_MARK)) {
+                var j = i
+                while (j < c.length && c.info[j].atom === a) j++
+                val id = if (a.kind == AtomKind.NOTE_MARK) noteId ?: a.noteId else a.noteId
+                val shown = id?.let { footnoteNumbers[it]?.toString() } ?: "*"
+                if (shown != c.text.substring(i, j)) changed = true
+                text.append(shown)
+                repeat(shown.length) { info.add(ci) }
+                i = j
+            } else {
+                text.append(c.text[i]); info.add(ci); i++
+            }
+        }
+        if (changed) {
+            p.content = ParaContent(text.toString(), info)
+            p.version++
+        }
+    }
+
+    private fun removeOrphanFootnotes() {
+        val root = footnotesDoc ?: return
+        val referenced = HashSet<String>()
+        document.getElementsByTag("w:footnoteReference").forEach { referenced.add(it.attr("w:id")) }
+        for (fn in root.getElementsByTag("w:footnote").toList()) {
+            val type = fn.attr("w:type")
+            if (type.isNotEmpty() && type != "normal") continue
+            if (fn.attr("w:id") !in referenced) {
+                fn.remove(); footnotesModified = true
+            }
+        }
+    }
+
+    // =====================================================================
+    // Salvare
+    // =====================================================================
+
+    /**
+     * Pregătește fișierul de salvat (rapid, pe firul principal): scrie paragrafele modificate
+     * și transformă în text doar părțile schimbate. Scrierea propriu-zisă se face apoi în fundal.
+     */
+    fun prepareSave(): SaveJob {
+        flushAll()
+        val parts = LinkedHashMap<String, ByteArray>()
+        pkg.names.forEach { parts[it] = pkg.bytes(it)!! }
+        if (documentModified || revision != savedRevision) parts[documentPath] = Xml.serialize(document).toByteArray(Charsets.UTF_8)
+        if (footnotesModified) footnotesPath?.let { path -> footnotesDoc?.let { parts[path] = Xml.serialize(it).toByteArray(Charsets.UTF_8) } }
+        if (numberingModified) numberingPath?.let { path -> numbering.doc?.let { parts[path] = Xml.serialize(it).toByteArray(Charsets.UTF_8) } }
+        if (stylesModified) stylesPath?.let { path -> stylesDoc?.let { parts[path] = Xml.serialize(it).toByteArray(Charsets.UTF_8) } }
+        // Păstrăm în pachet versiunile noi, ca salvările următoare să pornească de la ele.
+        parts.forEach { (k, v) -> pkg.put(k, v) }
+        return SaveJob(DocxPackage.fromParts(parts), revision)
+    }
+
+    fun markSaved(job: SaveJob) {
+        savedRevision = job.revision
+    }
+
+    class SaveJob(private val snapshot: DocxPackage, val revision: Int) {
+        fun writeTo(out: OutputStream) = snapshot.write(out)
+    }
+
+    companion object {
+        fun open(file: File): DocxDocument = DocxDocument(DocxPackage.open(file))
+
+        /** Un document nou, gol (Times New Roman 12, pagină A4). */
+        fun createNew(): DocxDocument = DocxDocument(Template.newPackage())
+    }
+}
+
+data class PageSetup(
+    val width: Int,
+    val height: Int,
+    val top: Int,
+    val bottom: Int,
+    val left: Int,
+    val right: Int,
+    val footer: Int,
+    val pageNumberStart: Int?,
+    val pageNumberFormat: String?,
+) {
+    val contentWidth get() = width - left - right
+}
+
+/** Liniile subsolului: (text cu „{PAGE}”, aliniere). */
+class FooterTemplate(val lines: List<Pair<String, String>>)
+
+/** Istoricul modificărilor, pentru Anulează / Refă. */
+class History {
+    class Entry(val undo: () -> Unit, val redo: () -> Unit, val focus: () -> ParagraphBlock?)
+
+    private val undoStack = ArrayList<Entry>()
+    private val redoStack = ArrayList<Entry>()
+
+    val canUndo get() = undoStack.isNotEmpty()
+    val canRedo get() = redoStack.isNotEmpty()
+
+    fun record(e: Entry) {
+        undoStack.add(e)
+        if (undoStack.size > 200) undoStack.removeAt(0)
+        redoStack.clear()
+    }
+
+    fun undo(): ParagraphBlock? {
+        val e = undoStack.removeLastOrNull() ?: return null
+        e.undo()
+        redoStack.add(e)
+        return e.focus()
+    }
+
+    fun redo(): ParagraphBlock? {
+        val e = redoStack.removeLastOrNull() ?: return null
+        e.redo()
+        undoStack.add(e)
+        return e.focus()
+    }
+}

@@ -40,7 +40,11 @@ import java.io.ByteArrayOutputStream
  * Toate măsurile sunt în puncte (1/72 inch); twips / 20 = puncte.
  */
 object DocPdfExporter {
-    fun export(context: Context, doc: DocxDocument): ByteArray = Exporter(context, doc).run()
+    /** Creează PDF-ul. [snap] se face pe firul principal; restul poate rula în fundal. */
+    fun export(context: Context, snap: DocSnapshot): ByteArray = Exporter(context, snap, draw = true).run().first!!
+
+    /** Doar împarte documentul în pagini (fără desen), pentru afișarea paginilor în editor. */
+    fun paginate(context: Context, snap: DocSnapshot): PageMap = Exporter(context, snap, draw = false).run().second
 }
 
 /** Schimbă fontul și mărimea unei porțiuni de text. */
@@ -56,7 +60,7 @@ private class RunSpan(val tf: Typeface, val size: Float, val shift: Float) : Met
 
 /** Un paragraf așezat (fără împărțire în pagini). */
 private class LaidPara(
-    val p: ParagraphBlock,
+    val p: PSnap,
     /** Bucăți de text; după fiecare, în afară de ultima, urmează pagină nouă. */
     val pieces: List<Piece>,
     val images: List<Img>,
@@ -89,13 +93,18 @@ private class Img(val bitmap: Bitmap?, val w: Float, val h: Float, val align: St
 
 private class LaidTable(val rows: List<LaidRow>, val x: Float)
 private class LaidRow(val cells: List<LaidCell>, val height: Float, val notes: List<String>)
-private class LaidCell(val cell: TableCell, val x: Float, val w: Float, val content: List<Any>, val shading: Int?)
+private class LaidCell(val cell: CellSnap, val x: Float, val w: Float, val content: List<Any>, val shading: Int?)
 
-private class Exporter(val context: Context, val doc: DocxDocument) {
-    private val pdf = PdfDocument()
-    private val sections = doc.sectionSetups()
+private class Exporter(val context: Context, val snap: DocSnapshot, val draw: Boolean) {
+    private val pdf = if (draw) PdfDocument() else null
+    private val sections = snap.sections
     private var sectionIndex = 0
-    private var setup: PageSetup = sections.firstOrNull()?.second ?: doc.pageSetup()
+    private var setup: PageSetup = sections.first().first
+
+    // Pentru harta paginilor
+    private val blockPage = HashMap<Long, Int>()
+    private val notesByPage = ArrayList<List<String>>()
+    private val pageLabels = ArrayList<String>()
 
     private var page: PdfDocument.Page? = null
     private var canvas: Canvas? = null
@@ -110,7 +119,7 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
     private val placedNotes = HashSet<String>()
 
     private val noteLayouts = HashMap<String, List<Any>>()
-    private val noteContainers = doc.footnotes.associateBy { it.noteId }
+    private val noteContainers = snap.notes
 
     private val linePaint = Paint().apply { color = Color.BLACK; strokeWidth = 0.5f; style = Paint.Style.STROKE }
     private val fillPaint = Paint().apply { style = Paint.Style.FILL }
@@ -121,13 +130,13 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
 
     private fun notesBlockHeight() = if (pageNotes.isEmpty()) 0f else notesHeight + NOTE_SEPARATOR
 
-    fun run(): ByteArray {
+    fun run(): Pair<ByteArray?, PageMap> {
         startSection()
         newPage()
-        val blocks = doc.body.blocks
+        val blocks = snap.body
         for ((i, b) in blocks.withIndex()) {
             when (b) {
-                is ParagraphBlock -> {
+                is PSnap -> {
                     val lp = layoutParagraph(b, contentWidth)
                     val next = blocks.getOrNull(i + 1)
                     applyContextual(lp, blocks.getOrNull(i - 1), next)
@@ -139,21 +148,28 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
                         newPage()
                     }
                 }
-                is TableBlock -> placeTable(layoutTable(b, contentWidth))
+                is TSnap -> placeTable(b.id, layoutTable(b, contentWidth))
             }
         }
         finishPage()
+        val map = PageMap(blockPage, notesByPage, pageLabels)
+        if (pdf == null) return null to map
         val out = ByteArrayOutputStream()
         pdf.writeTo(out)
         pdf.close()
-        return out.toByteArray()
+        return out.toByteArray() to map
+    }
+
+    /** Ține minte pagina pe care apare prima dată blocul [id]. */
+    private fun markBlock(id: Long) {
+        if (id !in blockPage) blockPage[id] = physicalPage - 1
     }
 
     // ---------------- Pagini ----------------
 
     private fun startSection() {
         val s = sections.getOrNull(sectionIndex)
-        setup = s?.second ?: setup
+        setup = s?.first ?: setup
         setup.pageNumberStart?.let { pageNumber = it - 1 }
         pageNumberFormat = setup.pageNumberFormat
     }
@@ -161,21 +177,30 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
     private fun newPage() {
         physicalPage++
         pageNumber++
-        val info = PdfDocument.PageInfo.Builder((setup.width / 20f).toInt(), (setup.height / 20f).toInt(), physicalPage).create()
-        page = pdf.startPage(info)
-        canvas = page!!.canvas
+        pageLabels.add(formatPageNumber(pageNumber, pageNumberFormat))
+        if (pdf != null) {
+            val info = PdfDocument.PageInfo.Builder((setup.width / 20f).toInt(), (setup.height / 20f).toInt(), physicalPage).create()
+            page = pdf.startPage(info)
+            canvas = page!!.canvas
+        }
+        pageOpen = true
         y = setup.top / 20f
         pageHasContent = false
         pageNotes.clear()
         notesHeight = 0f
     }
 
+    private var pageOpen = false
+
     private fun finishPage() {
+        if (!pageOpen) return
+        pageOpen = false
+        notesByPage.add(pageNotes.toList())
         val pg = page ?: return
         val c = canvas!!
         drawNotes(c)
         drawFooter(c)
-        pdf.finishPage(pg)
+        pdf!!.finishPage(pg)
         page = null
         canvas = null
     }
@@ -197,10 +222,9 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
     }
 
     private fun drawFooter(c: Canvas) {
-        val sectPr = sections.getOrNull(sectionIndex)?.first
-        val tpl = doc.footerTemplate(sectPr) ?: return
+        val tpl = sections.getOrNull(sectionIndex)?.second ?: return
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = AppFonts.typeface(context, FontKind.of(doc.styles.paragraphRPr(null).resolve().font), false, false)
+            typeface = AppFonts.typeface(context, FontKind.of(snap.footerFont), false, false)
             textSize = 11f
             color = Color.BLACK
         }
@@ -220,10 +244,10 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
 
     // ---------------- Paragrafe ----------------
 
-    private fun placeParagraph(lp: LaidPara, next: Block?) {
+    private fun placeParagraph(lp: LaidPara, next: Any?) {
         if (lp.pageBreakBefore && pageHasContent) breakPage()
         // „Păstrează cu următorul” (titluri): nu lăsa titlul singur la capătul paginii.
-        if (lp.keepNext && pageHasContent && next is ParagraphBlock) {
+        if (lp.keepNext && pageHasContent && next is PSnap) {
             val nextLp = layoutParagraph(next, contentWidth)
             val firstLines = nextLp.pieces.firstOrNull()?.layout?.let { l -> l.getLineBottom(minOf(1, l.lineCount - 1)).toFloat() } ?: 0f
             val need = lp.height + nextLp.spaceBefore + nextLp.imagesHeight + firstLines
@@ -232,7 +256,8 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
         y += lp.spaceBefore
         for (img in lp.images) {
             if (y + img.h > bottomLimit && pageHasContent) breakPage()
-            drawImage(canvas!!, img, left + lp.x, lp.width, y)
+            markBlock(lp.p.id)
+            canvas?.let { drawImage(it, img, left + lp.x, lp.width, y) }
             y += img.h
             pageHasContent = true
         }
@@ -268,7 +293,8 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
                 breakPage()
                 continue
             }
-            drawLines(canvas!!, lp, layout, line, end, first && line == 0)
+            markBlock(lp.p.id)
+            canvas?.let { drawLines(it, lp, layout, line, end, first && line == 0) }
             y += (layout.getLineBottom(end - 1) - layout.getLineTop(line)).toFloat()
             for (n in newNotes) addNote(n)
             pageHasContent = true
@@ -321,10 +347,10 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
     }
 
     /** Așază un paragraf în lățimea [areaWidth]. */
-    private fun layoutParagraph(p: ParagraphBlock, areaWidth: Float): LaidPara {
-        val f = doc.paraFormat(p)
-        val base = doc.baseStyle(p)
-        val label = doc.listLabel(p)
+    private fun layoutParagraph(p: PSnap, areaWidth: Float): LaidPara {
+        val f = p.f
+        val base = p.base
+        val label = p.label
         val content = p.content
 
         val leftInd = (f.indLeft / 20f).coerceIn(0f, areaWidth * 0.6f)
@@ -352,7 +378,7 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
                         sb = SpannableStringBuilder()
                         notes = ArrayList()
                     }
-                    AtomKind.IMAGE -> images.add(loadImage(atom.imageRel, atom.imageCx, atom.imageCy, width, p.container.kind == ContainerKind.FOOTNOTE, f.align))
+                    AtomKind.IMAGE -> images.add(loadImage(atom.imageRel, atom.imageCx, atom.imageCy, width, p.inNote, f.align))
                     AtomKind.FOOTNOTE_REF, AtomKind.ENDNOTE_REF, AtomKind.NOTE_MARK -> {
                         if (atom.kind == AtomKind.FOOTNOTE_REF && atom.noteId != null) notes.add(sb.length to atom.noteId)
                         appendStyled(sb, content.text.substring(i, j), info.style)
@@ -375,10 +401,10 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
         pieces.add(sb to notes)
 
         val empty = content.length == 0 || pieces.all { it.first.isEmpty() }
-        val paintStyle = if (empty) doc.markStyle(p) else base
+        val paintStyle = if (empty) p.mark else base
         val paint = paintFor(paintStyle)
 
-        val labelPaint = label?.let { paintFor(doc.listLabelStyle(p)) }
+        val labelPaint = label?.let { paintFor(p.labelStyle ?: base) }
         val x: Float
         val layoutWidth: Float
         val firstIndent: Float
@@ -427,7 +453,7 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
             shading = f.shading?.let { parseColor(it) },
             keepNext = f.keepNext,
             pageBreakBefore = f.pageBreakBefore,
-            sectionEnd = doc.hasSectionBreak(p) && p.container.kind == ContainerKind.BODY,
+            sectionEnd = p.sectionEnd,
         )
     }
 
@@ -495,8 +521,8 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
     }
 
     private fun loadImage(rel: String?, cx: Long, cy: Long, maxWidth: Float, fromNote: Boolean, align: String): Img {
-        val bytes = rel?.let { doc.imageBytes(it, fromNote) }
-        val bmp = bytes?.let {
+        val bytes = rel?.let { snap.images[DocSnapshot.imageKey(it, fromNote)] }
+        val bmp = bytes?.takeIf { draw || cx <= 0 || cy <= 0 }?.let {
             try {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(it, 0, it.size, bounds)
@@ -523,18 +549,19 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
 
     // ---------------- Conținut fără pagini (celule, note) ----------------
 
-    private fun layoutContainer(c: Container, width: Float): List<Any> = c.blocks.mapIndexed { i, b ->
+    private fun layoutContainer(blocks: List<Any>, width: Float): List<Any> = blocks.mapIndexedNotNull { i, b ->
         when (b) {
-            is ParagraphBlock -> layoutParagraph(b, width).also { applyContextual(it, c.blocks.getOrNull(i - 1), c.blocks.getOrNull(i + 1)) }
-            is TableBlock -> layoutTable(b, width)
+            is PSnap -> layoutParagraph(b, width).also { applyContextual(it, blocks.getOrNull(i - 1), blocks.getOrNull(i + 1)) }
+            is TSnap -> layoutTable(b, width)
+            else -> null
         }
     }
 
     /** „Fără spațiu între paragrafe de același stil” (contextualSpacing). */
-    private fun applyContextual(lp: LaidPara, prev: Block?, next: Block?) {
+    private fun applyContextual(lp: LaidPara, prev: Any?, next: Any?) {
         if (!lp.contextual) return
-        if (prev is ParagraphBlock && doc.paraFormat(prev).styleId == lp.styleId) lp.spaceBefore = 0f
-        if (next is ParagraphBlock && doc.paraFormat(next).styleId == lp.styleId) lp.spaceAfter = 0f
+        if (prev is PSnap && prev.f.styleId == lp.styleId) lp.spaceBefore = 0f
+        if (next is PSnap && next.f.styleId == lp.styleId) lp.spaceAfter = 0f
     }
 
     private fun flowHeight(item: Any): Float = when (item) {
@@ -583,7 +610,7 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
 
     // ---------------- Tabele ----------------
 
-    private fun layoutTable(t: TableBlock, areaWidth: Float): LaidTable {
+    private fun layoutTable(t: TSnap, areaWidth: Float): LaidTable {
         val grid = t.gridWidths.map { it / 20f }
         val total = grid.sum()
         val scale = if (total > areaWidth || total <= 0f) areaWidth / total.coerceAtLeast(1f) else 1f
@@ -599,13 +626,13 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
                 } else areaWidth / n * cell.gridSpan
                 col += cell.gridSpan
                 val inner = (w - 2 * CELL_PAD).coerceAtLeast(10f)
-                val content = if (cell.vMerge == "continue") emptyList() else layoutContainer(cell.content, inner)
+                val content = if (cell.vMerge == "continue") emptyList() else layoutContainer(cell.blocks, inner)
                 val lc = LaidCell(cell, cx, w, content, cell.shading?.let { parseColor(it) })
                 cx += w
                 lc
             }
             val h = cells.maxOfOrNull { c -> c.content.sumOf { flowHeight(it).toDouble() }.toFloat() + 2 * CELL_PAD_V } ?: 0f
-            val notes = row.cells.flatMap { c ->
+            val notes = cells.flatMap { c ->
                 c.content.allParagraphs().flatMap { p ->
                     p.content.info.mapNotNull { ci -> ci.atom?.takeIf { it.kind == AtomKind.FOOTNOTE_REF }?.noteId }
                 }
@@ -615,14 +642,15 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
         return LaidTable(rows, 0f)
     }
 
-    private fun placeTable(t: LaidTable) {
+    private fun placeTable(id: Long, t: LaidTable) {
         y += 2f
         for (row in t.rows) {
             val notes = row.notes.filter { it !in placedNotes }
             val notesH = notes.sumOf { noteHeight(it).toDouble() }.toFloat() +
                 if (pageNotes.isEmpty() && notes.isNotEmpty()) NOTE_SEPARATOR else 0f
             if (y + row.height + notesH > bottomLimit && pageHasContent) breakPage()
-            drawRow(canvas!!, row, left + t.x, y)
+            markBlock(id)
+            canvas?.let { drawRow(it, row, left + t.x, y) }
             y += row.height
             notes.forEach { addNote(it) }
             pageHasContent = true
@@ -684,7 +712,7 @@ private class Exporter(val context: Context, val doc: DocxDocument) {
     }
 }
 
-private fun List<Any>.allParagraphs(): List<ParagraphBlock> = flatMap { item ->
+private fun List<Any>.allParagraphs(): List<PSnap> = flatMap { item ->
     when (item) {
         is LaidPara -> listOf(item.p)
         is LaidTable -> item.rows.flatMap { r -> r.cells.flatMap { it.content.allParagraphs() } }

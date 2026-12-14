@@ -85,6 +85,9 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
     var showExitDialog by remember { mutableStateOf(false) }
     var closeAfterSave by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    // Întrebăm o dată, înainte de prima suprascriere a fișierului original.
+    var overwriteConfirmed by remember { mutableStateOf(false) }
+    var askOverwrite by remember { mutableStateOf(false) }
 
     // Fișierul original copiat în aplicație (pentru copia de siguranță).
     val originalCopy = remember { File(context.cacheDir, "original.docx") }
@@ -170,13 +173,14 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
     ) { target ->
         val ctl = controller
         if (target != null && ctl != null) {
-            // Închidem editarea cât se creează PDF-ul (documentul nu trebuie să se schimbe între timp).
-            ctl.deactivate()
+            ctl.commit()
+            // Copia documentului se face aici; așezarea în pagini rulează în fundal.
+            val snap = com.editordocs.app.pdf.DocSnapshot.of(ctl.doc)
             exporting = true
             scope.launch {
                 try {
-                    // Desenarea folosește documentul; o facem după ce s-au trimis toate modificările.
-                    val bytes = withContext(Dispatchers.Default) { DocPdfExporter.export(context, ctl.doc) }
+                    // Așezarea în pagini și desenul rulează în fundal, pe copia făcută mai sus.
+                    val bytes = withContext(Dispatchers.Default) { DocPdfExporter.export(context, snap) }
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(target, "wt")!!.use { it.write(bytes) }
                     }
@@ -192,8 +196,11 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
 
     fun save() {
         val target = saveUri
-        if (target != null) writeTo(target, isSaveAs = false)
-        else saveAsLauncher.launch(FileUtils.baseName(name) + ".docx")
+        when {
+            target == null -> saveAsLauncher.launch(FileUtils.baseName(name) + ".docx")
+            target == uri && !overwriteConfirmed -> askOverwrite = true
+            else -> writeTo(target, isSaveAs = false)
+        }
     }
 
     fun requestClose() {
@@ -299,6 +306,41 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (askOverwrite) {
+        AlertDialog(
+            onDismissRequest = {
+                askOverwrite = false
+                closeAfterSave = false
+            },
+            title = { Text("Suprascrii fișierul original?") },
+            text = {
+                Text(
+                    "„$name” va fi înlocuit cu versiunea modificată.\n\n" +
+                        "Poți salva în schimb o copie, iar originalul rămâne neatins."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    askOverwrite = false
+                    overwriteConfirmed = true
+                    saveUri?.let { writeTo(it, isSaveAs = false) }
+                }) { Text("Suprascrie") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        askOverwrite = false
+                        closeAfterSave = false
+                    }) { Text("Anulează") }
+                    TextButton(onClick = {
+                        askOverwrite = false
+                        saveAsLauncher.launch(FileUtils.baseName(name) + " (copie).docx")
+                    }) { Text("Salvează copie") }
+                }
+            },
+        )
     }
 
     if (showExitDialog) {

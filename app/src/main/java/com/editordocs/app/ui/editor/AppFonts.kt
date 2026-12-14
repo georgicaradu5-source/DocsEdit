@@ -53,7 +53,7 @@ object AppFonts {
 
     // ---------- Pentru desenarea PDF-ului (Android Canvas) ----------
 
-    private val typefaces = HashMap<String, Typeface>()
+    private val typefaces = java.util.concurrent.ConcurrentHashMap<String, Typeface>()
 
     fun typeface(context: Context, kind: FontKind, bold: Boolean, italic: Boolean): Typeface {
         val key = "$kind-$bold-$italic"

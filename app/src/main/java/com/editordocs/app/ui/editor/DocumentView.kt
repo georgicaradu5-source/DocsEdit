@@ -42,7 +42,17 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
+import com.editordocs.app.pdf.PageMap
+import com.editordocs.app.pdf.DocSnapshot
+import com.editordocs.app.pdf.DocPdfExporter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -77,6 +87,10 @@ private sealed class DocItem(val key: Any) {
     class Para(val p: ParagraphBlock, val prevStyle: String?, val nextStyle: String?) : DocItem(p.id)
     class Table(val t: TableBlock) : DocItem(t.id)
     object NotesHeader : DocItem("notes-header")
+    /** Linia scurtă de deasupra notelor de subsol ale unei pagini. */
+    class PageNotes(page: Int) : DocItem("notes-$page")
+    /** Sfârșitul unei pagini și începutul următoarei. */
+    class PageBreak(page: Int, val label: String) : DocItem("page-$page")
     object End : DocItem("end")
 }
 
@@ -86,7 +100,21 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
     val rev = controller.revision
     // Lățimea textului pe „foaie” (ecranul minus marginile foii).
     val pageWidth = (LocalConfiguration.current.screenWidthDp - 52).coerceAtLeast(100).dp
-    val items = remember(rev) {
+    // Împărțirea în pagini se calculează în fundal, după fiecare modificare (cu o mică pauză).
+    val context = LocalContext.current
+    var pageMap by remember { mutableStateOf<PageMap?>(null) }
+    LaunchedEffect(rev) {
+        delay(if (pageMap == null) 0 else 1200)
+        val snap = DocSnapshot.of(doc)
+        pageMap = try {
+            withContext(Dispatchers.Default) { DocPdfExporter.paginate(context, snap) }
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        }
+    }
+    val map = pageMap
+    val items = remember(rev, map) {
         val list = ArrayList<DocItem>()
         fun addContainer(blocks: List<Block>) {
             val formats = blocks.map { (it as? ParagraphBlock)?.let { p -> doc.paraFormat(p).styleId } }
@@ -97,10 +125,43 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
                 }
             }
         }
-        addContainer(doc.body.blocks)
-        if (doc.footnotes.isNotEmpty()) {
+        val notesById = doc.footnotes.associateBy { it.noteId }
+        val shown = HashSet<String>()
+        if (map != null) {
+            // Ca în Word: paginile una după alta, cu notele de subsol la sfârșitul fiecărei pagini.
+            fun notesOf(page: Int) {
+                val ids = map.notesByPage.getOrNull(page).orEmpty().filter { it in notesById && it !in shown }
+                if (ids.isEmpty()) return
+                list.add(DocItem.PageNotes(page))
+                for (id in ids) {
+                    shown.add(id)
+                    addContainer(notesById.getValue(id).blocks)
+                }
+            }
+            var current = 0
+            val bodyBlocks = doc.body.blocks
+            val formats = bodyBlocks.map { (it as? ParagraphBlock)?.let { p -> doc.paraFormat(p).styleId } }
+            bodyBlocks.forEachIndexed { i, b ->
+                val page = map.blockPage[b.id]
+                if (page != null && page > current) {
+                    for (pg in current until page) notesOf(pg)
+                    list.add(DocItem.PageBreak(page, map.pageLabels.getOrElse(page) { (page + 1).toString() }))
+                    current = page
+                }
+                when (b) {
+                    is ParagraphBlock -> list.add(DocItem.Para(b, formats.getOrNull(i - 1), formats.getOrNull(i + 1)))
+                    is TableBlock -> list.add(DocItem.Table(b))
+                }
+            }
+            for (pg in current until map.notesByPage.size) notesOf(pg)
+        } else {
+            addContainer(doc.body.blocks)
+        }
+        // Notele încă neașezate (de ex. una tocmai adăugată), la final.
+        val rest = doc.footnotes.filter { it.noteId !in shown }
+        if (rest.isNotEmpty()) {
             list.add(DocItem.NotesHeader)
-            for (note in doc.footnotes) addContainer(note.blocks)
+            for (note in rest) addContainer(note.blocks)
         }
         list.add(DocItem.End)
         list
@@ -145,6 +206,12 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
                         )
                     }
                 }
+                is DocItem.PageNotes -> PageStrip {
+                    Box(Modifier.padding(top = 18.dp, bottom = 6.dp)) {
+                        HorizontalDivider(Modifier.width(120.dp), color = Color.Gray)
+                    }
+                }
+                is DocItem.PageBreak -> PageGap(item.label)
                 DocItem.End -> PageStrip {
                     // Zonă goală la final: atingerea ei pune cursorul la sfârșitul textului.
                     Box(
@@ -176,6 +243,30 @@ private fun PageStrip(content: @Composable () -> Unit) {
             .padding(horizontal = 18.dp)
     ) {
         content()
+    }
+}
+
+/** Spațiul gri dintre două pagini, cu numărul paginii care începe. */
+@Composable
+private fun PageGap(label: String) {
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+                .height(20.dp)
+                .background(PageColor)
+        )
+        Box(Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.Center) {
+            Text("Pagina $label", color = Color(0xFF6B7078), fontSize = 11.sp)
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+                .height(20.dp)
+                .background(PageColor)
+        )
     }
 }
 
@@ -450,48 +541,98 @@ private fun TableView(controller: EditorController, t: TableBlock, width: Dp) {
         Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
-            .border(0.5.dp, Color.Gray)
     ) {
         for (row in t.rows) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
+            // Lățimea fiecărei celule, ca fracție din lățimea tabelului.
+            var col = 0
+            val fractions = row.cells.map { cell ->
+                val w = if (widths.isNotEmpty()) {
+                    widths.subList(col.coerceAtMost(widths.size), (col + cell.gridSpan).coerceAtMost(widths.size)).sum()
+                } else cell.gridSpan
+                col += cell.gridSpan
+                w.coerceAtLeast(1).toFloat() / totalUnits
+            }
+            val sum = fractions.sum().coerceAtLeast(0.0001f)
+            val norm = fractions.map { it / sum }
+            TableRowLayout(
+                fractions = norm,
+                shadings = row.cells.map { c -> c.shading?.let { hexToColor(it) } },
+                continues = row.cells.map { it.vMerge == "continue" },
             ) {
-                var col = 0
-                for (cell in row.cells) {
-                    val w = if (widths.isNotEmpty()) {
-                        widths.subList(col.coerceAtMost(widths.size), (col + cell.gridSpan).coerceAtMost(widths.size)).sum()
-                    } else cell.gridSpan
-                    col += cell.gridSpan
-                    val cellWidth = (width * (w.coerceAtLeast(1).toFloat() / totalUnits) - 8.dp).coerceAtLeast(24.dp)
-                    Box(
-                        Modifier
-                            .weight(w.coerceAtLeast(1).toFloat())
-                            .fillMaxHeight()
-                            .border(0.5.dp, Color.Gray)
-                            .then(if (cell.shading != null) Modifier.background(hexToColor(cell.shading)) else Modifier)
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                    ) {
+                row.cells.forEachIndexed { ci, cell ->
+                    val cellWidth = (width * norm[ci] - 8.dp).coerceAtLeast(24.dp)
+                    Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
                         if (cell.vMerge != "continue") {
-                            Column(verticalArrangement = Arrangement.Top) {
-                                val blocks = cell.content.blocks
-                                blocks.forEachIndexed { i, b ->
-                                    when (b) {
-                                        is ParagraphBlock -> ParagraphView(
-                                            controller, b,
-                                            (blocks.getOrNull(i - 1) as? ParagraphBlock)?.let { controller.doc.paraFormat(it).styleId },
-                                            (blocks.getOrNull(i + 1) as? ParagraphBlock)?.let { controller.doc.paraFormat(it).styleId },
-                                            cellWidth,
-                                        )
-                                        is TableBlock -> TableView(controller, b, cellWidth)
-                                    }
+                            val blocks = cell.content.blocks
+                            blocks.forEachIndexed { i, b ->
+                                when (b) {
+                                    is ParagraphBlock -> ParagraphView(
+                                        controller, b,
+                                        (blocks.getOrNull(i - 1) as? ParagraphBlock)?.let { controller.doc.paraFormat(it).styleId },
+                                        (blocks.getOrNull(i + 1) as? ParagraphBlock)?.let { controller.doc.paraFormat(it).styleId },
+                                        cellWidth,
+                                    )
+                                    is TableBlock -> TableView(controller, b, cellWidth)
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Un rând de tabel: fiecare celulă primește lățimea ei, rândul ia înălțimea celei mai înalte celule,
+ * iar chenarele se desenează pe toată înălțimea rândului.
+ */
+@Composable
+private fun TableRowLayout(
+    fractions: List<Float>,
+    shadings: List<Color?>,
+    continues: List<Boolean>,
+    content: @Composable () -> Unit,
+) {
+    val lineColor = Color.Gray
+    Layout(
+        content = content,
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val stroke = 0.5.dp.toPx().coerceAtLeast(1f)
+                var x = 0f
+                fractions.forEachIndexed { i, f ->
+                    val w = size.width * f
+                    shadings.getOrNull(i)?.let { drawRect(it, Offset(x, 0f), Size(w, size.height)) }
+                    x += w
+                }
+                x = 0f
+                drawLine(lineColor, Offset(0f, 0f), Offset(0f, size.height), stroke)
+                fractions.forEachIndexed { i, f ->
+                    val w = size.width * f
+                    // la celulele unite cu cea de deasupra nu desenăm linia de sus
+                    if (continues.getOrNull(i) != true) drawLine(lineColor, Offset(x, 0f), Offset(x + w, 0f), stroke)
+                    drawLine(lineColor, Offset(x, size.height), Offset(x + w, size.height), stroke)
+                    x += w
+                    drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), stroke)
+                }
+            },
+    ) { measurables, constraints ->
+        val total = constraints.maxWidth
+        val xs = IntArray(measurables.size + 1)
+        var acc = 0f
+        for (i in measurables.indices) {
+            acc += fractions.getOrElse(i) { 0f }
+            xs[i + 1] = if (i == measurables.lastIndex) total else (acc * total).roundToInt().coerceIn(xs[i], total)
+        }
+        val placeables = measurables.mapIndexed { i, m ->
+            val w = (xs[i + 1] - xs[i]).coerceAtLeast(0)
+            m.measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = Constraints.Infinity))
+        }
+        val height = placeables.maxOfOrNull { it.height } ?: 0
+        layout(total, height) {
+            placeables.forEachIndexed { i, pl -> pl.place(xs[i], 0) }
         }
     }
 }

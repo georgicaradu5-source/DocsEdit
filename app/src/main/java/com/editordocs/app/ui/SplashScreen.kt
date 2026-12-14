@@ -78,6 +78,8 @@ fun SplashScreen(onDone: () -> Unit) {
                 "Documénté",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
+                // Culoarea textului trebuie dată explicit: aici nu suntem într-un Scaffold/Surface.
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.graphicsLayer {
                     alpha = title.value
                     translationY = (1f - title.value) * 24.dp.toPx()

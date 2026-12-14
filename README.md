@@ -25,6 +25,7 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - la salvare se rescriu doar paragrafele modificate; restul documentului rămâne exact ca în original;
 - export ca PDF, cu pagini A4, margini, note de subsol jos pe pagină și numere de pagină.
 - ține apăsat pe orice buton sau opțiune dintr-un meniu ca să vezi o explicație scurtă a ce face.
+- aplicația e în română și în engleză; butonul de limbă de pe ecranul principal o schimbă pe loc;
 - atingi logo-ul de pe ecranul principal ca să vezi iconițele de Instagram, Facebook, TikTok, YouTube și site (încă nelegate).
 
 **PDF**
@@ -60,6 +61,7 @@ GitHub construiește aplicația singur (în fila **Actions**) la fiecare modific
 
 Pentru programatori: proiectul e scris în Kotlin, cu Jetpack Compose.
 - `app/src/main/java/com/editordocs/app/ui/`: ecranele aplicației;
+- `app/src/main/java/com/editordocs/app/i18n/`: toate textele aplicației, în română (`RoStrings`) și engleză (`EnStrings`); un text nou se adaugă în `Strings` și în ambele limbi;
 - `app/src/main/java/com/editordocs/app/core/`: citirea, modificarea și salvarea fișierelor .docx (Kotlin simplu, fără Android);
 - `app/src/main/java/com/editordocs/app/ui/editor/`: afișarea și editarea documentului;
 - `app/src/main/java/com/editordocs/app/pdf/`: afișarea, adnotarea și salvarea PDF-urilor, exportul documentelor ca PDF.

@@ -1,5 +1,6 @@
 package com.editordocs.app
 
+import com.editordocs.app.i18n.S
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -71,10 +72,10 @@ fun CrashReportDialog() {
     }
     AlertDialog(
         onDismissRequest = { close() },
-        title = { Text("Aplicația s-a închis data trecută") },
+        title = { Text(S.main.crashTitle) },
         text = {
             Text(
-                "Copiază detaliile de mai jos și trimite-le, ca eroarea să poată fi reparată.\n\n$report",
+                "${S.main.crashText}\n\n$report",
                 fontSize = 11.sp,
                 modifier = Modifier
                     .heightIn(max = 360.dp)
@@ -84,12 +85,12 @@ fun CrashReportDialog() {
         confirmButton = {
             TextButton(onClick = {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Eroare Documénté", report))
+                cm.setPrimaryClip(ClipData.newPlainText(S.main.crashClipLabel, report))
                 close()
-            }) { Text("Copiază și închide") }
+            }) { Text(S.main.crashCopy) }
         },
         dismissButton = {
-            TextButton(onClick = { close() }) { Text("Închide") }
+            TextButton(onClick = { close() }) { Text(S.common.close) }
         },
     )
 }

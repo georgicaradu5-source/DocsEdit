@@ -1,5 +1,6 @@
 package com.editordocs.app.ui
 
+import com.editordocs.app.i18n.S
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -133,7 +134,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                 }
             }
             controller = EditorController(doc, scope)
-            if (recoverDraft) snackbar.showSnackbar("Modificările nesalvate au fost recuperate. Apasă Salvează ca să le păstrezi.")
+            if (recoverDraft) snackbar.showSnackbar(S.editor.draftRecovered)
         } catch (e: Throwable) {
             loadError = FileUtils.friendlyError(e)
         }
@@ -214,9 +215,9 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                 if (!isSaveAs && target == saveUri) {
                     // Nu avem voie să scriem în fișierul deschis: cerem alt loc.
                     saveUri = null
-                    snackbar.showSnackbar("Nu pot scrie în fișierul original. Alege unde să salvez.")
+                    snackbar.showSnackbar(S.editor.cannotWriteOriginal)
                 } else {
-                    snackbar.showSnackbar("Nu am putut salva: ${FileUtils.friendlyError(e)}")
+                    snackbar.showSnackbar(S.editor.saveFailed(FileUtils.friendlyError(e)))
                 }
             }
         }
@@ -244,9 +245,9 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                     withContext(Dispatchers.IO) {
                         FileUtils.openOut(context, target).use { it.write(bytes) }
                     }
-                    snackbar.showSnackbar("PDF creat: ${FileUtils.displayName(context, target)}")
+                    snackbar.showSnackbar(S.editor.pdfCreated(FileUtils.displayName(context, target)))
                 } catch (e: Throwable) {
-                    snackbar.showSnackbar("Nu am putut crea PDF-ul: ${FileUtils.friendlyError(e)}")
+                    snackbar.showSnackbar(S.editor.pdfFailed(FileUtils.friendlyError(e)))
                 } finally {
                     exporting = false
                 }
@@ -276,7 +277,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                 tocResult = TocResult(changed, updates.size, entries.filter { it.target == null }.map { it.title })
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                snackbar.showSnackbar("Nu am putut actualiza cuprinsul: ${FileUtils.friendlyError(e)}")
+                snackbar.showSnackbar(S.editor.tocFailed(FileUtils.friendlyError(e)))
             } finally {
                 tocBusy = false
             }
@@ -309,9 +310,9 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                     Column {
                         Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                         val status = when {
-                            saveState == SaveState.SAVING -> "Se salvează…"
-                            saveState == SaveState.SAVED -> "Salvat ✓"
-                            unsaved -> "Modificări nesalvate"
+                            saveState == SaveState.SAVING -> S.common.savingState
+                            saveState == SaveState.SAVED -> S.common.savedState
+                            unsaved -> S.common.unsavedState
                             else -> null
                         }
                         if (status != null) {
@@ -320,40 +321,40 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                     }
                 },
                 navigationIcon = {
-                    Tip("Înapoi") {
+                    Tip(S.common.backTip) {
                         IconButton(onClick = { requestClose() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Înapoi")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = S.common.back)
                         }
                     }
                 },
                 actions = {
                     if (c != null) {
-                        Tip("Anulează") {
+                        Tip(S.common.undoTip) {
                             IconButton(onClick = { c.undo() }, enabled = c.canUndo) {
-                                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Anulează")
+                                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = S.common.undo)
                             }
                         }
-                        Tip("Refă") {
+                        Tip(S.common.redoTip) {
                             IconButton(onClick = { c.redo() }, enabled = c.canRedo) {
-                                Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Refă")
+                                Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = S.common.redo)
                             }
                         }
                     }
-                    Tip("Salvează") {
+                    Tip(S.editor.saveTip) {
                         IconButton(onClick = { save() }, enabled = c != null && saveState != SaveState.SAVING) {
-                            Icon(Icons.Filled.Save, contentDescription = "Salvează")
+                            Icon(Icons.Filled.Save, contentDescription = S.common.save)
                         }
                     }
                     Box {
-                        Tip("Mai multe") {
+                        Tip(S.editor.moreTip) {
                             IconButton(onClick = { menuOpen = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = "Mai multe")
+                                Icon(Icons.Filled.MoreVert, contentDescription = S.editor.more)
                             }
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             TipMenuItem(
-                                text = { Text("Caută și înlocuiește") },
-                                tip = "Caută și înlocuiește",
+                                text = { Text(S.editor.findReplace) },
+                                tip = S.editor.findReplaceTip,
                                 enabled = c != null,
                                 onClick = {
                                     menuOpen = false
@@ -361,8 +362,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                                 },
                             )
                             TipMenuItem(
-                                text = { Text("Actualizează cuprinsul") },
-                                tip = "Actualizează cuprinsul",
+                                text = { Text(S.editor.updateToc) },
+                                tip = S.editor.updateTocTip,
                                 enabled = c != null && !tocBusy,
                                 onClick = {
                                     menuOpen = false
@@ -370,8 +371,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                                 },
                             )
                             TipMenuItem(
-                                text = { Text("Statistici") },
-                                tip = "Statistici",
+                                text = { Text(S.editor.statistics) },
+                                tip = S.editor.statisticsTip,
                                 enabled = c != null,
                                 onClick = {
                                     menuOpen = false
@@ -381,8 +382,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                                 },
                             )
                             TipMenuItem(
-                                text = { Text("Salvează ca…") },
-                                tip = "Salvează ca…",
+                                text = { Text(S.editor.saveAs) },
+                                tip = S.editor.saveAsTip,
                                 enabled = c != null,
                                 onClick = {
                                     menuOpen = false
@@ -390,8 +391,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                                 },
                             )
                             TipMenuItem(
-                                text = { Text("Zoom normal (anulează mărirea cu degetele)") },
-                                tip = "Zoom normal",
+                                text = { Text(S.editor.zoomNormal) },
+                                tip = S.editor.zoomNormalTip,
                                 enabled = c != null && kotlin.math.abs(c.zoom - 1.25f) > 0.01f,
                                 onClick = {
                                     menuOpen = false
@@ -399,8 +400,8 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                                 },
                             )
                             TipMenuItem(
-                                text = { Text("Exportă ca PDF") },
-                                tip = "Exportă ca PDF",
+                                text = { Text(S.editor.exportPdf) },
+                                tip = S.editor.exportPdfTip,
                                 enabled = c != null && !exporting,
                                 onClick = {
                                     menuOpen = false
@@ -422,7 +423,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
         ) {
             when {
                 loadError != null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text("Nu am putut deschide documentul:\n$loadError")
+                    Text(S.editor.openFailed(loadError.orEmpty()))
                 }
                 c == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -447,7 +448,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 CircularProgressIndicator()
-                                Text(if (exporting) "Se creează PDF-ul…" else "Se calculează paginile…", modifier = Modifier.padding(top = 8.dp))
+                                Text(if (exporting) S.editor.creatingPdf else S.editor.paginating, modifier = Modifier.padding(top = 8.dp))
                             }
                         }
                     }
@@ -468,19 +469,16 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                 askOverwrite = false
                 closeAfterSave = false
             },
-            title = { Text("Suprascrii fișierul original?") },
+            title = { Text(S.editor.overwriteTitle) },
             text = {
                 Column {
-                    Text(
-                        "„$name” va fi înlocuit cu versiunea modificată.\n\n" +
-                            "Cu „Salvează ca…” alegi alt nume sau alt loc, iar originalul rămâne neatins."
-                    )
+                    Text(S.editor.overwriteText(name))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(top = 8.dp),
                     ) {
                         Checkbox(checked = dontAskAgain, onCheckedChange = { dontAskAgain = it })
-                        Text("Nu mai întreba pentru acest document", style = MaterialTheme.typography.bodySmall)
+                        Text(S.editor.dontAskAgain, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             },
@@ -490,15 +488,15 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
                         askOverwrite = false
                         if (dontAskAgain) overwriteConfirmed = true
                         saveUri?.let { writeTo(it, isSaveAs = false) }
-                    }) { Text("Suprascrie originalul") }
+                    }) { Text(S.editor.overwrite) }
                     TextButton(onClick = {
                         askOverwrite = false
-                        saveAsLauncher.launch(FileUtils.baseName(name) + " (copie).docx")
-                    }) { Text("Salvează ca…") }
+                        saveAsLauncher.launch(FileUtils.baseName(name) + S.editor.copySuffix + ".docx")
+                    }) { Text(S.editor.saveAs) }
                     TextButton(onClick = {
                         askOverwrite = false
                         closeAfterSave = false
-                    }) { Text("Anulează") }
+                    }) { Text(S.common.cancel) }
                 }
             },
         )
@@ -507,22 +505,22 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recover
     if (showExitDialog) {
         AlertDialog(
             onDismissRequest = { showExitDialog = false },
-            title = { Text("Modificări nesalvate") },
-            text = { Text("Vrei să salvezi documentul înainte să ieși?") },
+            title = { Text(S.common.unsavedTitle) },
+            text = { Text(S.editor.saveBeforeExit) },
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
                     closeAfterSave = true
                     save()
-                }) { Text("Salvează") }
+                }) { Text(S.common.save) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { showExitDialog = false }) { Text("Anulează") }
+                    TextButton(onClick = { showExitDialog = false }) { Text(S.common.cancel) }
                     TextButton(onClick = {
                         showExitDialog = false
                         leave()
-                    }) { Text("Ieși fără salvare") }
+                    }) { Text(S.common.exitWithoutSaving) }
                 }
             },
         )
@@ -545,41 +543,32 @@ private class TocResult(val changed: Int, val checked: Int, val missing: List<St
 private fun TocResultDialog(r: TocResult, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (r.noToc) "Nu am găsit un cuprins" else "Cuprins actualizat") },
+        title = { Text(if (r.noToc) S.editor.tocNotFoundTitle else S.editor.tocUpdatedTitle) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (r.noToc) {
-                    Text(
-                        "Caut rânduri de forma „Titlu → număr de pagină” (cu tab între ele), ca în cuprinsurile din Word, " +
-                            "fie automate, fie scrise de mână. În acest document nu am găsit așa ceva."
-                    )
+                    Text(S.editor.tocNotFoundText)
                 } else {
-                    Text(
-                        when {
-                            r.changed == 0 -> "Numerele de pagină erau deja corecte (${r.checked} rânduri verificate)."
-                            r.changed == 1 -> "Am schimbat numărul de pagină la un rând (din ${r.checked} verificate)."
-                            else -> "Am schimbat numărul de pagină la ${r.changed} rânduri (din ${r.checked} verificate)."
-                        }
-                    )
+                    Text(S.editor.tocChanged(r.changed, r.checked))
                     if (r.changed > 0) {
-                        Text("Dacă nu-ți place rezultatul, ↶ Anulează le readuce pe toate.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                        Text(S.editor.tocUndoHint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
                     }
                     if (r.missing.isNotEmpty()) {
                         Text(
-                            "Titluri pe care nu le-am găsit în text (au rămas neschimbate):",
+                            S.editor.tocMissingHeader,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
                         r.missing.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                         Text(
-                            "Un titlu se găsește când textul lui din document e la fel ca în cuprins.",
+                            S.editor.tocMissingHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp),
                         )
                     }
                     Text(
-                        "Paginile sunt cele calculate de aplicație și pot diferi puțin de Word.",
+                        S.editor.tocPagesNote,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
@@ -587,6 +576,6 @@ private fun TocResultDialog(r: TocResult, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Bine") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(S.common.ok) } },
     )
 }

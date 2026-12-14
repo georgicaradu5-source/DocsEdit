@@ -1,5 +1,6 @@
 package com.editordocs.app.ui
 
+import com.editordocs.app.i18n.S
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -65,15 +66,16 @@ const val TIP_URL = "https://revolut.me/georgidmm"
 
 private data class License(val name: String, val license: String, val asset: String? = null)
 
-private val Licenses = listOf(
-    License("Inter (fontul aplicației)", "SIL Open Font License 1.1", "licente/inter.txt"),
-    License("Liberation Serif / Sans (fonturi pentru documente)", "SIL Open Font License 1.1", "licente/liberation.txt"),
-    License("Carlito (înlocuitor pentru Calibri)", "SIL Open Font License 1.1", "licente/carlito.txt"),
+/** Lista se face la fiecare citire, ca numele să fie în limba aleasă. */
+private val Licenses: List<License> get() = listOf(
+    License(S.about.licenseInter, "SIL Open Font License 1.1", "licente/inter.txt"),
+    License(S.about.licenseLiberation, "SIL Open Font License 1.1", "licente/liberation.txt"),
+    License(S.about.licenseCarlito, "SIL Open Font License 1.1", "licente/carlito.txt"),
     License("Jetpack Compose, AndroidX", "Apache License 2.0", "licente/apache-2.0.txt"),
     License("Compose Rich Editor", "Apache License 2.0", "licente/apache-2.0.txt"),
     License("PdfBox-Android", "Apache License 2.0", "licente/pdfbox-android.txt"),
     License("jsoup", "MIT License", "licente/jsoup-mit.txt"),
-    License("Simple Icons (siglele rețelelor sociale; mărcile aparțin proprietarilor lor)", "CC0 1.0", "licente/simple-icons-cc0.txt"),
+    License(S.about.licenseSimpleIcons, "CC0 1.0", "licente/simple-icons-cc0.txt"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,9 +90,9 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Despre") },
+                title = { Text(S.about.title) },
                 navigationIcon = {
-                    Tip("Înapoi") { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Înapoi") } }
+                    Tip(S.common.backTip) { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = S.common.back) } }
                 },
             )
         },
@@ -107,11 +109,10 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
                 Image(painterResource(R.drawable.logo), contentDescription = null, modifier = Modifier.size(84.dp))
                 Spacer(Modifier.height(12.dp))
                 Text("Documénté", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Versiunea $version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(S.about.version(version), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Editor de documente Word (.docx) și PDF, direct pe telefon. " +
-                        "Fișierele tale rămân pe telefon: aplicația nu are acces la internet și nu trimite nimic nicăieri.",
+                    S.about.description,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -119,22 +120,22 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
 
             Section(
                 icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                title = "Ghid de utilizare",
-                text = "Cum funcționează fiecare parte a aplicației: editarea, formatarea, notele de subsol, căutarea, salvarea, PDF-urile.",
+                title = S.about.guideTitle,
+                text = S.about.guideText,
             ) {
-                Tip("Deschide ghidul") { Button(onClick = onGuide) { Text("Deschide ghidul") } }
+                Tip(S.about.openGuideTip) { Button(onClick = onGuide) { Text(S.about.openGuide) } }
             }
 
             Section(
                 icon = Icons.Outlined.Email,
-                title = "Sugestii și probleme",
-                text = "Ai o idee, ți-ar trebui o funcție sau ai găsit ceva ce nu merge bine? Scrie-mi, citesc tot.",
+                title = S.about.feedbackTitle,
+                text = S.about.feedbackText,
             ) {
-                Tip("Trimite un e-mail") {
+                Tip(S.about.sendEmailTip) {
                     Button(onClick = { sendEmail(context, version) }) {
                         Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Trimite un e-mail")
+                        Text(S.about.sendEmail)
                     }
                 }
                 Text(
@@ -148,12 +149,12 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
             if (TIP_URL.isNotEmpty()) {
                 Section(
                     icon = Icons.Outlined.LocalCafe,
-                    title = "Susține aplicația",
-                    text = "Documénté e gratuită și fără reclame. Dacă te-a ajutat, îmi poți face cinste cu o cafea. Mulțumesc! ☕",
+                    title = S.about.supportTitle,
+                    text = S.about.supportText,
                 ) {
                     // Iconița reală a aplicației Revolut, dacă e instalată (altfel una generică de plată).
                     val revolutIcon = remember { revolutIcon(context) }
-                    Tip("Fă-mi cinste cu o cafea") {
+                    Tip(S.about.supportButtonTip) {
                         Button(onClick = { if (revolutIcon != null) openRevolut(context) else askInstall = true }) {
                             if (revolutIcon != null) {
                                 Image(revolutIcon, contentDescription = null, modifier = Modifier.size(20.dp).clip(CircleShape))
@@ -161,11 +162,11 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
                                 Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                             Spacer(Modifier.width(8.dp))
-                            Text("Fă-mi cinste prin Revolut")
+                            Text(S.about.supportButton)
                         }
                     }
                     Text(
-                        if (revolutIcon != null) "Se deschide aplicația Revolut." else "Se deschide Revolut (aplicația nu e instalată pe telefon).",
+                        if (revolutIcon != null) S.about.revolutWillOpen else S.about.revolutNotInstalledHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp),
@@ -173,11 +174,11 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
                 }
             }
 
-            Text("Licențe", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(S.about.licenses, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Column {
                 Licenses.forEachIndexed { i, l ->
                     if (i > 0) HorizontalDivider()
-                    Tip("Licența pentru ${l.name}: ${l.license}. Apasă ca să citești textul complet.") {
+                    Tip(S.about.licenseTip(l.name, l.license)) {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -193,7 +194,7 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
                     ) {
                         Text(l.name, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            l.license + if (l.asset != null) " · apasă pentru text" else "",
+                            l.license + if (l.asset != null) S.about.tapForText else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -208,21 +209,21 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
     if (askInstall) {
         AlertDialog(
             onDismissRequest = { askInstall = false },
-            title = { Text("Revolut nu e instalat") },
+            title = { Text(S.about.revolutMissingTitle) },
             text = {
-                Text("Poți instala aplicația Revolut din Magazin Play, sau poți deschide pagina în browser, unde poți plăti și cu cardul.")
+                Text(S.about.revolutMissingText)
             },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
                     TextButton(onClick = {
                         askInstall = false
                         installRevolut(context)
-                    }) { Text("Instalează Revolut") }
+                    }) { Text(S.about.installRevolut) }
                     TextButton(onClick = {
                         askInstall = false
                         openLink(context, TIP_URL)
-                    }) { Text("Deschide în browser") }
-                    TextButton(onClick = { askInstall = false }) { Text("Anulează") }
+                    }) { Text(S.about.openInBrowser) }
+                    TextButton(onClick = { askInstall = false }) { Text(S.common.cancel) }
                 }
             },
         )
@@ -235,7 +236,7 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
             text = {
                 Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.verticalScroll(rememberScrollState()))
             },
-            confirmButton = { TextButton(onClick = { licenseText = null }) { Text("Închide") } },
+            confirmButton = { TextButton(onClick = { licenseText = null }) { Text(S.common.close) } },
         )
     }
 }
@@ -267,8 +268,8 @@ fun appVersion(context: Context): String = try {
 }
 
 private fun sendEmail(context: Context, version: String) {
-    val subject = "Documénté $version – sugestie"
-    val body = "\n\n\n—\nVersiunea aplicației: $version\nTelefon: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE}"
+    val subject = S.about.emailSubject(version)
+    val body = S.about.emailBody(version, "${Build.MANUFACTURER} ${Build.MODEL}", Build.VERSION.RELEASE)
     val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
         putExtra(Intent.EXTRA_EMAIL, arrayOf(CONTACT_EMAIL))
         putExtra(Intent.EXTRA_SUBJECT, subject)
@@ -281,7 +282,7 @@ private fun sendEmail(context: Context, version: String) {
         // Nicio aplicație de e-mail: copiem adresa, ca s-o poți lipi oriunde.
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         cm.setPrimaryClip(android.content.ClipData.newPlainText("e-mail", CONTACT_EMAIL))
-        Toast.makeText(context, "Nu am găsit o aplicație de e-mail. Am copiat adresa: $CONTACT_EMAIL", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, S.about.noEmailApp(CONTACT_EMAIL), Toast.LENGTH_LONG).show()
     }
 }
 
@@ -323,6 +324,6 @@ private fun openLink(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "Nu am găsit un browser.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, S.about.noBrowser, Toast.LENGTH_LONG).show()
     }
 }

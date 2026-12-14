@@ -15,7 +15,7 @@ import java.io.OutputStream
 class DocxDocument private constructor(val pkg: DocxPackage) {
 
     val documentPath = pkg.mainDocumentPath()
-    val document: Document = Xml.parse(pkg.text(documentPath) ?: error("Lipsește conținutul documentului."))
+    val document: Document = Xml.parse(pkg.text(documentPath) ?: throw InvalidDocxException("Lipsește conținutul documentului."))
     private val themeFonts = ThemeFonts.parse(pkg.relatedPart(documentPath, "/theme")?.let { pkg.text(it) })
 
     private var stylesPath = pkg.relatedPart(documentPath, "/styles")
@@ -54,7 +54,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     private var labels: Map<ParagraphBlock, String> = emptyMap()
 
     init {
-        val bodyEl = document.getElementsByTag("w:body").first() ?: error("Documentul nu are conținut.")
+        val bodyEl = document.getElementsByTag("w:body").first() ?: throw InvalidDocxException("Documentul nu are conținut.")
         footnoteNumbers = scanFootnoteNumbersFromXml()
         body = buildContainer(bodyEl, ContainerKind.BODY, null)
         loadFootnotes()

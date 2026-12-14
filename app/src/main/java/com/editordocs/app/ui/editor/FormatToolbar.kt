@@ -1,5 +1,8 @@
 package com.editordocs.app.ui.editor
 
+import com.editordocs.app.i18n.Lang
+import com.editordocs.app.i18n.I18n
+import com.editordocs.app.i18n.S
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -61,30 +64,31 @@ import androidx.compose.ui.unit.sp
 import com.editordocs.app.core.FontKind
 import com.editordocs.app.core.VertAlign
 
+/** Culorile pentru text; numele lor sunt în S.toolbar.textColorNames, în aceeași ordine. */
 private val TextColors = listOf(
-    "Automat (negru)" to Color.Black,
-    "Gri închis" to Color(0xFF595959),
-    "Roșu" to Color(0xFFC00000),
-    "Roșu aprins" to Color(0xFFFF0000),
-    "Portocaliu" to Color(0xFFED7D31),
-    "Galben închis" to Color(0xFFBF8F00),
-    "Verde" to Color(0xFF00B050),
-    "Verde închis" to Color(0xFF375623),
-    "Albastru" to Color(0xFF0070C0),
-    "Albastru închis" to Color(0xFF002060),
-    "Mov" to Color(0xFF7030A0),
+    Color.Black,
+    Color(0xFF595959),
+    Color(0xFFC00000),
+    Color(0xFFFF0000),
+    Color(0xFFED7D31),
+    Color(0xFFBF8F00),
+    Color(0xFF00B050),
+    Color(0xFF375623),
+    Color(0xFF0070C0),
+    Color(0xFF002060),
+    Color(0xFF7030A0),
 )
 
 /** Culorile de evidențiere din Word. */
 private val HighlightColors = listOf(
-    "Fără" to NO_HIGHLIGHT,
-    "Galben" to Color(0xFFFFFF00),
-    "Verde" to Color(0xFF00FF00),
-    "Turcoaz" to Color(0xFF00FFFF),
-    "Roz" to Color(0xFFFF00FF),
-    "Albastru" to Color(0xFF0000FF),
-    "Roșu" to Color(0xFFFF0000),
-    "Gri deschis" to Color(0xFFC0C0C0),
+    NO_HIGHLIGHT,
+    Color(0xFFFFFF00),
+    Color(0xFF00FF00),
+    Color(0xFF00FFFF),
+    Color(0xFFFF00FF),
+    Color(0xFF0000FF),
+    Color(0xFFFF0000),
+    Color(0xFFC0C0C0),
 )
 
 private val FontSizes = listOf(8, 9, 10, 10.5f, 11, 12, 14, 16, 18, 20, 22, 24, 28, 36, 48, 72).map { it.toFloat() }
@@ -118,14 +122,14 @@ fun FormatToolbar(controller: EditorController) {
             ToolRow {
             // Stilul paragrafului
             TextMenu(
-                tip = "Stil",
-                label = if (enabled) doc.styles.displayName(f?.styleId) else "Stil",
+                tip = S.toolbar.styleTip,
+                label = if (enabled) doc.styles.displayName(f?.styleId, S.styleNames) else S.toolbar.style,
                 enabled = enabled,
                 width = 116,
             ) { close ->
                 styleChoices(controller).forEach { (id, name, level) ->
                     TipMenuItem(
-                        tip = styleTip(name, level),
+                        tip = S.toolbar.styleOptionTip(name, level),
                         text = {
                             Text(
                                 name,
@@ -142,7 +146,7 @@ fun FormatToolbar(controller: EditorController) {
             }
 
             // Fontul
-            TextMenu(tip = "Font", label = if (enabled) controller.currentFontName else "Font", enabled = enabled, width = 112) { close ->
+            TextMenu(tip = S.toolbar.fontTip, label = if (enabled) controller.currentFontName else S.toolbar.font, enabled = enabled, width = 112) { close ->
                 FontKind.entries.forEach { kind ->
                     TipMenuItem(
                         tip = fontTip(kind),
@@ -156,10 +160,10 @@ fun FormatToolbar(controller: EditorController) {
             }
 
             // Mărimea
-            TextMenu(tip = "Mărime", label = if (enabled) formatSize(controller.currentSizePt) else "12", enabled = enabled, width = 52) { close ->
+            TextMenu(tip = S.toolbar.sizeTip, label = if (enabled) formatSize(controller.currentSizePt) else "12", enabled = enabled, width = 52) { close ->
                 FontSizes.forEach { size ->
                     TipMenuItem(
-                        tip = sizeTip(size),
+                        tip = S.toolbar.sizeOptionTip(formatSize(size), size),
                         text = { Text(formatSize(size)) },
                         onClick = {
                             close()
@@ -169,11 +173,11 @@ fun FormatToolbar(controller: EditorController) {
                 }
             }
             Sep()
-            Toggle(Icons.Filled.FormatStrikethrough, "Tăiat", enabled && controller.isStrike, enabled) { controller.toggleStrike() }
-            Toggle(Icons.Filled.Superscript, "Exponent", enabled && controller.vertAlign == VertAlign.SUPER, enabled) {
+            Toggle(Icons.Filled.FormatStrikethrough, S.toolbar.strike, S.toolbar.strikeTip, enabled && controller.isStrike, enabled) { controller.toggleStrike() }
+            Toggle(Icons.Filled.Superscript, S.toolbar.superscript, S.toolbar.superscriptTip, enabled && controller.vertAlign == VertAlign.SUPER, enabled) {
                 controller.setVertAlign(VertAlign.SUPER)
             }
-            Toggle(Icons.Filled.Subscript, "Indice", enabled && controller.vertAlign == VertAlign.SUB, enabled) {
+            Toggle(Icons.Filled.Subscript, S.toolbar.subscript, S.toolbar.subscriptTip, enabled && controller.vertAlign == VertAlign.SUB, enabled) {
                 controller.setVertAlign(VertAlign.SUB)
             }
             }
@@ -182,42 +186,43 @@ fun FormatToolbar(controller: EditorController) {
         if (panel == Panel.PARAGRAPH) {
             ToolRow {
             val align = f?.align
-            Toggle(Icons.AutoMirrored.Filled.FormatAlignLeft, "Aliniere la stânga", enabled && align == "left", enabled) {
+            Toggle(Icons.AutoMirrored.Filled.FormatAlignLeft, S.toolbar.alignLeft, S.toolbar.alignLeftTip, enabled && align == "left", enabled) {
                 controller.setAlignment("left")
             }
-            Toggle(Icons.Filled.FormatAlignCenter, "Centrat", enabled && align == "center", enabled) {
+            Toggle(Icons.Filled.FormatAlignCenter, S.toolbar.alignCenter, S.toolbar.alignCenterTip, enabled && align == "center", enabled) {
                 controller.setAlignment("center")
             }
-            Toggle(Icons.AutoMirrored.Filled.FormatAlignRight, "Aliniere la dreapta", enabled && align == "right", enabled) {
+            Toggle(Icons.AutoMirrored.Filled.FormatAlignRight, S.toolbar.alignRight, S.toolbar.alignRightTip, enabled && align == "right", enabled) {
                 controller.setAlignment("right")
             }
-            Toggle(Icons.Filled.FormatAlignJustify, "Aliniere stânga-dreapta", enabled && align == "both", enabled) {
+            Toggle(Icons.Filled.FormatAlignJustify, S.toolbar.justify, S.toolbar.justifyTip, enabled && align == "both", enabled) {
                 controller.setAlignment("both")
             }
             Sep()
             val isList = f?.numId != null && f.numId != "0"
             val isBullet = isList && doc.numbering.isBullet(f!!.numId!!, f.ilvl)
-            Toggle(Icons.AutoMirrored.Filled.FormatListBulleted, "Listă cu buline", enabled && isBullet, enabled) {
+            Toggle(Icons.AutoMirrored.Filled.FormatListBulleted, S.toolbar.bullets, S.toolbar.bulletsTip, enabled && isBullet, enabled) {
                 controller.toggleList(bullet = true)
             }
-            Toggle(Icons.Filled.FormatListNumbered, "Listă numerotată", enabled && isList && !isBullet, enabled) {
+            Toggle(Icons.Filled.FormatListNumbered, S.toolbar.numbering, S.toolbar.numberingTip, enabled && isList && !isBullet, enabled) {
                 controller.toggleList(bullet = false)
             }
-            Tip("Micșorează retragerea") {
+            Tip(S.toolbar.indentLessTip) {
                 IconButton(onClick = { controller.changeIndent(-1) }, enabled = enabled) {
-                    Icon(Icons.AutoMirrored.Filled.FormatIndentDecrease, contentDescription = "Micșorează retragerea")
+                    Icon(Icons.AutoMirrored.Filled.FormatIndentDecrease, contentDescription = S.toolbar.indentLess)
                 }
             }
-            Tip("Mărește retragerea") {
+            Tip(S.toolbar.indentMoreTip) {
                 IconButton(onClick = { controller.changeIndent(1) }, enabled = enabled) {
-                    Icon(Icons.AutoMirrored.Filled.FormatIndentIncrease, contentDescription = "Mărește retragerea")
+                    Icon(Icons.AutoMirrored.Filled.FormatIndentIncrease, contentDescription = S.toolbar.indentMore)
                 }
             }
-            IconMenu(Icons.Filled.FormatLineSpacing, "Spațiere între rânduri", enabled) { close ->
-                LineSpacings.forEach { (label, value) ->
+            IconMenu(Icons.Filled.FormatLineSpacing, S.toolbar.lineSpacing, S.toolbar.lineSpacingTip, enabled) { close ->
+                LineSpacings.forEach { (raw, value) ->
+                    val label = decimal(raw)
                     val current = f != null && f.lineRule == "auto" && f.line == value
                     TipMenuItem(
-                        tip = spacingTip(label, value),
+                        tip = S.toolbar.spacingOptionTip(label, value),
                         text = { Text(if (current) "$label  ✓" else label) },
                         onClick = {
                             close()
@@ -227,9 +232,9 @@ fun FormatToolbar(controller: EditorController) {
                 }
             }
             Sep()
-            Tip("Pagină nouă") {
+            Tip(S.toolbar.pageBreakBeforeTip) {
                 TextButton(onClick = { controller.togglePageBreakBefore() }, enabled = enabled) {
-                    Text(if (f?.pageBreakBefore == true) "Pagină nouă ✓" else "Pagină nouă")
+                    Text(if (f?.pageBreakBefore == true) S.toolbar.pageBreakBefore + " ✓" else S.toolbar.pageBreakBefore)
                 }
             }
             }
@@ -239,14 +244,13 @@ fun FormatToolbar(controller: EditorController) {
         Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
         ToolRow {
-            Toggle(Icons.Filled.FormatBold, "Îngroșat", enabled && controller.isBold, enabled) { controller.toggleBold() }
-            Toggle(Icons.Filled.FormatItalic, "Cursiv", enabled && controller.isItalic, enabled) { controller.toggleItalic() }
-            Toggle(Icons.Filled.FormatUnderlined, "Subliniat", enabled && controller.isUnderline, enabled) { controller.toggleUnderline() }
-            IconMenu(Icons.Filled.FormatColorText, "Culoare text", enabled) { close ->
-                TextColors.forEach { (label, color) ->
+            Toggle(Icons.Filled.FormatBold, S.toolbar.bold, S.toolbar.boldTip, enabled && controller.isBold, enabled) { controller.toggleBold() }
+            Toggle(Icons.Filled.FormatItalic, S.toolbar.italic, S.toolbar.italicTip, enabled && controller.isItalic, enabled) { controller.toggleItalic() }
+            Toggle(Icons.Filled.FormatUnderlined, S.toolbar.underline, S.toolbar.underlineTip, enabled && controller.isUnderline, enabled) { controller.toggleUnderline() }
+            IconMenu(Icons.Filled.FormatColorText, S.toolbar.textColor, S.toolbar.textColorTip, enabled) { close ->
+                TextColors.zip(S.toolbar.textColorNames).forEach { (color, label) ->
                     TipMenuItem(
-                        tip = if (color == Color.Black) "Automat: culoarea obișnuită a textului (negru). Scoate o culoare pusă înainte."
-                        else "Literele textului selectat devin: ${label.lowercase()}.",
+                        tip = if (color == Color.Black) S.toolbar.autoColorTip else S.toolbar.colorTip(label),
                         text = { Text(label) },
                         leadingIcon = { ColorDot(color) },
                         onClick = {
@@ -256,11 +260,10 @@ fun FormatToolbar(controller: EditorController) {
                     )
                 }
             }
-            IconMenu(Icons.Filled.FormatColorFill, "Evidențiere", enabled) { close ->
-                HighlightColors.forEach { (label, color) ->
+            IconMenu(Icons.Filled.FormatColorFill, S.toolbar.highlight, S.toolbar.highlightTip, enabled) { close ->
+                HighlightColors.zip(S.toolbar.highlightColorNames).forEach { (color, label) ->
                     TipMenuItem(
-                        tip = if (color == NO_HIGHLIGHT) "Fără: scoate evidențierea de pe textul selectat."
-                        else "Textul selectat primește fundal ${label.lowercase()}, ca un marker.",
+                        tip = if (color == NO_HIGHLIGHT) S.toolbar.noHighlightTip else S.toolbar.highlightColorTip(label),
                         text = { Text(label) },
                         leadingIcon = { ColorDot(color) },
                         onClick = {
@@ -271,28 +274,28 @@ fun FormatToolbar(controller: EditorController) {
                 }
             }
             Sep()
-            Toggle(Icons.Filled.TextFields, "Text: stil, font, mărime", panel == Panel.TEXT, enabled) {
+            Toggle(Icons.Filled.TextFields, S.toolbar.textPanel, S.toolbar.textPanelTip, panel == Panel.TEXT, enabled) {
                 panel = if (panel == Panel.TEXT) Panel.NONE else Panel.TEXT
             }
-            Toggle(Icons.Filled.FormatAlignJustify, "Paragraf: aliniere, liste, spațiere", panel == Panel.PARAGRAPH, enabled) {
+            Toggle(Icons.Filled.FormatAlignJustify, S.toolbar.paragraphPanel, S.toolbar.paragraphPanelTip, panel == Panel.PARAGRAPH, enabled) {
                 panel = if (panel == Panel.PARAGRAPH) Panel.NONE else Panel.PARAGRAPH
             }
             Sep()
-            Tip("Notă de subsol") {
+            Tip(S.toolbar.footnoteTip) {
                 TextButton(onClick = { controller.insertFootnote() }, enabled = enabled && controller.canInsertFootnote) {
-                    Text("Notă¹")
+                    Text(S.toolbar.footnote)
                 }
             }
         }
         }
             VerticalDivider(Modifier.height(28.dp))
-            Tip("Gata") {
+            Tip(S.toolbar.doneTip) {
                 IconButton(onClick = {
                     controller.deactivate()
                     focus.clearFocus()
                     keyboard?.hide()
                 }) {
-                    Icon(Icons.Filled.Check, contentDescription = "Gata", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Filled.Check, contentDescription = S.toolbar.done, tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -314,7 +317,10 @@ private fun ToolRow(content: @Composable androidx.compose.foundation.layout.RowS
 }
 
 private fun formatSize(pt: Float): String =
-    if (pt % 1f == 0f) pt.toInt().toString() else String.format(java.util.Locale.ROOT, "%.1f", pt).replace('.', ',')
+    if (pt % 1f == 0f) pt.toInt().toString() else decimal(String.format(java.util.Locale.ROOT, "%.1f", pt))
+
+/** Virgulă zecimală în română (1,5), punct în engleză (1.5). */
+private fun decimal(s: String): String = if (I18n.lang == Lang.RO) s.replace('.', ',') else s.replace(',', '.')
 
 /** Stilurile oferite în meniu: (id, nume afișat, nivel de titlu). */
 private fun styleChoices(controller: EditorController): List<Triple<String, String, Int?>> {
@@ -323,44 +329,16 @@ private fun styleChoices(controller: EditorController): List<Triple<String, Stri
     val quick = all.filter { it.quickFormat || it.isDefault }.ifEmpty { all }
     val wanted = (quick + all.filter { styles.headingLevel(it.id) in 1..3 }).distinctBy { it.id }
     return wanted
-        .map { Triple(it.id, styles.displayName(it.id), styles.headingLevel(it.id)) }
-        .sortedWith(compareBy({ if (it.third == null) if (it.second == "Normal") -1 else 100 else it.third }, { it.second }))
+        .map { Triple(it.id, styles.displayName(it.id, S.styleNames), styles.headingLevel(it.id)) }
+        .sortedWith(compareBy({ if (it.third == null) if (it.second == S.styleNames.normal) -1 else 100 else it.third }, { it.second }))
         .take(30)
 }
 
-/** Explicațiile pentru opțiunile din meniuri (apăsare lungă). */
-private fun styleTip(name: String, level: Int?): String = when {
-    level == null && name == "Normal" -> "Normal: stilul obișnuit pentru textul documentului."
-    level == null -> "Stilul „$name” din document: fontul, mărimea și spațierea lui se aplică întregului paragraf."
-    level == 0 -> "„$name”: titlul principal al documentului. Nu apare de obicei în cuprins."
-    else -> "„$name”: titlu de nivel $level. Apare în cuprins" +
-        (if (level == 1) " (de exemplu titlul unui capitol)." else ", sub titlurile de nivel ${level - 1}.")
-}
-
 private fun fontTip(kind: FontKind): String = when (kind) {
-    FontKind.SERIF -> "Times New Roman: fontul clasic, cu „piciorușe”, cerut des la lucrări și referate."
-    FontKind.SANS -> "Arial: font simplu, fără „piciorușe”, ușor de citit pe ecran."
-    FontKind.CALIBRI -> "Calibri: fontul obișnuit din Word-urile noi, rotunjit și aerisit."
-    FontKind.MONO -> "Courier New: toate literele au aceeași lățime, ca la mașina de scris (bun pentru cod)."
-}
-
-private fun sizeTip(size: Float): String {
-    val s = formatSize(size)
-    return when {
-        size < 10f -> "$s puncte: literă foarte mică (pentru note sau detalii)."
-        size < 12f -> "$s puncte: literă mică (de exemplu pentru notele de subsol)."
-        size == 12f -> "12 puncte: mărimea obișnuită pentru textul unei lucrări."
-        size <= 16f -> "$s puncte: puțin mai mare decât textul obișnuit (bun pentru titluri)."
-        else -> "$s puncte: literă mare, pentru titluri sau coperți."
-    }
-}
-
-private fun spacingTip(label: String, value: Int): String = when (value) {
-    240 -> "Spațiere $label: rândurile stau cât mai aproape (la un rând)."
-    276 -> "Spațiere $label: puțin mai aerisit decât la un rând (ca în Word-urile noi)."
-    360 -> "Spațiere $label (un rând și jumătate): cerută des la lucrări de licență."
-    480 -> "Spațiere $label: un rând liber între rânduri (la două rânduri)."
-    else -> "Spațiere $label: distanță foarte mare între rânduri."
+    FontKind.SERIF -> S.toolbar.fontSerifTip
+    FontKind.SANS -> S.toolbar.fontSansTip
+    FontKind.CALIBRI -> S.toolbar.fontCalibriTip
+    FontKind.MONO -> S.toolbar.fontMonoTip
 }
 
 @Composable
@@ -369,8 +347,8 @@ private fun Sep() {
 }
 
 @Composable
-private fun Toggle(icon: ImageVector, description: String, checked: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Tip(description) {
+private fun Toggle(icon: ImageVector, description: String, tip: String, checked: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Tip(tip) {
         IconToggleButton(checked = checked, onCheckedChange = { onClick() }, enabled = enabled) {
             Icon(icon, contentDescription = description)
         }
@@ -381,12 +359,13 @@ private fun Toggle(icon: ImageVector, description: String, checked: Boolean, ena
 private fun IconMenu(
     icon: ImageVector,
     description: String,
+    tip: String,
     enabled: Boolean,
     items: @Composable (close: () -> Unit) -> Unit,
 ) {
     Box {
         var open by remember { mutableStateOf(false) }
-        Tip(description) {
+        Tip(tip) {
             IconButton(onClick = { open = true }, enabled = enabled) { Icon(icon, contentDescription = description) }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

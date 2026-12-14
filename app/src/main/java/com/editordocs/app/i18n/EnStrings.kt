@@ -1,0 +1,481 @@
+package com.editordocs.app.i18n
+
+import com.editordocs.app.core.StyleNames
+
+/** Textele aplicației în engleză. */
+object EnStrings : Strings {
+    override val styleNames = StyleNames.EN
+
+    override val common = object : CommonStrings {
+        override val back = "Back"
+        override val backTip = "Back. If you have unsaved changes, I'll ask whether you want to save them first."
+        override val undo = "Undo"
+        override val undoTip = "Undo the last change. You can tap it several times."
+        override val redo = "Redo"
+        override val redoTip = "Redo the change you just undid."
+        override val save = "Save"
+        override val cancel = "Cancel"
+        override val close = "Close"
+        override val discard = "Cancel"
+        override val ok = "OK"
+        override val delete = "Delete"
+        override val unsavedTitle = "Unsaved changes"
+        override val exitWithoutSaving = "Exit without saving"
+        override val savingState = "Saving…"
+        override val savedState = "Saved ✓"
+        override val unsavedState = "Unsaved changes"
+    }
+
+    override val main = object : MainStrings {
+        override val onlyDocxPdf = "I can only open .docx and .pdf files"
+        override val newDocumentFileName = "New document.docx"
+        override fun draftMessage(name: String, time: String) =
+            "The app closed before you saved “$name” ($time).\n\nDo you want to recover your changes?"
+        override val recover = "Recover"
+        override val discardChanges = "Discard them"
+        override val exitTitle = "Exit the app?"
+        override val exitText = "Documénté will close completely."
+        override val exit = "Exit"
+        override val stay = "Stay"
+        override val crashTitle = "The app closed unexpectedly last time"
+        override val crashText = "Copy the details below and send them to me, so the error can be fixed."
+        override val crashCopy = "Copy and close"
+        override val crashClipLabel = "Documénté error"
+    }
+
+    override val home = object : HomeStrings {
+        override val newDocument = "New document"
+        override val open = "Open"
+        override val recents = "Recent"
+        override val recentsEmpty = "Files you open will appear here."
+        override fun cannotOpenAnymore(name: String) = "“$name” can no longer be opened (it was moved or deleted)."
+        override val logoDescription = "Documénté: show social media"
+        override val logoTip = "Tap the logo to see the app's pages on Instagram, Facebook, TikTok, YouTube and its website. Tap it again to hide them."
+        override val guide = "User guide"
+        override val guideTip = "User guide: how every part of the app works."
+        override val about = "About the app"
+        override val aboutTip = "About the app: version, contact for suggestions, and support."
+        override val languageTip = "App language / Limba aplicației: English or română."
+        override val location = "Location"
+        override val options = "Options"
+        override val optionsTip = "Options for this file (for example, remove it from the list)."
+        override val removeFromList = "Remove from list"
+        override val removeFromListTip = "Removes the file from the recent list only. The file itself stays untouched on your phone."
+        override fun today(time: String) = "today, $time"
+        override fun yesterday(time: String) = "yesterday, $time"
+    }
+
+    override val social = object : SocialStrings {
+        override val website = "Website"
+        override fun comingSoonTip(name: String) = "$name (coming soon)"
+        override fun comingSoonToast(name: String) = "The $name page is coming soon."
+    }
+
+    override val about = object : AboutStrings {
+        override val title = "About"
+        override fun version(v: String) = "Version $v"
+        override val description = "An editor for Word (.docx) and PDF documents, right on your phone. " +
+            "Your files stay on your phone: the app has no internet access and sends nothing anywhere."
+        override val guideTitle = "User guide"
+        override val guideText = "How every part of the app works: editing, formatting, footnotes, search, saving, PDFs."
+        override val openGuide = "Open the guide"
+        override val openGuideTip = "Open the guide: how every part of the app works, chapter by chapter."
+        override val feedbackTitle = "Suggestions and problems"
+        override val feedbackText = "Have an idea, need a feature, or found something that doesn't work right? Write to me, I read everything."
+        override val sendEmail = "Send an email"
+        override val sendEmailTip = "Opens your email app with the address, subject and phone details already filled in. If you have several email apps and none is set as default, your phone asks which one to use. You just write the message."
+        override fun emailSubject(version: String) = "Documénté $version – suggestion"
+        override fun emailBody(version: String, phone: String, android: String) =
+            "\n\n\n—\nApp version: $version\nPhone: $phone\nAndroid $android"
+        override fun noEmailApp(email: String) = "No email app found. I copied the address: $email"
+        override val supportTitle = "Support the app"
+        override val supportText = "Documénté is free and has no ads. If it helped you, you can buy me a coffee. Thank you! ☕"
+        override val supportButton = "Buy me a coffee via Revolut"
+        override val supportButtonTip = "Opens the Revolut app on the author's page (revolut.me/georgidmm), where you can send any amount, however small. If you don't have Revolut, I'll ask whether you want to install it or open the page in your browser. Thank you!"
+        override val revolutWillOpen = "The Revolut app will open."
+        override val revolutNotInstalledHint = "Revolut will open (the app isn't installed on this phone)."
+        override val revolutMissingTitle = "Revolut isn't installed"
+        override val revolutMissingText = "You can install the Revolut app from the Play Store, or open the page in your browser, where you can also pay by card."
+        override val installRevolut = "Install Revolut"
+        override val openInBrowser = "Open in browser"
+        override val noBrowser = "No browser found."
+        override val licenses = "Licenses"
+        override fun licenseTip(name: String, license: String) = "License for $name: $license. Tap to read the full text."
+        override val tapForText = " · tap for text"
+        override val licenseInter = "Inter (the app's font)"
+        override val licenseLiberation = "Liberation Serif / Sans (document fonts)"
+        override val licenseCarlito = "Carlito (replacement for Calibri)"
+        override val licenseSimpleIcons = "Simple Icons (social media logos; trademarks belong to their owners)"
+    }
+
+    override val editor = object : EditorStrings {
+        override val draftRecovered = "Your unsaved changes were recovered. Tap Save to keep them."
+        override val cannotWriteOriginal = "I can't write to the original file. Choose where to save."
+        override fun saveFailed(error: String) = "Couldn't save: $error"
+        override fun pdfCreated(name: String) = "PDF created: $name"
+        override fun pdfFailed(error: String) = "Couldn't create the PDF: $error"
+        override fun tocFailed(error: String) = "Couldn't update the table of contents: $error"
+        override val saveTip = "Save the document. If it's the original file, I'll ask before overwriting it (or you can save it as a copy)."
+        override val more = "More"
+        override val moreTip = "More: Find and replace, Statistics, Save as…, normal zoom, Export as PDF."
+        override val findReplace = "Find and replace"
+        override val findReplaceTip = "Search for a word or phrase in the whole document (including footnotes and tables) and, if you want, replace it with something else."
+        override val updateToc = "Update table of contents"
+        override val updateTocTip = "Recalculates the page numbers in the table of contents using the current layout. Headings I can't find in the text stay unchanged."
+        override val statistics = "Statistics"
+        override val statisticsTip = "Counts pages, words, characters (with and without spaces), paragraphs and lines, like Word does."
+        override val saveAs = "Save as…"
+        override val saveAsTip = "Save the document as a new file, with the name and location you choose. The original stays unchanged."
+        override val zoomNormal = "Normal zoom (undo pinch zoom)"
+        override val zoomNormalTip = "Brings the page back to its normal size after zooming in or out with two fingers."
+        override val exportPdf = "Export as PDF"
+        override val exportPdfTip = "Creates a PDF of the document, laid out on pages as shown here. The Word document stays unchanged."
+        override fun openFailed(error: String) = "Couldn't open the document:\n$error"
+        override val creatingPdf = "Creating the PDF…"
+        override val paginating = "Calculating pages…"
+        override val overwriteTitle = "Overwrite the original file?"
+        override fun overwriteText(name: String) = "“$name” will be replaced with the edited version.\n\n" +
+            "With “Save as…” you choose another name or location, and the original stays untouched."
+        override val dontAskAgain = "Don't ask again for this document"
+        override val overwrite = "Overwrite original"
+        override val copySuffix = " (copy)"
+        override val saveBeforeExit = "Do you want to save the document before you leave?"
+        override val tocNotFoundTitle = "No table of contents found"
+        override val tocUpdatedTitle = "Table of contents updated"
+        override val tocNotFoundText = "I look for lines like “Heading → page number” (with a tab between them), as in Word tables of contents, " +
+            "either automatic or typed by hand. I didn't find anything like that in this document."
+        override fun tocChanged(changed: Int, checked: Int) = when (changed) {
+            0 -> "The page numbers were already correct ($checked lines checked)."
+            1 -> "I changed the page number on one line (out of $checked checked)."
+            else -> "I changed the page number on $changed lines (out of $checked checked)."
+        }
+        override val tocUndoHint = "If you don't like the result, ↶ Undo restores them all."
+        override val tocMissingHeader = "Headings I couldn't find in the text (left unchanged):"
+        override val tocMissingHint = "A heading is found when its text in the document matches the table of contents."
+        override val tocPagesNote = "Pages are calculated by the app and may differ slightly from Word."
+        override val page = "Page"
+        override val pageBreak = "page break"
+        override val footnotesHeader = "Footnotes"
+        override val image = "Image"
+    }
+
+    override val toolbar = object : ToolbarStrings {
+        override val bold = "Bold"
+        override val boldTip = "Bold: thicker letters. Select the text first, or tap it and then type."
+        override val italic = "Italic"
+        override val italicTip = "Italic: slanted letters."
+        override val underline = "Underline"
+        override val underlineTip = "Underline: a line under the text."
+        override val strike = "Strikethrough"
+        override val strikeTip = "Strikethrough: a line through the text."
+        override val superscript = "Superscript"
+        override val superscriptTip = "Superscript: small, raised text (as in m²)."
+        override val subscript = "Subscript"
+        override val subscriptTip = "Subscript: small, lowered text (as in H₂O)."
+        override val textColor = "Text color"
+        override val textColorTip = "Letter color for the selected text."
+        override val highlight = "Highlight"
+        override val highlightTip = "Highlight: a background color for the selected text, like a marker. “None” removes it."
+        override val textPanel = "Text: style, font, size"
+        override val textPanelTip = "Shows or hides the row with the paragraph style (Normal, Heading 1…), font, letter size, strikethrough, superscript and subscript."
+        override val paragraphPanel = "Paragraph: alignment, lists, spacing"
+        override val paragraphPanelTip = "Shows or hides the row with alignment, lists, indentation, line spacing and “Page break”."
+        override val footnote = "Note¹"
+        override val footnoteTip = "Adds a footnote at the cursor. The number is set automatically and the note appears at the bottom of its page."
+        override val done = "Done"
+        override val doneTip = "Done: finish editing the paragraph and hide the keyboard."
+        override val style = "Style"
+        override val styleTip = "Paragraph style: Normal, Heading 1, Heading 2… Headings are what appears in the table of contents."
+        override val font = "Font"
+        override val fontTip = "The letter font (for example Times New Roman)."
+        override val size = "Size"
+        override val sizeTip = "Letter size, in points. 12 is the usual size for body text."
+        override val alignLeft = "Align left"
+        override val alignLeftTip = "Align left."
+        override val alignCenter = "Center"
+        override val alignCenterTip = "Center: text in the middle of the line (good for headings)."
+        override val alignRight = "Align right"
+        override val alignRightTip = "Align right."
+        override val justify = "Justify"
+        override val justifyTip = "Justify: lines stretch across the full width, like in books."
+        override val bullets = "Bulleted list"
+        override val bulletsTip = "Bulleted list (•). Tap again to take the paragraph out of the list."
+        override val numbering = "Numbered list"
+        override val numberingTip = "Numbered list (1., 2., 3.). Tap again to take the paragraph out of the list."
+        override val indentLess = "Decrease indent"
+        override val indentLessTip = "Moves the paragraph to the left. In a list, goes up one level."
+        override val indentMore = "Increase indent"
+        override val indentMoreTip = "Moves the paragraph to the right. In a list, goes down one level (sub-item)."
+        override val lineSpacing = "Line spacing"
+        override val lineSpacingTip = "The distance between the paragraph's lines: 1.0 · 1.15 · 1.5 · 2.0…"
+        override val pageBreakBefore = "Page break"
+        override val pageBreakBeforeTip = "The paragraph always starts on a new page (for example at a new chapter)."
+        override val textColorNames = listOf(
+            "Automatic (black)", "Dark gray", "Red", "Bright red", "Orange", "Dark yellow",
+            "Green", "Dark green", "Blue", "Dark blue", "Purple",
+        )
+        override val highlightColorNames = listOf("None", "Yellow", "Green", "Turquoise", "Pink", "Blue", "Red", "Light gray")
+        override val autoColorTip = "Automatic: the usual text color (black). Removes a color set earlier."
+        override fun colorTip(name: String) = "The selected text becomes ${name.lowercase()}."
+        override val noHighlightTip = "None: removes the highlight from the selected text."
+        override fun highlightColorTip(name: String) = "The selected text gets a ${name.lowercase()} background, like a marker."
+        override fun styleOptionTip(name: String, level: Int?) = when {
+            level == null && name == "Normal" -> "Normal: the usual style for the document's text."
+            level == null -> "The document's “$name” style: its font, size and spacing apply to the whole paragraph."
+            level == 0 -> "“$name”: the document's main title. It usually doesn't appear in the table of contents."
+            else -> "“$name”: level $level heading. It appears in the table of contents" +
+                (if (level == 1) " (for example a chapter title)." else ", under level ${level - 1} headings.")
+        }
+        override val fontSerifTip = "Times New Roman: the classic font with serifs, often required for theses and papers."
+        override val fontSansTip = "Arial: a simple font without serifs, easy to read on screen."
+        override val fontCalibriTip = "Calibri: the usual font in newer Word versions, rounded and airy."
+        override val fontMonoTip = "Courier New: every letter has the same width, like a typewriter (good for code)."
+        override fun sizeOptionTip(size: String, pt: Float) = when {
+            pt < 10f -> "$size points: very small letters (for notes or details)."
+            pt < 12f -> "$size points: small letters (for example for footnotes)."
+            pt == 12f -> "12 points: the usual size for the text of a paper."
+            pt <= 16f -> "$size points: a bit larger than body text (good for headings)."
+            else -> "$size points: large letters, for titles or cover pages."
+        }
+        override fun spacingOptionTip(label: String, value: Int) = when (value) {
+            240 -> "Spacing $label: lines as close as possible (single spacing)."
+            276 -> "Spacing $label: slightly airier than single spacing (as in newer Word versions)."
+            360 -> "Spacing $label (one and a half lines): often required for theses."
+            480 -> "Spacing $label: an empty line between lines (double spacing)."
+            else -> "Spacing $label: a very large distance between lines."
+        }
+    }
+
+    override val find = object : FindStrings {
+        override val placeholder = "Search the document"
+        override val previous = "Previous result"
+        override val previousTip = "Previous result."
+        override val next = "Next result"
+        override val nextTip = "Next result."
+        override val close = "Close search"
+        override val closeTip = "Close search."
+        override val replace = "Replace"
+        override val replaceShowTip = "Shows the field for the replacement text."
+        override val matchCaseTip = "Aa: match uppercase and lowercase (“Leasing” no longer finds “leasing”)."
+        override val ignoreDiacritics = "ă = a"
+        override val ignoreDiacriticsTip = "ă = a: search ignoring diacritics (“operatiuni” also finds “operațiuni”)."
+        override val wholeWord = "Whole word"
+        override val wholeWordTip = "Whole words only (“lea” no longer finds “leasing”)."
+        override val replaceWith = "Replace with"
+        override val replaceCurrentTip = "Replaces only the current result (orange) and moves to the next one."
+        override val replaceAll = "All"
+        override val replaceAllTip = "Replaces all results. You can undo them all with a single ↶."
+        override fun replacedMessage(n: Int) = when (n) {
+            0 -> "Nothing could be replaced."
+            1 -> "Replaced one occurrence. You can undo with ↶."
+            else -> "Replaced $n occurrences. You can undo them all at once with ↶."
+        }
+    }
+
+    override val stats = object : StatsStrings {
+        override val title = "Statistics"
+        override val pages = "Pages"
+        override val words = "Words"
+        override val charsWithSpaces = "Characters (with spaces)"
+        override val charsNoSpaces = "Characters (no spaces)"
+        override val paragraphs = "Paragraphs"
+        override val standardPages = "Standard pages (1,800 characters)"
+        override val standardPageTip = "A standard page has 1,800 characters including spaces. It's a norm used for translations and sometimes for papers, to compare text lengths regardless of font and margins."
+        override val footnotes = "Footnotes"
+        override val wordsInNotes = "Words in footnotes"
+        override val tables = "Tables"
+        override val images = "Images"
+        override val includeFootnotes = "Include footnotes"
+        override val note = "Counted like Word does. The page count is the app's own and may differ slightly from Word."
+    }
+
+    override val pdf = object : PdfStrings {
+        override val passwordProtected = "This PDF is password-protected and can't be opened."
+        override fun openFailed(error: String) = "Couldn't open the PDF: $error"
+        override fun saved(name: String) = "Saved: $name"
+        override fun saveFailed(error: String) = "Couldn't save: $error"
+        override val editedSuffix = " (edited)"
+        override val undoLast = "Undo last change"
+        override val undoLastTip = "Undo the last drawing or text you added."
+        override val savePdfTip = "Save the edited PDF as a new file. The original stays unchanged."
+        override val hand = "Scroll"
+        override val handTip = "Move: scroll and move the page without drawing on it."
+        override val pen = "Pen"
+        override val penTip = "Pen: draw freely with your finger, in the chosen color."
+        override val marker = "Marker"
+        override val markerTip = "Marker: highlight with a thick, transparent line."
+        override val text = "Text"
+        override val textTip = "Text: tap the page where you want to write some text."
+        override val penColorNames = listOf("black", "blue", "red", "green", "yellow")
+        override fun colorTip(name: String) = "Color: $name"
+        override fun pageOf(page: Int, total: Int) = "Page $page of $total"
+        override val deletePage = "Delete page"
+        override val deletePageTip = "Removes the page from the saved PDF. The original stays unchanged."
+        override val addTextTitle = "Add text"
+        override val writeHere = "Type here…"
+        override val add = "Add"
+        override val deletePageTitle = "Delete this page?"
+        override val deletePageText = "The page will be missing from the saved file. The original file stays unchanged."
+        override val saveBeforeExit = "Do you want to save the PDF before you leave?"
+    }
+
+    override val files = object : FileStrings {
+        override val internalStorage = "Internal storage"
+        override val sdCard = "SD card"
+        override val downloads = "Downloads"
+        override val fileManager = "File manager"
+    }
+
+    override val errors = object : ErrorStrings {
+        override val fileGone = "The file no longer exists, or the app no longer has access to it."
+        override val noPermission = "The app isn't allowed to use this file. Open it again with “Open”."
+        override val notDocx = "The file isn't a valid Word document (.docx) or it is damaged."
+        override val tooLarge = "The file is too large for the phone's memory."
+        override val readWrite = "Error reading or writing the file."
+        override fun unexpected(detail: String) = "Unexpected error ($detail)."
+        override val cannotOpen = "The file couldn't be opened."
+        override val cannotWrite = "The file couldn't be written."
+    }
+
+    override val guideTitle = "User guide"
+
+    override val guide = listOf(
+        GuideSection(
+            "In short",
+            listOf(
+                "Documénté opens and edits Word documents (.docx) and PDF files, right on your phone.",
+                "• New document: an empty Word document, ready for writing.",
+                "• Open: pick a .docx or .pdf file from your phone.",
+                "• Recent: the files you opened last, with where they are (e.g. “Internal storage › Download”).",
+                "Tip: press and hold any button or any menu option to see what it does. The box stays until you tap somewhere else.",
+            ),
+        ),
+        GuideSection(
+            "Home screen",
+            listOf(
+                "• Tap a file under Recent to open it again.",
+                "• ⋮ next to a file → “Remove from list” (the file isn't deleted from your phone).",
+                "• If a file was moved or deleted, the app tells you and removes it from the list.",
+                "• ⓘ → About: version, contact and support. ? → this guide.",
+                "• The language button (文A) changes the app's language: Romanian or English. The change shows right away and is remembered next time.",
+                "• Tap the logo to see the app's pages on Instagram, Facebook, TikTok, YouTube and its website (coming soon).",
+                "• “Back” asks whether you want to exit; if you do, the app closes completely.",
+                "You can also open files from other apps (WhatsApp, Gmail, a file manager): “Open with” → Documénté.",
+            ),
+        ),
+        GuideSection(
+            "Word documents: editing text",
+            listOf(
+                "The document is shown on pages, like in Word, with footnotes at the bottom of each page.",
+                "• Tap a paragraph to type in it. The keyboard appears, with the formatting bar above it.",
+                "• Enter splits the paragraph in two; deleting at the start of a paragraph joins it with the one before.",
+                "• ✓ (Done), on the right of the bar, finishes editing and hides the keyboard. So does “Back”.",
+                "• You edit one paragraph at a time; a selection can't span two paragraphs.",
+                "• ↶ Undo and ↷ Redo are at the top, in the document bar.",
+                "• Pinch with two fingers to zoom the document in or out. ⋮ → “Normal zoom” brings it back to its usual size.",
+            ),
+        ),
+        GuideSection(
+            "Word documents: the formatting bar",
+            listOf(
+                "Main row:",
+                "• B, I, U: bold, italic, underline.",
+                "• A: letter color. The bucket: highlight (colored background, like a marker).",
+                "• Tт: opens the TEXT row (style, font, size, strikethrough, superscript, subscript).",
+                "• ≡: opens the PARAGRAPH row (alignment, lists, indentation, spacing, page break).",
+                "• Note¹: adds a footnote at the cursor.",
+                "Select the text before tapping a button; with no selection, the formatting applies to what you type next.",
+                "## Styles",
+                "The paragraph style (Normal, Heading 1, Heading 2…) is chosen from the TEXT row. Headings are the ones Word uses for its table of contents.",
+                "## Footnotes",
+                "• Numbers are set and updated automatically.",
+                "• Tap a note's number in the text to jump to it, and the number at the note to jump back.",
+                "• To delete a note, delete its number from the text.",
+            ),
+        ),
+        GuideSection(
+            "Find and replace",
+            listOf(
+                "⋮ → “Find and replace”.",
+                "• Results are colored: all in yellow, the current one in orange. ↑ ↓ move between them.",
+                "• It also searches tables and footnotes.",
+                "• Aa: uppercase and lowercase matter. ă = a: search ignoring diacritics. Whole word: whole words only.",
+                "• “Replace” shows the field for the new text: “Replace” changes the current result, “All” changes them all.",
+                "• The new text keeps the old text's formatting. A single ↶ undoes all replacements made with “All”.",
+            ),
+        ),
+        GuideSection(
+            "Statistics",
+            listOf(
+                "⋮ → “Statistics”: pages, words, characters (with and without spaces), paragraphs, footnotes, tables and images.",
+                "• Counting is done the way Word does it.",
+                "• “Include footnotes” adds or removes the footnote text from the count.",
+                "• Standard page = 1,800 characters including spaces (a norm used to compare text lengths).",
+                "• The page count is the app's own and may differ slightly from Word's.",
+            ),
+        ),
+        GuideSection(
+            "Update table of contents",
+            listOf(
+                "⋮ → “Update table of contents” puts on each line of the table of contents the page where its heading is now.",
+                "• It works both with Word's automatic table of contents and with one typed by hand (lines “Heading → tab → number”).",
+                "• The heading must appear in the document the same as in the table of contents (case and punctuation don't matter).",
+                "• It also works for headings on two lines, like “CHAPTER I” followed by “Theoretical framework…”.",
+                "• Lines whose headings I can't find stay unchanged; at the end I show you their list.",
+                "• A single ↶ undoes all the changes.",
+                "• Pages are calculated by the app and may differ slightly from Word.",
+            ),
+        ),
+        GuideSection(
+            "Saving, backups and drafts",
+            listOf(
+                "• 💾 Save writes over the open file. First it asks whether to overwrite the original or save it as a copy.",
+                "• The “Don't ask again for this document” checkbox stops the question until you close the document.",
+                "• ⋮ → “Save as…” creates a new file, with the name and location you choose.",
+                "• Backup: before the first overwrite, the app keeps an internal copy of the original (the last 10).",
+                "• Automatic draft: a few seconds after each change, the app keeps a draft. If the phone closes the app before you save, the next time it starts it asks whether you want to recover your changes.",
+                "• At the top, under the name, you see the status: “Unsaved changes”, “Saving…” or “Saved ✓”.",
+                "• Saving changes only the edited paragraphs; the rest of the document stays exactly as in the original.",
+            ),
+        ),
+        GuideSection(
+            "Export as PDF",
+            listOf(
+                "⋮ → “Export as PDF” creates a PDF from the document, with A4 pages, margins, footnotes and page numbers.",
+                "The Word document stays unchanged.",
+            ),
+        ),
+        GuideSection(
+            "PDF files",
+            listOf(
+                "The tools are at the bottom:",
+                "• ✋ Move: scroll and move the page without drawing.",
+                "• Pen: draw freely with your finger.",
+                "• Marker: highlight with a thick, transparent line.",
+                "• Tт Text: tap the page where you want to write some text.",
+                "• The colored dots pick the color of the pen, marker and text.",
+                "• The bin next to each page removes that page from the PDF.",
+                "• ↶ undoes the last drawing or text.",
+                "• 💾 saves a new PDF (“… (edited).pdf”); the original stays unchanged.",
+                "• Pinch with two fingers to zoom the page; with Move selected, you can move it in every direction.",
+                "Text that is already in the PDF can't be changed, only added to or covered.",
+            ),
+        ),
+        GuideSection(
+            "What isn't possible (yet)",
+            listOf(
+                "• Images, tables (their structure), the automatic table of contents and the page header/footer are kept and shown, but can't be changed. Text inside table cells can be edited.",
+                "• Old .doc files (Word 97-2003) can't be opened; save them as .docx first.",
+                "• Password-protected PDFs can't be opened.",
+            ),
+        ),
+        GuideSection(
+            "Privacy",
+            listOf(
+                "The app has no internet access: your files don't go anywhere.",
+                "The draft and the backups are kept in the app's internal storage and are deleted along with it.",
+                "If the app stops because of an error, it shows you the report the next time it starts; you can copy it and send it by email (About → Send an email).",
+            ),
+        ),
+    )
+}

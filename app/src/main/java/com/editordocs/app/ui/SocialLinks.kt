@@ -1,5 +1,6 @@
 package com.editordocs.app.ui
 
+import com.editordocs.app.i18n.S
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -49,7 +50,8 @@ data class SocialLink(
     val outlined: Boolean = false,
 )
 
-val SocialLinks: List<SocialLink> by lazy {
+/** Lista se face la fiecare citire, ca numele „Site” să fie în limba aleasă. */
+val SocialLinks: List<SocialLink> get() =
     listOf(
         SocialLink(
             "Instagram", BrandIcons.Instagram,
@@ -58,9 +60,8 @@ val SocialLinks: List<SocialLink> by lazy {
         SocialLink("Facebook", BrandIcons.Facebook, SolidColor(Color(0xFF0866FF))),
         SocialLink("TikTok", BrandIcons.TikTok, SolidColor(Color(0xFF010101)), outlined = true),
         SocialLink("YouTube", BrandIcons.YouTube, SolidColor(Color(0xFFFF0000))),
-        SocialLink("Site", Icons.Filled.Language, BrandGradient),
+        SocialLink(S.social.website, Icons.Filled.Language, BrandGradient),
     )
-}
 
 /** Rândul de iconițe care se deschide din dreapta logo-ului, una după alta. */
 @OptIn(ExperimentalAnimationApi::class)
@@ -85,11 +86,11 @@ fun SocialRow(visible: Boolean, modifier: Modifier = Modifier) {
                         exit = scaleOut(tween(150)) + fadeOut(tween(150)),
                     )
                 ) {
-                    Tip(if (link.url == null) "${link.name} (în curând)" else link.name) {
+                    Tip(if (link.url == null) S.social.comingSoonTip(link.name) else link.name) {
                         SocialButton(link) {
                             val url = link.url
                             if (url == null) {
-                                Toast.makeText(context, "Pagina de ${link.name} apare în curând.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, S.social.comingSoonToast(link.name), Toast.LENGTH_SHORT).show()
                             } else {
                                 runCatching {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

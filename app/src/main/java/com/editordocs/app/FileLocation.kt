@@ -7,6 +7,9 @@ import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.system.Os
+import com.editordocs.app.i18n.EnStrings
+import com.editordocs.app.i18n.RoStrings
+import com.editordocs.app.i18n.S
 
 /**
  * Descrie pe scurt unde se află un fișier („Memorie internă › Download › WhatsApp”),
@@ -17,19 +20,39 @@ object FileLocation {
     private const val SEP = " › "
 
     /** Aplicații cunoscute care dau fișiere fără cale. */
-    private val knownApps = mapOf(
+    private fun knownApps() = mapOf(
         "com.whatsapp" to "WhatsApp",
         "com.google.android.apps.docs" to "Google Drive",
         "com.google.android.gm" to "Gmail",
         "com.microsoft.skydrive" to "OneDrive",
         "com.dropbox" to "Dropbox",
         "org.telegram" to "Telegram",
-        "com.android.providers.downloads" to "Descărcări",
-        "com.mi.android.globalFileexplorer" to "Manager de fișiere",
+        "com.android.providers.downloads" to S.files.downloads,
+        "com.mi.android.globalFileexplorer" to S.files.fileManager,
         "com.google.android.apps.nbu.files" to "Files by Google",
-        "com.android.providers.media" to "Memorie internă",
-        "com.google.android.providers.media" to "Memorie internă",
+        "com.android.providers.media" to S.files.internalStorage,
+        "com.google.android.providers.media" to S.files.internalStorage,
     )
+
+    /**
+     * Locațiile din Recente sunt salvate în limba de atunci; la afișare traducem
+     * începutul lor („Memorie internă” ↔ „Internal storage”) în limba aleasă acum.
+     */
+    fun localize(location: String): String {
+        val first = location.substringBefore(SEP)
+        val rest = location.substring(first.length)
+        for (f in listOf(RoStrings.files, EnStrings.files)) {
+            val now = when (first) {
+                f.internalStorage -> S.files.internalStorage
+                f.sdCard -> S.files.sdCard
+                f.downloads -> S.files.downloads
+                f.fileManager -> S.files.fileManager
+                else -> null
+            }
+            if (now != null) return now + rest
+        }
+        return location
+    }
 
     fun describe(context: Context, uri: Uri): String = try {
         describeOrNull(context, uri) ?: ""
@@ -51,7 +74,7 @@ object FileLocation {
                 "com.android.externalstorage.documents" -> {
                     val volume = docId.substringBefore(':')
                     val path = docId.substringAfter(':', "")
-                    val root = if (volume.equals("primary", ignoreCase = true)) "Memorie internă" else "Card SD"
+                    val root = if (volume.equals("primary", ignoreCase = true)) S.files.internalStorage else S.files.sdCard
                     val folder = path.substringBeforeLast('/', "")
                     return listOf(root).plus(folder.split('/').filter { it.isNotBlank() }).joinToString(SEP)
                 }
@@ -61,7 +84,7 @@ object FileLocation {
                     if (id != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         relativePath(context, ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id))?.let { return it }
                     }
-                    return "Descărcări"
+                    return S.files.downloads
                 }
                 "com.android.providers.media.documents" -> {
                     val id = docId.substringAfter(':').toLongOrNull()
@@ -79,7 +102,7 @@ object FileLocation {
             val i = p.indexOf("/storage/")
             if (i >= 0) return folderOfPath(p.substring(i))
         }
-        knownApps.entries.firstOrNull { authority.startsWith(it.key) }?.let { return it.value }
+        knownApps().entries.firstOrNull { authority.startsWith(it.key) }?.let { return it.value }
         // Altfel: numele aplicației care a dat fișierul.
         val provider = context.packageManager.resolveContentProvider(authority, 0) ?: return null
         return provider.applicationInfo?.loadLabel(context.packageManager)?.toString()
@@ -115,7 +138,7 @@ object FileLocation {
         context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { c ->
             if (c.moveToFirst()) {
                 val rel = c.getString(0) ?: return null
-                return listOf("Memorie internă").plus(rel.split('/').filter { it.isNotBlank() }).joinToString(SEP)
+                return listOf(S.files.internalStorage).plus(rel.split('/').filter { it.isNotBlank() }).joinToString(SEP)
             }
         }
         return null
@@ -126,8 +149,8 @@ object FileLocation {
         val folder = path.substringBeforeLast('/')
         val parts = folder.split('/').filter { it.isNotBlank() }
         val rest = when {
-            parts.size >= 3 && parts[0] == "storage" && parts[1] == "emulated" -> listOf("Memorie internă") + parts.drop(3)
-            parts.size >= 2 && parts[0] == "storage" -> listOf("Card SD") + parts.drop(2)
+            parts.size >= 3 && parts[0] == "storage" && parts[1] == "emulated" -> listOf(S.files.internalStorage) + parts.drop(3)
+            parts.size >= 2 && parts[0] == "storage" -> listOf(S.files.sdCard) + parts.drop(2)
             else -> parts
         }
         return tidy(rest).joinToString(SEP)
@@ -138,7 +161,7 @@ object FileLocation {
         val i = parts.indexOf("Android")
         if (i < 0 || i + 2 >= parts.size || parts[i + 1] !in setOf("media", "data")) return parts
         val pkg = parts[i + 2]
-        val app = knownApps.entries.firstOrNull { pkg.startsWith(it.key) }?.value
+        val app = knownApps().entries.firstOrNull { pkg.startsWith(it.key) }?.value
         val after = parts.drop(i + 3)
         return if (app != null && after.firstOrNull() == app) parts.take(i) + after
         else parts.take(i) + listOf(app ?: pkg) + after

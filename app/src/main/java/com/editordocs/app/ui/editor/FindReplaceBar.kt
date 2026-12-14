@@ -1,5 +1,6 @@
 package com.editordocs.app.ui.editor
 
+import com.editordocs.app.i18n.S
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -111,13 +112,7 @@ fun FindReplaceBar(controller: EditorController, onClose: () -> Unit, onMessage:
     fun replaceAll() {
         if (matches.isEmpty()) return
         val n = controller.replace(matches, replacement)
-        onMessage(
-            when (n) {
-                0 -> "Nu am putut înlocui nimic."
-                1 -> "Am înlocuit o apariție. Poți anula cu ↶."
-                else -> "Am înlocuit $n apariții. Poți anula toate odată cu ↶."
-            }
-        )
+        onMessage(S.find.replacedMessage(n))
     }
 
     Column(
@@ -131,7 +126,7 @@ fun FindReplaceBar(controller: EditorController, onClose: () -> Unit, onMessage:
                 value = query,
                 onValueChange = { query = it.replace("\n", "") },
                 singleLine = true,
-                placeholder = { Text("Caută în document") },
+                placeholder = { Text(S.find.placeholder) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
@@ -149,19 +144,19 @@ fun FindReplaceBar(controller: EditorController, onClose: () -> Unit, onMessage:
                     .weight(1f)
                     .focusRequester(focus),
             )
-            Tip("Rezultatul anterior") {
+            Tip(S.find.previousTip) {
                 IconButton(onClick = { show(current - 1) }, enabled = matches.isNotEmpty()) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Rezultatul anterior")
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = S.find.previous)
                 }
             }
-            Tip("Rezultatul următor") {
+            Tip(S.find.nextTip) {
                 IconButton(onClick = { show(current + 1) }, enabled = matches.isNotEmpty()) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Rezultatul următor")
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = S.find.next)
                 }
             }
-            Tip("Închide căutarea") {
+            Tip(S.find.closeTip) {
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.Close, contentDescription = "Închide căutarea")
+                    Icon(Icons.Filled.Close, contentDescription = S.find.close)
                 }
             }
         }
@@ -172,17 +167,17 @@ fun FindReplaceBar(controller: EditorController, onClose: () -> Unit, onMessage:
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Tip("Înlocuiește (arată)") {
+            Tip(S.find.replaceShowTip) {
                 FilterChip(
                     selected = showReplace,
                     onClick = { showReplace = !showReplace },
-                    label = { Text("Înlocuiește") },
+                    label = { Text(S.find.replace) },
                     leadingIcon = { Icon(Icons.Filled.FindReplace, contentDescription = null) },
                 )
             }
-            Tip("Aa") { FilterChip(selected = matchCase, onClick = { matchCase = !matchCase }, label = { Text("Aa") }) }
-            Tip("ă = a") { FilterChip(selected = ignoreDiacritics, onClick = { ignoreDiacritics = !ignoreDiacritics }, label = { Text("ă = a") }) }
-            Tip("Cuvânt întreg") { FilterChip(selected = wholeWord, onClick = { wholeWord = !wholeWord }, label = { Text("Cuvânt întreg") }) }
+            Tip(S.find.matchCaseTip) { FilterChip(selected = matchCase, onClick = { matchCase = !matchCase }, label = { Text("Aa") }) }
+            Tip(S.find.ignoreDiacriticsTip) { FilterChip(selected = ignoreDiacritics, onClick = { ignoreDiacritics = !ignoreDiacritics }, label = { Text(S.find.ignoreDiacritics) }) }
+            Tip(S.find.wholeWordTip) { FilterChip(selected = wholeWord, onClick = { wholeWord = !wholeWord }, label = { Text(S.find.wholeWord) }) }
         }
         if (showReplace) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -190,14 +185,14 @@ fun FindReplaceBar(controller: EditorController, onClose: () -> Unit, onMessage:
                     value = replacement,
                     onValueChange = { replacement = it.replace("\n", "") },
                     singleLine = true,
-                    placeholder = { Text("Înlocuiește cu") },
+                    placeholder = { Text(S.find.replaceWith) },
                     modifier = Modifier.weight(1f),
                 )
-                Tip("Înlocuiește rezultatul") {
-                    TextButton(onClick = { replaceCurrent() }, enabled = matches.isNotEmpty()) { Text("Înlocuiește") }
+                Tip(S.find.replaceCurrentTip) {
+                    TextButton(onClick = { replaceCurrent() }, enabled = matches.isNotEmpty()) { Text(S.find.replace) }
                 }
-                Tip("Înlocuiește tot") {
-                    TextButton(onClick = { replaceAll() }, enabled = matches.isNotEmpty()) { Text("Toate") }
+                Tip(S.find.replaceAllTip) {
+                    TextButton(onClick = { replaceAll() }, enabled = matches.isNotEmpty()) { Text(S.find.replaceAll) }
                 }
             }
         }

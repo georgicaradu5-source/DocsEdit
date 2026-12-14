@@ -1,5 +1,7 @@
 package com.editordocs.app
 
+import com.editordocs.app.i18n.S
+import com.editordocs.app.i18n.I18n
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashReport.install(this)
+        I18n.init(this)
         enableEdgeToEdge()
         if (savedInstanceState == null) incoming.value = intent?.data
         setContent {
@@ -90,7 +93,7 @@ private fun App(incoming: MutableState<Uri?>) {
                 FileKind.DOCX -> screen = Screen.Doc(uri, name)
                 FileKind.OTHER -> Toast.makeText(
                     context,
-                    "Pot deschide doar fișiere .docx și .pdf",
+                    S.main.onlyDocxPdf,
                     Toast.LENGTH_LONG,
                 ).show()
             }
@@ -110,7 +113,7 @@ private fun App(incoming: MutableState<Uri?>) {
     key(screen) {
         when (val s = screen) {
             Screen.Home -> HomeScreen(
-                onNewDocument = { screen = Screen.Doc(null, "Document nou.docx") },
+                onNewDocument = { screen = Screen.Doc(null, S.main.newDocumentFileName) },
                 onOpenFile = { open(it) },
                 onAbout = { screen = Screen.About },
                 onGuide = { screen = Screen.Guide },
@@ -135,12 +138,13 @@ private fun App(incoming: MutableState<Uri?>) {
     if (d != null && screen == Screen.Home && !showSplash) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Modificări nesalvate") },
+            title = { Text(S.common.unsavedTitle) },
             text = {
                 Text(
-                    "Aplicația s-a închis înainte să salvezi „${d.name}”" +
-                        " (${java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale("ro")).format(java.util.Date(d.time))}).\n\n" +
-                        "Vrei să recuperezi modificările?"
+                    S.main.draftMessage(
+                        d.name,
+                        java.text.SimpleDateFormat("d MMM, HH:mm", I18n.locale).format(java.util.Date(d.time)),
+                    )
                 )
             },
             confirmButton = {
@@ -148,13 +152,13 @@ private fun App(incoming: MutableState<Uri?>) {
                     draft = null
                     // Recitim ciorna: între timp poate s-a schimbat.
                     Drafts.read(context)?.let { screen = Screen.Doc(it.uri, it.name, recover = true) }
-                }) { Text("Recuperează") }
+                }) { Text(S.main.recover) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     Drafts.clear(context)
                     draft = null
-                }) { Text("Renunță la ele") }
+                }) { Text(S.main.discardChanges) }
             },
         )
     }
@@ -165,15 +169,15 @@ private fun App(incoming: MutableState<Uri?>) {
     if (askExit) {
         AlertDialog(
             onDismissRequest = { askExit = false },
-            title = { Text("Ieși din aplicație?") },
-            text = { Text("Documénté se va închide complet.") },
+            title = { Text(S.main.exitTitle) },
+            text = { Text(S.main.exitText) },
             confirmButton = {
                 TextButton(onClick = {
                     askExit = false
                     (context as? android.app.Activity)?.finishAndRemoveTask()
-                }) { Text("Ieși") }
+                }) { Text(S.main.exit) }
             },
-            dismissButton = { TextButton(onClick = { askExit = false }) { Text("Rămân") } },
+            dismissButton = { TextButton(onClick = { askExit = false }) { Text(S.main.stay) } },
         )
     }
 

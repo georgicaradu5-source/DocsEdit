@@ -1,5 +1,6 @@
 package com.editordocs.app.ui.editor
 
+import com.editordocs.app.i18n.S
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -239,7 +240,7 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
                     Column(Modifier.padding(top = 24.dp, bottom = 8.dp)) {
                         HorizontalDivider(Modifier.width(120.dp), color = Color.Gray)
                         Text(
-                            "Note de subsol",
+                            S.editor.footnotesHeader,
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.Gray,
                             modifier = Modifier.padding(top = 4.dp),
@@ -299,7 +300,7 @@ private fun PageGap(label: String) {
                 .background(PageColor)
         )
         Box(Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.Center) {
-            Text("Pagina $label", color = Color(0xFF6B7078), fontSize = 11.sp)
+            Text("${S.editor.page} $label", color = Color(0xFF6B7078), fontSize = 11.sp)
         }
         Box(
             Modifier
@@ -411,7 +412,7 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
                 .fillMaxWidth()
                 .then(if (f.shading != null) Modifier.background(hexToColor(f.shading)) else Modifier)
         ) {
-            if (f.pageBreakBefore) PageBreakMark("pagină nouă")
+            if (f.pageBreakBefore) PageBreakMark(S.editor.pageBreak)
             Spacer(Modifier.height(twipsToDp(top, zoom)))
             for (img in images) {
                 ImageAtomView(controller, p, img, maxW - left - right, f.align) {
@@ -459,7 +460,7 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
                     }
                 }
             }
-            if (hasPageBreakAtom) PageBreakMark("pagină nouă")
+            if (hasPageBreakAtom) PageBreakMark(S.editor.pageBreak)
             Spacer(Modifier.height(twipsToDp(bottom, zoom)))
         }
     }
@@ -583,7 +584,7 @@ private fun ImageAtomView(
             val h = if (hDp > 0.dp) hDp * scale else w * (b.height.toFloat() / b.width.coerceAtLeast(1))
             Image(
                 bitmap = b.asImageBitmap(),
-                contentDescription = "Imagine",
+                contentDescription = S.editor.image,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(w, h)

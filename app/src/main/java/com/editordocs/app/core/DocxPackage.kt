@@ -111,7 +111,7 @@ class DocxPackage private constructor(
                 }
             }
             if (parts["word/document.xml"] == null && parts["_rels/.rels"] == null) {
-                throw IllegalArgumentException("Fișierul nu este un document Word (.docx) valid.")
+                throw InvalidDocxException("Fișierul nu este un document Word (.docx) valid.")
             }
             return DocxPackage(parts)
         }
@@ -159,3 +159,6 @@ class DocxPackage private constructor(
         }
     }
 }
+
+/** Fișierul nu e un document Word valid. Mesajul e pentru jurnal; aplicația arată propriul mesaj, în limba aleasă. */
+class InvalidDocxException(message: String) : IllegalArgumentException(message)

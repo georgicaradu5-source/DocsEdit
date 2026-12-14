@@ -1,5 +1,7 @@
 package com.editordocs.app.ui.editor
 
+import com.editordocs.app.i18n.S
+import com.editordocs.app.i18n.I18n
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,7 +37,6 @@ import com.editordocs.app.ui.Tip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
-import java.util.Locale
 
 /** Câte caractere (cu spații) are o „pagină standard” (normă folosită la traduceri și lucrări). */
 private const val STANDARD_PAGE = 1800
@@ -59,34 +60,34 @@ fun StatsDialog(controller: EditorController, onDismiss: () -> Unit) {
         }
     }
     val t = if (withNotes) stats.body + stats.notes else stats.body
-    val nf = remember { NumberFormat.getIntegerInstance(Locale("ro", "RO")) }
-    val standard = remember(t.chars) { String.format(Locale("ro", "RO"), "%.1f", t.chars / STANDARD_PAGE.toFloat()) }
+    val nf = NumberFormat.getIntegerInstance(I18n.locale)
+    val standard = String.format(I18n.locale, "%.1f", t.chars / STANDARD_PAGE.toFloat())
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Statistici") },
+        title = { Text(S.stats.title) },
         text = {
             Column {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pagini", Modifier.weight(1f))
+                    Text(S.stats.pages, Modifier.weight(1f))
                     when (val p = pages) {
                         null -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         -1 -> Text("—")
                         else -> Text(nf.format(p), fontWeight = FontWeight.SemiBold)
                     }
                 }
-                Line("Cuvinte", nf.format(t.words))
-                Line("Caractere (cu spații)", nf.format(t.chars))
-                Line("Caractere (fără spații)", nf.format(t.charsNoSpaces))
-                Line("Paragrafe", nf.format(t.paragraphs))
-                Tip("Pagină standard") {
-                    Line("Pagini standard (1.800 caractere)", standard)
+                Line(S.stats.words, nf.format(t.words))
+                Line(S.stats.charsWithSpaces, nf.format(t.chars))
+                Line(S.stats.charsNoSpaces, nf.format(t.charsNoSpaces))
+                Line(S.stats.paragraphs, nf.format(t.paragraphs))
+                Tip(S.stats.standardPageTip) {
+                    Line(S.stats.standardPages, standard)
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Line("Note de subsol", nf.format(stats.footnoteCount))
-                Line("Cuvinte în note", nf.format(stats.notes.words))
-                Line("Tabele", nf.format(stats.tableCount))
-                Line("Imagini", nf.format(stats.imageCount))
+                Line(S.stats.footnotes, nf.format(stats.footnoteCount))
+                Line(S.stats.wordsInNotes, nf.format(stats.notes.words))
+                Line(S.stats.tables, nf.format(stats.tableCount))
+                Line(S.stats.images, nf.format(stats.imageCount))
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Row(
                     Modifier
@@ -94,19 +95,19 @@ fun StatsDialog(controller: EditorController, onDismiss: () -> Unit) {
                         .clickable { withNotes = !withNotes },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Include notele de subsol", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(S.stats.includeFootnotes, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.width(8.dp))
                     Switch(checked = withNotes, onCheckedChange = { withNotes = it })
                 }
                 Text(
-                    "Numărate ca în Word. Numărul de pagini e cel din aplicație și poate diferi puțin de Word.",
+                    S.stats.note,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Închide") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(S.common.close) } },
     )
 }
 

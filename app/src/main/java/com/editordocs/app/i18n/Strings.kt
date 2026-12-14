@@ -1,0 +1,331 @@
+package com.editordocs.app.i18n
+
+import com.editordocs.app.core.StyleNames
+
+/**
+ * Toate textele aplicației, grupate pe ecrane. Fiecare limbă are o implementare ([RoStrings], [EnStrings]).
+ * Textele care se termină în `Tip` sunt explicațiile lungi din căsuța care apare la apăsare lungă.
+ */
+interface Strings {
+    val common: CommonStrings
+    val main: MainStrings
+    val home: HomeStrings
+    val social: SocialStrings
+    val about: AboutStrings
+    val guideTitle: String
+    val guide: List<GuideSection>
+    val editor: EditorStrings
+    val toolbar: ToolbarStrings
+    val find: FindStrings
+    val stats: StatsStrings
+    val pdf: PdfStrings
+    val files: FileStrings
+    val errors: ErrorStrings
+
+    /** Numele stilurilor cunoscute din Word (Titlu 1 / Heading 1…). */
+    val styleNames: StyleNames
+}
+
+/** Un capitol din ghid: titlu și rânduri. Un rând care începe cu „• ” e o bulină; cu „## ” e un subtitlu. */
+class GuideSection(val title: String, val lines: List<String>)
+
+interface CommonStrings {
+    val back: String
+    val backTip: String
+    val undo: String
+    val undoTip: String
+    val redo: String
+    val redoTip: String
+    val save: String
+    val cancel: String
+    val close: String
+    val discard: String
+    val ok: String
+    val delete: String
+    val unsavedTitle: String
+    val exitWithoutSaving: String
+    val savingState: String
+    val savedState: String
+    val unsavedState: String
+}
+
+interface MainStrings {
+    val onlyDocxPdf: String
+    val newDocumentFileName: String
+    fun draftMessage(name: String, time: String): String
+    val recover: String
+    val discardChanges: String
+    val exitTitle: String
+    val exitText: String
+    val exit: String
+    val stay: String
+    val crashTitle: String
+    val crashText: String
+    val crashCopy: String
+    val crashClipLabel: String
+}
+
+interface HomeStrings {
+    val newDocument: String
+    val open: String
+    val recents: String
+    val recentsEmpty: String
+    fun cannotOpenAnymore(name: String): String
+    val logoDescription: String
+    val logoTip: String
+    val guide: String
+    val guideTip: String
+    val about: String
+    val aboutTip: String
+    /** Scris în ambele limbi, ca să-l găsească oricine. */
+    val languageTip: String
+    val location: String
+    val options: String
+    val optionsTip: String
+    val removeFromList: String
+    val removeFromListTip: String
+    fun today(time: String): String
+    fun yesterday(time: String): String
+}
+
+interface SocialStrings {
+    val website: String
+    fun comingSoonTip(name: String): String
+    fun comingSoonToast(name: String): String
+}
+
+interface AboutStrings {
+    val title: String
+    fun version(v: String): String
+    val description: String
+    val guideTitle: String
+    val guideText: String
+    val openGuide: String
+    val openGuideTip: String
+    val feedbackTitle: String
+    val feedbackText: String
+    val sendEmail: String
+    val sendEmailTip: String
+    fun emailSubject(version: String): String
+    fun emailBody(version: String, phone: String, android: String): String
+    fun noEmailApp(email: String): String
+    val supportTitle: String
+    val supportText: String
+    val supportButton: String
+    val supportButtonTip: String
+    val revolutWillOpen: String
+    val revolutNotInstalledHint: String
+    val revolutMissingTitle: String
+    val revolutMissingText: String
+    val installRevolut: String
+    val openInBrowser: String
+    val noBrowser: String
+    val licenses: String
+    fun licenseTip(name: String, license: String): String
+    val tapForText: String
+    val licenseInter: String
+    val licenseLiberation: String
+    val licenseCarlito: String
+    val licenseSimpleIcons: String
+}
+
+interface EditorStrings {
+    val draftRecovered: String
+    val cannotWriteOriginal: String
+    fun saveFailed(error: String): String
+    fun pdfCreated(name: String): String
+    fun pdfFailed(error: String): String
+    fun tocFailed(error: String): String
+    val saveTip: String
+    val more: String
+    val moreTip: String
+    val findReplace: String
+    val findReplaceTip: String
+    val updateToc: String
+    val updateTocTip: String
+    val statistics: String
+    val statisticsTip: String
+    val saveAs: String
+    val saveAsTip: String
+    val zoomNormal: String
+    val zoomNormalTip: String
+    val exportPdf: String
+    val exportPdfTip: String
+    fun openFailed(error: String): String
+    val creatingPdf: String
+    val paginating: String
+    val overwriteTitle: String
+    fun overwriteText(name: String): String
+    val dontAskAgain: String
+    val overwrite: String
+    val copySuffix: String
+    val saveBeforeExit: String
+    val tocNotFoundTitle: String
+    val tocUpdatedTitle: String
+    val tocNotFoundText: String
+    fun tocChanged(changed: Int, checked: Int): String
+    val tocUndoHint: String
+    val tocMissingHeader: String
+    val tocMissingHint: String
+    val tocPagesNote: String
+    val page: String
+    val pageBreak: String
+    val footnotesHeader: String
+    val image: String
+}
+
+interface ToolbarStrings {
+    val bold: String
+    val boldTip: String
+    val italic: String
+    val italicTip: String
+    val underline: String
+    val underlineTip: String
+    val strike: String
+    val strikeTip: String
+    val superscript: String
+    val superscriptTip: String
+    val subscript: String
+    val subscriptTip: String
+    val textColor: String
+    val textColorTip: String
+    val highlight: String
+    val highlightTip: String
+    val textPanel: String
+    val textPanelTip: String
+    val paragraphPanel: String
+    val paragraphPanelTip: String
+    val footnote: String
+    val footnoteTip: String
+    val done: String
+    val doneTip: String
+    val style: String
+    val styleTip: String
+    val font: String
+    val fontTip: String
+    val size: String
+    val sizeTip: String
+    val alignLeft: String
+    val alignLeftTip: String
+    val alignCenter: String
+    val alignCenterTip: String
+    val alignRight: String
+    val alignRightTip: String
+    val justify: String
+    val justifyTip: String
+    val bullets: String
+    val bulletsTip: String
+    val numbering: String
+    val numberingTip: String
+    val indentLess: String
+    val indentLessTip: String
+    val indentMore: String
+    val indentMoreTip: String
+    val lineSpacing: String
+    val lineSpacingTip: String
+    val pageBreakBefore: String
+    val pageBreakBeforeTip: String
+    /** În aceeași ordine ca TextColors din bara de formatare. */
+    val textColorNames: List<String>
+    /** În aceeași ordine ca HighlightColors din bara de formatare. */
+    val highlightColorNames: List<String>
+    val autoColorTip: String
+    fun colorTip(name: String): String
+    val noHighlightTip: String
+    fun highlightColorTip(name: String): String
+    fun styleOptionTip(name: String, level: Int?): String
+    val fontSerifTip: String
+    val fontSansTip: String
+    val fontCalibriTip: String
+    val fontMonoTip: String
+    fun sizeOptionTip(size: String, pt: Float): String
+    fun spacingOptionTip(label: String, value: Int): String
+}
+
+interface FindStrings {
+    val placeholder: String
+    val previous: String
+    val previousTip: String
+    val next: String
+    val nextTip: String
+    val close: String
+    val closeTip: String
+    val replace: String
+    val replaceShowTip: String
+    val matchCaseTip: String
+    val ignoreDiacritics: String
+    val ignoreDiacriticsTip: String
+    val wholeWord: String
+    val wholeWordTip: String
+    val replaceWith: String
+    val replaceCurrentTip: String
+    val replaceAll: String
+    val replaceAllTip: String
+    fun replacedMessage(n: Int): String
+}
+
+interface StatsStrings {
+    val title: String
+    val pages: String
+    val words: String
+    val charsWithSpaces: String
+    val charsNoSpaces: String
+    val paragraphs: String
+    val standardPages: String
+    val standardPageTip: String
+    val footnotes: String
+    val wordsInNotes: String
+    val tables: String
+    val images: String
+    val includeFootnotes: String
+    val note: String
+}
+
+interface PdfStrings {
+    val passwordProtected: String
+    fun openFailed(error: String): String
+    fun saved(name: String): String
+    fun saveFailed(error: String): String
+    val editedSuffix: String
+    val undoLast: String
+    val undoLastTip: String
+    val savePdfTip: String
+    val hand: String
+    val handTip: String
+    val pen: String
+    val penTip: String
+    val marker: String
+    val markerTip: String
+    val text: String
+    val textTip: String
+    /** În aceeași ordine ca PenColors din editorul PDF. */
+    val penColorNames: List<String>
+    fun colorTip(name: String): String
+    fun pageOf(page: Int, total: Int): String
+    val deletePage: String
+    val deletePageTip: String
+    val addTextTitle: String
+    val writeHere: String
+    val add: String
+    val deletePageTitle: String
+    val deletePageText: String
+    val saveBeforeExit: String
+}
+
+interface FileStrings {
+    val internalStorage: String
+    val sdCard: String
+    val downloads: String
+    val fileManager: String
+}
+
+interface ErrorStrings {
+    val fileGone: String
+    val noPermission: String
+    val notDocx: String
+    val tooLarge: String
+    val readWrite: String
+    fun unexpected(detail: String): String
+    val cannotOpen: String
+    val cannotWrite: String
+}

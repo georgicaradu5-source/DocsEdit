@@ -131,21 +131,50 @@ class Styles(val doc: Document?, private val themeFonts: ThemeFonts) {
         return paragraphPPr(styleId).outlineLevel?.takeIf { it in 0..8 }?.plus(1)
     }
 
-    /** Numele stilului, în română pentru cele cunoscute. */
-    fun displayName(styleId: String?): String {
-        val def = byId[styleId ?: defaultParagraphStyleId ?: ""] ?: return "Normal"
+    /** Numele stilului, tradus pentru stilurile cunoscute din Word (implicit în română). */
+    fun displayName(styleId: String?, names: StyleNames = StyleNames.RO): String {
+        val def = byId[styleId ?: defaultParagraphStyleId ?: ""] ?: return names.normal
         val n = def.name
-        Regex("^heading ([1-9])$", RegexOption.IGNORE_CASE).find(n)?.let { return "Titlu ${it.groupValues[1]}" }
-        return when (n.lowercase()) {
-            "normal" -> "Normal"
-            "title" -> "Titlu document"
-            "subtitle" -> "Subtitlu"
-            "list paragraph" -> "Paragraf listă"
-            "quote" -> "Citat"
-            "footnote text" -> "Text notă de subsol"
-            "caption" -> "Legendă"
-            "no spacing" -> "Fără spațiere"
-            else -> n.substringBefore('_')
-        }
+        Regex("^heading ([1-9])$", RegexOption.IGNORE_CASE).find(n)?.let { return names.heading(it.groupValues[1].toInt()) }
+        return names.known[n.lowercase()] ?: n.substringBefore('_')
+    }
+}
+
+/** Numele afișate pentru stilurile cunoscute din Word, într-o anumită limbă. */
+class StyleNames(
+    val normal: String,
+    val heading: (Int) -> String,
+    /** După numele intern din Word, scris cu litere mici (ex. "list paragraph"). */
+    val known: Map<String, String>,
+) {
+    companion object {
+        val RO = StyleNames(
+            normal = "Normal",
+            heading = { "Titlu $it" },
+            known = mapOf(
+                "normal" to "Normal",
+                "title" to "Titlu document",
+                "subtitle" to "Subtitlu",
+                "list paragraph" to "Paragraf listă",
+                "quote" to "Citat",
+                "footnote text" to "Text notă de subsol",
+                "caption" to "Legendă",
+                "no spacing" to "Fără spațiere",
+            ),
+        )
+        val EN = StyleNames(
+            normal = "Normal",
+            heading = { "Heading $it" },
+            known = mapOf(
+                "normal" to "Normal",
+                "title" to "Title",
+                "subtitle" to "Subtitle",
+                "list paragraph" to "List Paragraph",
+                "quote" to "Quote",
+                "footnote text" to "Footnote Text",
+                "caption" to "Caption",
+                "no spacing" to "No Spacing",
+            ),
+        )
     }
 }

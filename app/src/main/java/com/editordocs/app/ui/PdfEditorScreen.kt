@@ -1,5 +1,6 @@
 package com.editordocs.app.ui
 
+import com.editordocs.app.i18n.S
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -103,7 +104,7 @@ private val PenColors = listOf(
     Color(0xFF2E7D32),
     Color(0xFFFFEB3B),
 )
-private val PenColorNames = listOf("negru", "albastru", "roșu", "verde", "galben")
+/* Numele culorilor sunt în S.pdf.penColorNames, în aceeași ordine ca PenColors. */
 
 /** Grosimea creionului și mărimea textului, ca fracție din lățimea paginii. */
 private const val PEN_WIDTH = 0.004f
@@ -155,9 +156,9 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
             pages.clear()
             opened.second.aspects.forEachIndexed { i, aspect -> pages.add(PageEdits(i, aspect)) }
         } catch (e: SecurityException) {
-            error = "PDF-ul este protejat cu parolă și nu poate fi deschis."
+            error = S.pdf.passwordProtected
         } catch (e: Exception) {
-            error = "Nu am putut deschide PDF-ul: ${FileUtils.friendlyError(e)}"
+            error = S.pdf.openFailed(FileUtils.friendlyError(e))
         }
     }
     DisposableEffect(Unit) {
@@ -176,10 +177,10 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                     }
                 }
                 dirty = false
-                snackbar.showSnackbar("Salvat: ${FileUtils.displayName(context, target)}")
+                snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
                 if (closeAfterSave) onClose()
             } catch (e: Exception) {
-                snackbar.showSnackbar("Nu am putut salva: ${FileUtils.friendlyError(e)}")
+                snackbar.showSnackbar(S.pdf.saveFailed(FileUtils.friendlyError(e)))
             } finally {
                 busy = false
                 closeAfterSave = false
@@ -191,7 +192,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
         ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF)
     ) { target -> if (target != null) save(target) else closeAfterSave = false }
 
-    fun askSave() = saveLauncher.launch(FileUtils.baseName(name) + " (editat).pdf")
+    fun askSave() = saveLauncher.launch(FileUtils.baseName(name) + S.pdf.editedSuffix + ".pdf")
 
     fun addMark(page: PageEdits, mark: Mark) {
         page.marks.add(mark)
@@ -208,14 +209,14 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
             TopAppBar(
                 title = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    Tip("Înapoi") {
+                    Tip(S.common.backTip) {
                         IconButton(onClick = { if (dirty) showExitDialog = true else onClose() }) {
-                            Icon(Icons.Filled.ArrowBack, contentDescription = "Înapoi")
+                            Icon(Icons.Filled.ArrowBack, contentDescription = S.common.back)
                         }
                     }
                 },
                 actions = {
-                    Tip("Anulează ultima modificare") {
+                    Tip(S.pdf.undoLastTip) {
                         IconButton(
                             onClick = {
                                 val page = history.removeLastOrNull()
@@ -223,12 +224,12 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                             },
                             enabled = history.isNotEmpty(),
                         ) {
-                            Icon(Icons.Filled.Undo, contentDescription = "Anulează ultima modificare")
+                            Icon(Icons.Filled.Undo, contentDescription = S.pdf.undoLast)
                         }
                     }
-                    Tip("Salvează PDF") {
+                    Tip(S.pdf.savePdfTip) {
                         IconButton(onClick = { askSave() }, enabled = pdf != null && !busy) {
-                            Icon(Icons.Filled.Save, contentDescription = "Salvează")
+                            Icon(Icons.Filled.Save, contentDescription = S.common.save)
                         }
                     }
                 },
@@ -242,12 +243,12 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                         .horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ToolButton(Icons.Filled.PanTool, "Derulează", tool == Tool.Hand) { tool = Tool.Hand }
-                    ToolButton(Icons.Filled.Draw, "Creion", tool == Tool.Pen) { tool = Tool.Pen }
-                    ToolButton(Icons.Filled.BorderColor, "Marker", tool == Tool.Highlighter) { tool = Tool.Highlighter }
-                    ToolButton(Icons.Filled.TextFields, "Text", tool == Tool.Text) { tool = Tool.Text }
+                    ToolButton(Icons.Filled.PanTool, S.pdf.hand, S.pdf.handTip, tool == Tool.Hand) { tool = Tool.Hand }
+                    ToolButton(Icons.Filled.Draw, S.pdf.pen, S.pdf.penTip, tool == Tool.Pen) { tool = Tool.Pen }
+                    ToolButton(Icons.Filled.BorderColor, S.pdf.marker, S.pdf.markerTip, tool == Tool.Highlighter) { tool = Tool.Highlighter }
+                    ToolButton(Icons.Filled.TextFields, S.pdf.text, S.pdf.textTip, tool == Tool.Text) { tool = Tool.Text }
                     PenColors.forEachIndexed { ci, c ->
-                        Tip("Culoare: " + PenColorNames[ci]) {
+                        Tip(S.pdf.colorTip(S.pdf.penColorNames[ci])) {
                         Box(
                             Modifier
                                 .padding(6.dp)
@@ -324,13 +325,13 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    "Pagina ${position + 1} din ${pages.size}",
+                                    S.pdf.pageOf(position + 1, pages.size),
                                     style = MaterialTheme.typography.labelLarge,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Tip("Șterge pagina") {
+                                Tip(S.pdf.deletePageTip) {
                                     IconButton(onClick = { pageToDelete = page }, enabled = pages.size > 1) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "Șterge pagina")
+                                        Icon(Icons.Filled.Delete, contentDescription = S.pdf.deletePage)
                                     }
                                 }
                             }
@@ -356,12 +357,12 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
         var text by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { textTarget = null },
-            title = { Text("Adaugă text") },
+            title = { Text(S.pdf.addTextTitle) },
             text = {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    placeholder = { Text("Scrie aici…") },
+                    placeholder = { Text(S.pdf.writeHere) },
                     minLines = 2,
                 )
             },
@@ -371,48 +372,48 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                         if (text.isNotBlank()) addMark(page, Mark.Note(position, text, color, TEXT_SIZE))
                         textTarget = null
                     },
-                ) { Text("Adaugă") }
+                ) { Text(S.pdf.add) }
             },
-            dismissButton = { TextButton(onClick = { textTarget = null }) { Text("Renunță") } },
+            dismissButton = { TextButton(onClick = { textTarget = null }) { Text(S.common.discard) } },
         )
     }
 
     pageToDelete?.let { page ->
         AlertDialog(
             onDismissRequest = { pageToDelete = null },
-            title = { Text("Ștergi pagina?") },
-            text = { Text("Pagina va lipsi din fișierul salvat. Fișierul original rămâne neschimbat.") },
+            title = { Text(S.pdf.deletePageTitle) },
+            text = { Text(S.pdf.deletePageText) },
             confirmButton = {
                 TextButton(onClick = {
                     pages.remove(page)
                     history.removeAll { it === page }
                     dirty = true
                     pageToDelete = null
-                }) { Text("Șterge") }
+                }) { Text(S.common.delete) }
             },
-            dismissButton = { TextButton(onClick = { pageToDelete = null }) { Text("Renunță") } },
+            dismissButton = { TextButton(onClick = { pageToDelete = null }) { Text(S.common.discard) } },
         )
     }
 
     if (showExitDialog) {
         AlertDialog(
             onDismissRequest = { showExitDialog = false },
-            title = { Text("Modificări nesalvate") },
-            text = { Text("Vrei să salvezi PDF-ul înainte să ieși?") },
+            title = { Text(S.common.unsavedTitle) },
+            text = { Text(S.pdf.saveBeforeExit) },
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
                     closeAfterSave = true
                     askSave()
-                }) { Text("Salvează") }
+                }) { Text(S.common.save) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { showExitDialog = false }) { Text("Anulează") }
+                    TextButton(onClick = { showExitDialog = false }) { Text(S.common.cancel) }
                     TextButton(onClick = {
                         showExitDialog = false
                         onClose()
-                    }) { Text("Ieși fără salvare") }
+                    }) { Text(S.common.exitWithoutSaving) }
                 }
             },
         )
@@ -420,8 +421,8 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun ToolButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    Tip(label) {
+private fun ToolButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tip: String, selected: Boolean, onClick: () -> Unit) {
+    Tip(tip) {
         IconToggleButton(checked = selected, onCheckedChange = { onClick() }) {
             Icon(icon, contentDescription = label)
         }

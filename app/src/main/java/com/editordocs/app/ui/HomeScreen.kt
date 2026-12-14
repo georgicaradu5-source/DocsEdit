@@ -1,5 +1,12 @@
 package com.editordocs.app.ui
 
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import com.editordocs.app.i18n.S
+import com.editordocs.app.i18n.Lang
+import com.editordocs.app.i18n.I18n
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -90,7 +97,7 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: ()
             if (ok) {
                 onOpenFile(r.uri)
             } else {
-                Toast.makeText(context, "„${r.name}” nu mai poate fi deschis (a fost mutat sau șters).", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, S.home.cannotOpenAnymore(r.name), Toast.LENGTH_LONG).show()
                 Recents.remove(context, r.uri)
                 recents = Recents.list(context)
             }
@@ -110,26 +117,29 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: ()
                     modifier = Modifier.padding(top = 12.dp, bottom = 20.dp),
                 ) {
                     var socialOpen by remember { mutableStateOf(false) }
-                    Tip("Logo") {
+                    Tip(S.home.logoTip) {
                         Image(
                             painterResource(R.drawable.logo),
-                            contentDescription = "Documénté: arată rețelele sociale",
+                            contentDescription = S.home.logoDescription,
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { socialOpen = !socialOpen },
                         )
                     }
-                    SocialRow(visible = socialOpen)
-                    Spacer(Modifier.weight(1f))
-                    Tip("Ghid de utilizare") {
-                        IconButton(onClick = onGuide) {
-                            Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = "Ghid de utilizare")
+                    // Iconițele sociale ocupă spațiul liber; pe ecrane înguste se pot derula.
+                    Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                        SocialRow(visible = socialOpen)
+                    }
+                    LanguageButton()
+                    Tip(S.home.guideTip) {
+                        IconButton(onClick = onGuide, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = S.home.guide)
                         }
                     }
-                    Tip("Despre aplicație") {
-                        IconButton(onClick = onAbout) {
-                            Icon(Icons.Outlined.Info, contentDescription = "Despre aplicație")
+                    Tip(S.home.aboutTip) {
+                        IconButton(onClick = onAbout, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Outlined.Info, contentDescription = S.home.about)
                         }
                     }
                 }
@@ -138,13 +148,13 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: ()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ActionTile(
                         icon = Icons.AutoMirrored.Filled.NoteAdd,
-                        title = "Document nou",
+                        title = S.home.newDocument,
                         modifier = Modifier.weight(1f),
                         onClick = onNewDocument,
                     )
                     ActionTile(
                         icon = Icons.Filled.FolderOpen,
-                        title = "Deschide",
+                        title = S.home.open,
                         modifier = Modifier.weight(1f),
                         onClick = { openLauncher.launch(arrayOf(FileUtils.MIME_DOCX, FileUtils.MIME_PDF)) },
                     )
@@ -152,7 +162,7 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: ()
             }
             item {
                 Text(
-                    "Recente",
+                    S.home.recents,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 28.dp, bottom = 8.dp),
@@ -161,7 +171,7 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: ()
             if (recents.isEmpty()) {
                 item {
                     Text(
-                        "Fișierele pe care le deschizi vor apărea aici.",
+                        S.home.recentsEmpty,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp),
@@ -240,13 +250,13 @@ private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) 
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     Icon(
                         Icons.Outlined.Folder,
-                        contentDescription = "Locație",
+                        contentDescription = S.home.location,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(13.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        location,
+                        FileLocation.localize(location),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -262,15 +272,15 @@ private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) 
         }
         Box {
             var menu by remember { mutableStateOf(false) }
-            Tip("Opțiuni") {
+            Tip(S.home.optionsTip) {
                 IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Opțiuni")
+                    Icon(Icons.Filled.MoreVert, contentDescription = S.home.options)
                 }
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 TipMenuItem(
-                    text = { Text("Scoate din listă") },
-                    tip = "Scoate din listă",
+                    text = { Text(S.home.removeFromList) },
+                    tip = S.home.removeFromListTip,
                     onClick = {
                         menu = false
                         onRemove()
@@ -281,15 +291,54 @@ private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) 
     }
 }
 
+/** Butonul de limbă: un meniu cu Română / English. Schimbarea se vede imediat. */
+@Composable
+private fun LanguageButton() {
+    val context = LocalContext.current
+    Box {
+        var open by remember { mutableStateOf(false) }
+        Tip(S.home.languageTip) {
+            IconButton(onClick = { open = true }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Outlined.Translate, contentDescription = S.home.languageTip)
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Lang.entries.forEach { lang ->
+                val current = lang == I18n.lang
+                TipMenuItem(
+                    text = {
+                        Text(
+                            lang.nativeName,
+                            fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier.width(110.dp),
+                        )
+                    },
+                    tip = lang.tip,
+                    leadingIcon = {
+                        Text(lang.code.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    },
+                    trailingIcon = if (current) {
+                        { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                    } else null,
+                    onClick = {
+                        open = false
+                        I18n.set(context, lang)
+                    },
+                )
+            }
+        }
+    }
+}
+
 /** „azi, 15:30”, „ieri, 09:12” sau „12 dec. 2026”. */
 private fun friendlyTime(time: Long): String {
-    val ro = Locale.forLanguageTag("ro")
+    val locale = I18n.locale
     val then = Calendar.getInstance().apply { timeInMillis = time }
     val now = Calendar.getInstance()
-    val hour = SimpleDateFormat("HH:mm", ro).format(Date(time))
+    val hour = SimpleDateFormat("HH:mm", locale).format(Date(time))
     fun sameDay(a: Calendar, b: Calendar) = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
-    if (sameDay(then, now)) return "azi, $hour"
+    if (sameDay(then, now)) return S.home.today(hour)
     now.add(Calendar.DAY_OF_YEAR, -1)
-    if (sameDay(then, now)) return "ieri, $hour"
-    return SimpleDateFormat("d MMM yyyy", ro).format(Date(time))
+    if (sameDay(then, now)) return S.home.yesterday(hour)
+    return SimpleDateFormat("d MMM yyyy", locale).format(Date(time))
 }

@@ -58,7 +58,9 @@ private fun App(incoming: MutableState<Uri?>) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
 
     fun open(uri: Uri) {
-        when (FileUtils.kindOf(context, uri)) {
+        val kind = FileUtils.kindOf(context, uri)
+        Recents.add(context, uri, FileUtils.displayName(context, uri), kind)
+        when (kind) {
             FileKind.PDF -> screen = Screen.Pdf(uri, FileUtils.displayName(context, uri))
             FileKind.DOCX -> screen = Screen.Doc(uri, FileUtils.displayName(context, uri))
             FileKind.OTHER -> Toast.makeText(

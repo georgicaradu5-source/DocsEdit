@@ -51,6 +51,8 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - Exportul PDF e foarte apropiat de Word, dar nu identic (împărțirea pe pagini poate diferi puțin).
 - Textul deja existent într-un PDF nu poate fi modificat, doar acoperit sau completat.
 
+Ce urmează, până la lansarea pe Google Play: vezi [ROADMAP.md](ROADMAP.md).
+
 ## Cum instalezi aplicația pe telefon
 
 1. Pe telefon, intră pe pagina proiectului de pe GitHub, apoi la **Releases** (în dreapta sau jos pe pagină).

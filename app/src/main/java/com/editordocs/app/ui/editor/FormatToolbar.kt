@@ -223,7 +223,9 @@ fun FormatToolbar(controller: EditorController) {
             }
             HorizontalDivider()
         }
-        // ---- Bara principală ----
+        // ---- Bara principală (butonul ✓ „Gata” stă fix în dreapta, mereu vizibil) ----
+        Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
         ToolRow {
             Toggle(Icons.Filled.FormatBold, "Îngroșat", enabled && controller.isBold, enabled) { controller.toggleBold() }
             Toggle(Icons.Filled.FormatItalic, "Cursiv", enabled && controller.isItalic, enabled) { controller.toggleItalic() }
@@ -263,6 +265,9 @@ fun FormatToolbar(controller: EditorController) {
             TextButton(onClick = { controller.insertFootnote() }, enabled = enabled && controller.canInsertFootnote) {
                 Text("Notă¹")
             }
+        }
+        }
+            VerticalDivider(Modifier.height(28.dp))
             IconButton(onClick = {
                 controller.deactivate()
                 focus.clearFocus()

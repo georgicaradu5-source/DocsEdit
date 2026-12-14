@@ -144,7 +144,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                 // Ștergem copiile vechi, apoi facem o copie nouă.
                 context.cacheDir.listFiles { f -> f.name.startsWith("editare-") }?.forEach { it.delete() }
                 val file = File(context.cacheDir, "editare-${System.currentTimeMillis()}.pdf")
-                context.contentResolver.openInputStream(uri)!!.use { input ->
+                FileUtils.openIn(context, uri).use { input ->
                     file.outputStream().use { input.copyTo(it) }
                 }
                 file to PdfPages(file)
@@ -156,7 +156,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
         } catch (e: SecurityException) {
             error = "PDF-ul este protejat cu parolă și nu poate fi deschis."
         } catch (e: Exception) {
-            error = "Nu am putut deschide PDF-ul: ${e.message ?: "eroare necunoscută"}"
+            error = "Nu am putut deschide PDF-ul: ${FileUtils.friendlyError(e)}"
         }
     }
     DisposableEffect(Unit) {
@@ -170,7 +170,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(target, "wt")!!.use {
+                    FileUtils.openOut(context, target).use {
                         PdfSaver.save(context, file, snapshot, it)
                     }
                 }
@@ -178,7 +178,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                 snackbar.showSnackbar("Salvat: ${FileUtils.displayName(context, target)}")
                 if (closeAfterSave) onClose()
             } catch (e: Exception) {
-                snackbar.showSnackbar("Nu am putut salva: ${e.message ?: "eroare necunoscută"}")
+                snackbar.showSnackbar("Nu am putut salva: ${FileUtils.friendlyError(e)}")
             } finally {
                 busy = false
                 closeAfterSave = false

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -41,6 +42,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,20 +73,26 @@ private val WordBlue = Color(0xFF2B579A)
 private val PdfRed = Color(0xFFC62828)
 
 @Composable
-fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit) {
+fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit, onAbout: () -> Unit) {
     val context = LocalContext.current
     var recents by remember { mutableStateOf(Recents.list(context)) }
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onOpenFile(uri)
     }
 
+    val scope = rememberCoroutineScope()
+
     fun openRecent(r: RecentFile) {
-        if (Recents.isReachable(context, r.uri)) {
-            onOpenFile(r.uri)
-        } else {
-            Toast.makeText(context, "„${r.name}” nu mai poate fi deschis (a fost mutat sau șters).", Toast.LENGTH_LONG).show()
-            Recents.remove(context, r.uri)
-            recents = Recents.list(context)
+        // Verificarea poate dura (ex. fișiere din Google Drive), așa că o facem în fundal.
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { Recents.isReachable(context, r.uri) }
+            if (ok) {
+                onOpenFile(r.uri)
+            } else {
+                Toast.makeText(context, "„${r.name}” nu mai poate fi deschis (a fost mutat sau șters).", Toast.LENGTH_LONG).show()
+                Recents.remove(context, r.uri)
+                recents = Recents.list(context)
+            }
         }
     }
 
@@ -101,15 +110,13 @@ fun HomeScreen(onNewDocument: () -> Unit, onOpenFile: (Uri) -> Unit) {
                 ) {
                     Image(
                         painterResource(R.drawable.logo),
-                        contentDescription = null,
+                        contentDescription = "Documénté",
                         modifier = Modifier.size(40.dp),
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        "Documénté",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onAbout) {
+                        Icon(Icons.Outlined.Info, contentDescription = "Despre aplicație")
+                    }
                 }
             }
             item {
@@ -187,7 +194,9 @@ private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) 
     val context = LocalContext.current
     // Aflăm locația din nou la fiecare afișare (fișierul poate fi mutat; intrările vechi n-o au).
     val location by produceState(initialValue = r.location, r) {
-        val fresh = withContext(Dispatchers.IO) { FileLocation.describe(context, r.uri) }
+        val fresh = withContext(Dispatchers.IO) {
+            FileLocation.describe(context, r.uri).also { if (it.isNotEmpty()) Recents.updateLocation(context, r.uri, it) }
+        }
         if (fresh.isNotEmpty()) value = fresh
     }
     Row(

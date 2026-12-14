@@ -50,8 +50,17 @@ object Recents {
                 // Fișiere primite prin „Deschide cu”: nu putem păstra accesul; le încercăm oricum.
             }
         }
-        val list = list(context).filter { it.uri != uri }
-        save(context, listOf(RecentFile(uri, name, kind, System.currentTimeMillis(), FileLocation.describe(context, uri))) + list)
+        val old = list(context)
+        // Locația o aflăm separat, în fundal (vezi updateLocation), ca să nu blocăm ecranul.
+        val location = old.firstOrNull { it.uri == uri }?.location ?: ""
+        save(context, listOf(RecentFile(uri, name, kind, System.currentTimeMillis(), location)) + old.filter { it.uri != uri })
+    }
+
+    /** Ține minte locația aflată pentru un fișier din listă. */
+    fun updateLocation(context: Context, uri: Uri, location: String) {
+        val old = list(context)
+        if (old.none { it.uri == uri && it.location != location }) return
+        save(context, old.map { if (it.uri == uri) it.copy(location = location) else it })
     }
 
     fun remove(context: Context, uri: Uri) {

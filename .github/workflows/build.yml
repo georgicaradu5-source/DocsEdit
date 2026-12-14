@@ -25,10 +25,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Construiește APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleRelease --stacktrace
 
       - name: Redenumește APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk Documente-${{ github.run_number }}.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Documente-${{ github.run_number }}.apk
 
       - uses: actions/upload-artifact@v4
         with:

@@ -454,7 +454,6 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
                 }
             }
             if (hasPageBreakAtom) PageBreakMark("pagină nouă")
-            if (doc.hasSectionBreak(p) && p.container.kind == ContainerKind.BODY) PageBreakMark("secțiune nouă")
             Spacer(Modifier.height(twipsToDp(bottom, zoom)))
         }
     }

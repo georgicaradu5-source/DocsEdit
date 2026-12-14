@@ -16,7 +16,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import com.editordocs.app.ui.AboutScreen
 import com.editordocs.app.ui.AppTheme
+import com.editordocs.app.ui.SplashScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.editordocs.app.ui.DocEditorScreen
 import com.editordocs.app.ui.HomeScreen
 import com.editordocs.app.ui.PdfEditorScreen
@@ -24,7 +33,8 @@ import com.editordocs.app.ui.PdfEditorScreen
 /** Ecranele aplicației. */
 sealed interface Screen {
     data object Home : Screen
-    data class Doc(val uri: Uri?, val name: String) : Screen
+    data class Doc(val uri: Uri?, val name: String, val recover: Boolean = false) : Screen
+    data object About : Screen
     data class Pdf(val uri: Uri, val name: String) : Screen
 }
 
@@ -57,17 +67,29 @@ private fun App(incoming: MutableState<Uri?>) {
     val context = LocalContext.current
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
 
+    val scope = rememberCoroutineScope()
+    var showSplash by remember { mutableStateOf(true) }
+    // O ciornă rămasă de data trecută (aplicația a fost închisă cu modificări nesalvate)?
+    var draft by remember { mutableStateOf(Drafts.read(context)) }
+
     fun open(uri: Uri) {
-        val kind = FileUtils.kindOf(context, uri)
-        Recents.add(context, uri, FileUtils.displayName(context, uri), kind)
-        when (kind) {
-            FileKind.PDF -> screen = Screen.Pdf(uri, FileUtils.displayName(context, uri))
-            FileKind.DOCX -> screen = Screen.Doc(uri, FileUtils.displayName(context, uri))
-            FileKind.OTHER -> Toast.makeText(
-                context,
-                "Pot deschide doar fișiere .docx și .pdf",
-                Toast.LENGTH_LONG,
-            ).show()
+        // Numele, tipul și permisiunea le aflăm în fundal: unele aplicații (ex. Drive) răspund greu.
+        scope.launch {
+            val (name, kind) = withContext(Dispatchers.IO) {
+                val n = FileUtils.displayName(context, uri)
+                val k = FileUtils.kindOf(context, uri)
+                Recents.add(context, uri, n, k)
+                n to k
+            }
+            when (kind) {
+                FileKind.PDF -> screen = Screen.Pdf(uri, name)
+                FileKind.DOCX -> screen = Screen.Doc(uri, name)
+                FileKind.OTHER -> Toast.makeText(
+                    context,
+                    "Pot deschide doar fișiere .docx și .pdf",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
         }
     }
 
@@ -84,11 +106,14 @@ private fun App(incoming: MutableState<Uri?>) {
             Screen.Home -> HomeScreen(
                 onNewDocument = { screen = Screen.Doc(null, "Document nou.docx") },
                 onOpenFile = { open(it) },
+                onAbout = { screen = Screen.About },
             )
+            Screen.About -> AboutScreen(onBack = { screen = Screen.Home })
             is Screen.Doc -> DocEditorScreen(
                 uri = s.uri,
                 initialName = s.name,
                 onClose = { screen = Screen.Home },
+                recoverDraft = s.recover,
             )
             is Screen.Pdf -> PdfEditorScreen(
                 uri = s.uri,
@@ -97,4 +122,34 @@ private fun App(incoming: MutableState<Uri?>) {
             )
         }
     }
+
+    val d = draft
+    if (d != null && screen == Screen.Home && !showSplash) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Modificări nesalvate") },
+            text = {
+                Text(
+                    "Aplicația s-a închis înainte să salvezi „${d.name}”" +
+                        " (${java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale("ro")).format(java.util.Date(d.time))}).\n\n" +
+                        "Vrei să recuperezi modificările?"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    draft = null
+                    // Recitim ciorna: între timp poate s-a schimbat.
+                    Drafts.read(context)?.let { screen = Screen.Doc(it.uri, it.name, recover = true) }
+                }) { Text("Recuperează") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    Drafts.clear(context)
+                    draft = null
+                }) { Text("Renunță la ele") }
+            },
+        )
+    }
+
+    if (showSplash) SplashScreen(onDone = { showSplash = false })
 }

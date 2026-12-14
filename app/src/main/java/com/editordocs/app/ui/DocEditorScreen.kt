@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.editordocs.app.Drafts
 import com.editordocs.app.FileUtils
 import com.editordocs.app.core.DocxDocument
 import com.editordocs.app.pdf.DocPdfExporter
@@ -69,7 +70,7 @@ private enum class SaveState { IDLE, SAVING, SAVED }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
+fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit, recoverDraft: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -94,27 +95,71 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
     // Fișierul original copiat în aplicație (pentru copia de siguranță).
     val originalCopy = remember { File(context.cacheDir, "original.docx") }
 
+    // Am scris o ciornă în sesiunea asta? (doar pe aceea o ștergem)
+    var wroteDraft by remember { mutableStateOf(recoverDraft) }
+
     LaunchedEffect(uri) {
         try {
             val doc = withContext(Dispatchers.IO) {
-                if (uri == null) {
+                if (recoverDraft) {
+                    // Recuperare: deschidem ciorna. Originalul îl copiem doar pentru copia de siguranță.
+                    originalCopy.delete()
+                    if (uri != null) {
+                        try {
+                            FileUtils.openIn(context, uri).use { input -> originalCopy.outputStream().use { input.copyTo(it) } }
+                        } catch (_: Exception) {
+                            originalCopy.delete()
+                        }
+                    }
+                    val opened = File(context.cacheDir, "ciorna_deschisa.docx")
+                    Drafts.file(context).copyTo(opened, overwrite = true)
+                    DocxDocument.open(opened).also { it.savedRevision = -1 }
+                } else if (uri == null) {
                     DocxDocument.createNew()
                 } else {
-                    context.contentResolver.openInputStream(uri)!!.use { input ->
+                    FileUtils.openIn(context, uri).use { input ->
                         originalCopy.outputStream().use { input.copyTo(it) }
                     }
                     DocxDocument.open(originalCopy)
                 }
             }
             controller = EditorController(doc, scope)
+            if (recoverDraft) snackbar.showSnackbar("Modificările nesalvate au fost recuperate. Apasă Salvează ca să le păstrezi.")
         } catch (e: Throwable) {
-            loadError = e.message ?: e.javaClass.simpleName
+            loadError = FileUtils.friendlyError(e)
         }
     }
 
     val c = controller
     // Citim revizia ca titlul („nesalvat”) să se actualizeze.
     val unsaved = c != null && c.revision >= 0 && c.hasUnsavedChanges
+
+    // Salvare automată: la 3 secunde după ultima modificare, ținem o ciornă în aplicație.
+    val draftRev = c?.revision
+    LaunchedEffect(c, draftRev) {
+        val ctl = c ?: return@LaunchedEffect
+        delay(3000)
+        if (ctl.hasUnsavedChanges) {
+            ctl.commit()
+            val job = ctl.doc.prepareSave()
+            val target = saveUri
+            val n = name
+            try {
+                withContext(Dispatchers.IO) { Drafts.write(context, job, target, n) }
+                wroteDraft = true
+            } catch (_: Exception) {
+            }
+        } else if (wroteDraft) {
+            withContext(Dispatchers.IO) { Drafts.clear(context) }
+            wroteDraft = false
+        }
+    }
+
+    /** Ieșirea din editor; ciorna nu mai trebuie (s-a salvat sau ai ales să renunți). */
+    fun leave() {
+        if (wroteDraft) Drafts.clear(context)
+        onClose()
+    }
 
     fun writeTo(target: Uri, isSaveAs: Boolean) {
         val ctl = controller ?: return
@@ -133,7 +178,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                     // Scriem întâi într-un fișier temporar, apoi îl copiem peste destinație.
                     val tmp = File(context.cacheDir, "salvare.docx")
                     tmp.outputStream().buffered().use { job.writeTo(it) }
-                    context.contentResolver.openOutputStream(target, "wt")!!.use { out ->
+                    FileUtils.openOut(context, target).use { out ->
                         tmp.inputStream().use { it.copyTo(out) }
                     }
                     tmp.delete()
@@ -144,8 +189,12 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                 saveUri = target
                 name = FileUtils.displayName(context, target)
                 saveState = SaveState.SAVED
+                if (!ctl.hasUnsavedChanges && wroteDraft) {
+                    withContext(Dispatchers.IO) { Drafts.clear(context) }
+                    wroteDraft = false
+                }
                 if (closeAfterSave) {
-                    onClose()
+                    leave()
                     return@launch
                 }
                 delay(2500)
@@ -158,7 +207,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                     saveUri = null
                     snackbar.showSnackbar("Nu pot scrie în fișierul original. Alege unde să salvez.")
                 } else {
-                    snackbar.showSnackbar("Nu am putut salva: ${e.message ?: "eroare necunoscută"}")
+                    snackbar.showSnackbar("Nu am putut salva: ${FileUtils.friendlyError(e)}")
                 }
             }
         }
@@ -184,11 +233,11 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                     // Așezarea în pagini și desenul rulează în fundal, pe copia făcută mai sus.
                     val bytes = withContext(Dispatchers.Default) { DocPdfExporter.export(context, snap) }
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(target, "wt")!!.use { it.write(bytes) }
+                        FileUtils.openOut(context, target).use { it.write(bytes) }
                     }
                     snackbar.showSnackbar("PDF creat: ${FileUtils.displayName(context, target)}")
                 } catch (e: Throwable) {
-                    snackbar.showSnackbar("Nu am putut crea PDF-ul: ${e.message ?: "eroare necunoscută"}")
+                    snackbar.showSnackbar("Nu am putut crea PDF-ul: ${FileUtils.friendlyError(e)}")
                 } finally {
                     exporting = false
                 }
@@ -206,7 +255,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
     }
 
     fun requestClose() {
-        if (controller?.hasUnsavedChanges == true) showExitDialog = true else onClose()
+        if (controller?.hasUnsavedChanges == true) showExitDialog = true else leave()
     }
 
     BackHandler { requestClose() }
@@ -379,7 +428,7 @@ fun DocEditorScreen(uri: Uri?, initialName: String, onClose: () -> Unit) {
                     TextButton(onClick = { showExitDialog = false }) { Text("Anulează") }
                     TextButton(onClick = {
                         showExitDialog = false
-                        onClose()
+                        leave()
                     }) { Text("Ieși fără salvare") }
                 }
             },

@@ -32,6 +32,14 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("debug")
         }
+        // Versiunea pe care o instalezi: micșorată (se scot părțile nefolosite) și semnată
+        // cu aceeași cheie, ca actualizarea să meargă peste versiunea veche.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
 
     compileOptions {

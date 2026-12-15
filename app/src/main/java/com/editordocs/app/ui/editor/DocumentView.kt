@@ -2,8 +2,20 @@ package com.editordocs.app.ui.editor
 
 import com.editordocs.app.i18n.S
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -96,7 +108,7 @@ private val SearchCurrentColor = Color(0xFFFF9800)
 private val BreakColor = Color(0xFFB0B4BA)
 
 /** Un rând din lista afișată. */
-private sealed class DocItem(val key: Any) {
+internal sealed class DocItem(val key: Any) {
     class Para(val p: ParagraphBlock, val prevStyle: String?, val nextStyle: String?) : DocItem(p.id)
     class Table(val t: TableBlock) : DocItem(t.id)
     object NotesHeader : DocItem("notes-header")
@@ -107,6 +119,7 @@ private sealed class DocItem(val key: Any) {
     object End : DocItem("end")
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DocumentView(controller: EditorController, listState: LazyListState, modifier: Modifier = Modifier) {
     val doc = controller.doc
@@ -180,10 +193,49 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
         list
     }
 
+    // Documentul stă pe loc cât editezi: vezi ScrollKeeper.
+    val keeper = remember(controller, listState) { ScrollKeeper(controller, listState) }
+    keeper.marginPx = with(LocalDensity.current) { 40.dp.toPx() }
+    SideEffect { keeper.items = items }
+    DisposableEffect(keeper) {
+        // Înainte ca un paragraf să devină editabil, notăm unde e pe ecran, ca să rămână acolo.
+        controller.beforeActivate = { p -> if (keeper.anchor?.fraction == null) keeper.record(p) }
+        onDispose { controller.beforeActivate = null }
+    }
+    // Lista s-a refăcut (modificare, pagini recalculate, mărire): paragraful rămâne unde era.
+    LaunchedEffect(items) { keeper.restore(items) }
+    LaunchedEffect(keeper) {
+        // Când tragi cu degetul, tu hotărăști unde stă documentul.
+        launch {
+            listState.interactionSource.interactions.collect {
+                if (it is DragInteraction.Start) keeper.anchor = null
+            }
+        }
+        // La oprirea derulării notăm din nou ce se vede.
+        launch {
+            snapshotFlow { listState.isScrollInProgress }.collect { if (!it) keeper.record() }
+        }
+        // Tastatura sau bara de formatare micșorează zona: urcăm doar cât să se vadă cursorul.
+        launch {
+            var previous = 0
+            snapshotFlow { keeper.viewportHeight }.collect { h ->
+                if (h < previous && controller.active != null) keeper.ensureCaretVisible()
+                previous = h
+            }
+        }
+        // Ai scris, ai trecut pe rândul următor, ai mutat cursorul: rândul cu cursorul rămâne vizibil.
+        launch {
+            snapshotFlow { keeper.caretTick to controller.editor?.selection }.collect {
+                keeper.ensureCaretVisible()
+            }
+        }
+    }
+
     // Derulare la un paragraf cerut (notă de subsol, Anulează...).
     val target = controller.scrollTarget
     LaunchedEffect(target, rev) {
         if (target == null) return@LaunchedEffect
+        keeper.anchor = null
         val index = items.indexOfFirst { item ->
             when (item) {
                 is DocItem.Para -> item.p === target
@@ -193,6 +245,7 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
         }
         if (index >= 0) listState.animateScrollToItem(index)
         controller.scrollTarget = null
+        keeper.record(target)
     }
 
     // Cât timp ții două degete pe ecran, documentul se mărește ca imagine; când le ridici,
@@ -203,17 +256,32 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
         modifier
             .background(DeskColor)
             .clipToBounds()
+            .onGloballyPositioned { coords ->
+                val b = coords.boundsInRoot()
+                keeper.viewportTop = b.top
+                keeper.viewportHeight = coords.size.height
+            }
             .pinchToZoom(
                 onScale = { z, center ->
+                    keeper.pinching = true
                     pinch = (pinch * z).coerceIn(0.6f / controller.zoom, 3f / controller.zoom)
                     pinchCenter = center
                 },
                 onEnd = {
                     val f = pinch
                     pinch = 1f
-                    if (kotlin.math.abs(f - 1f) > 0.03f) controller.changeZoom(f)
+                    keeper.pinching = false
+                    if (kotlin.math.abs(f - 1f) > 0.03f) {
+                        // Punctul dintre degete rămâne pe loc după ce textul se reașază.
+                        keeper.recordZoomPoint(pinchCenter.y)
+                        controller.changeZoom(f)
+                    }
                 },
             )
+    ) {
+    CompositionLocalProvider(
+        LocalBringIntoViewSpec provides NoAutoScroll,
+        LocalScrollKeeper provides keeper,
     ) {
     LazyColumn(
         state = listState,
@@ -270,6 +338,7 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
                 }
             }
         }
+    }
     }
     }
 }
@@ -387,6 +456,7 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
     val labelStyle = remember(version, rev, label) { label?.let { doc.listLabelStyle(p) } }
     val isActive = controller.active === p
     val editorState = controller.editor
+    val keeper = LocalScrollKeeper.current
     val content = p.content
     val images = remember(version) { content.info.mapNotNull { it.atom }.distinct().filter { it.kind == AtomKind.IMAGE } }
     val hasPageBreakAtom = remember(version) { content.hasAtom(AtomKind.PAGE_BREAK) }
@@ -441,7 +511,9 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
                                 state = editorState,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .onGloballyPositioned { keeper?.onEditorPlaced(editorState, it) }
                                     .focusRequester(controller.focusRequester),
+                                onTextLayout = { keeper?.onEditorLayout(editorState, it) },
                                 textStyle = textStyle,
                                 singleParagraph = true,
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -495,13 +567,26 @@ private fun DisplayText(
         }
     }
     // Dacă potrivirea curentă e aici, o aducem în ecran (paragrafele lungi pot depăși ecranul).
+    // O singură dată pentru fiecare potrivire: altfel documentul ar sări înapoi la ea
+    // de fiecare dată când paragraful reapare pe ecran.
     val current = hits?.currentMatch?.takeIf { it.p === p }
-    val bringer = remember { BringIntoViewRequester() }
-    LaunchedEffect(current, layout) {
-        val l = layout ?: return@LaunchedEffect
-        if (current == null || current.start >= l.layoutInput.text.length) return@LaunchedEffect
+    val keeper = LocalScrollKeeper.current
+    val coordsHolder = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    LaunchedEffect(current) {
+        if (current == null || keeper == null || keeper.shownMatch === current) return@LaunchedEffect
+        // Întâi se termină saltul la paragraf, apoi potrivirea se aduce în ecran.
+        snapshotFlow { controller.scrollTarget }.first { it == null }
+        val l = snapshotFlow { layout }.filterNotNull().first()
+        withFrameNanos { }
+        if (current.start >= l.layoutInput.text.length) return@LaunchedEffect
+        val coords = coordsHolder[0]?.takeIf { it.isAttached } ?: return@LaunchedEffect
         val box = l.getBoundingBox(current.start)
-        bringer.bringIntoView(box.copy(top = box.top - 160f, bottom = box.bottom + 160f))
+        keeper.shownMatch = current
+        keeper.showRange(
+            coords.localToRoot(Offset(0f, box.top)).y,
+            coords.localToRoot(Offset(0f, box.bottom)).y,
+            margin = 160f,
+        )
     }
     val empty = text.isEmpty()
     val markStyle = remember(version) { controller.doc.markStyle(p) }
@@ -511,7 +596,7 @@ private fun DisplayText(
         onTextLayout = { layout = it },
         modifier = Modifier
             .fillMaxWidth()
-            .bringIntoViewRequester(bringer)
+            .onGloballyPositioned { coordsHolder[0] = it }
             .pointerInput(p.id, version) {
                 detectTapGestures { pos ->
                     val l = layout

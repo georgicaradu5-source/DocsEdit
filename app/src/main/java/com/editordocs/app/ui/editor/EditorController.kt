@@ -54,6 +54,9 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
 
     val focusRequester = FocusRequester()
 
+    /** Chemat chiar înainte ca un alt paragraf să devină editabil (ecranul își notează unde e). */
+    var beforeActivate: ((ParagraphBlock) -> Unit)? = null
+
     private var activeBase = CharStyle()
     private var watchJob: Job? = null
     private var commitJob: Job? = null
@@ -76,6 +79,7 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
             editor?.selection = TextRange(offset + 1, selectionEnd + 1)
             return
         }
+        beforeActivate?.invoke(p)
         commit()
         deactivateInternal()
         val base = doc.baseStyle(p)

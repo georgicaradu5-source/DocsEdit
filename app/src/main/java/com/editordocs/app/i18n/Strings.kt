@@ -91,10 +91,21 @@ interface HomeStrings {
     val backupsTip: String
     fun today(time: String): String
     fun yesterday(time: String): String
+    // Sortare și filtru în Recente
+    val sortTip: String
+    val sortRecent: String
+    val sortNameAz: String
+    val sortNameZa: String
+    val sortType: String
+    val sortLocation: String
+    val filterTip: String
+    val filterAll: String
+    val filterEmpty: String
 }
 
 interface SocialStrings {
     val website: String
+    val followUs: String
     fun comingSoonTip(name: String): String
     fun comingSoonToast(name: String): String
 }
@@ -342,6 +353,11 @@ interface ErrorStrings {
 /** Ecranul „Copii de siguranță”. */
 interface BackupStrings {
     val title: String
+    val sortTip: String
+    val sortByDocument: String
+    val sortNewest: String
+    val sortOldest: String
+    val sortLargest: String
     val intro: String
     val empty: String
     fun count(n: Int): String

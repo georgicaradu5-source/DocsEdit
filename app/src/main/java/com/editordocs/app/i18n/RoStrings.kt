@@ -68,10 +68,20 @@ object RoStrings : Strings {
         override val backupsTip = "Copii de siguranță: versiunile de dinainte ale documentelor pe care le-ai suprascris. Le poți deschide, salva în altă parte sau restaura."
         override fun today(time: String) = "azi, $time"
         override fun yesterday(time: String) = "ieri, $time"
+        override val sortTip = "Ordinea listei: după ultima deschidere, nume, tip sau locație. Alegerea se ține minte."
+        override val sortRecent = "Ultima deschidere"
+        override val sortNameAz = "Nume A–Z"
+        override val sortNameZa = "Nume Z–A"
+        override val sortType = "Tip (Word, apoi PDF)"
+        override val sortLocation = "Locație"
+        override val filterTip = "Arată toate fișierele sau doar documentele Word ori doar PDF-urile. Alegerea se ține minte."
+        override val filterAll = "Toate"
+        override val filterEmpty = "Niciun fișier de acest tip în Recente."
     }
 
     override val social = object : SocialStrings {
         override val website = "Site"
+        override val followUs = "Urmărește-ne"
         override fun comingSoonTip(name: String) = "$name (în curând)"
         override fun comingSoonToast(name: String) = "Pagina de $name apare în curând."
     }
@@ -333,6 +343,11 @@ object RoStrings : Strings {
 
     override val backups = object : BackupStrings {
         override val title = "Copii de siguranță"
+        override val sortTip = "Ordinea copiilor: pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime. Alegerea se ține minte."
+        override val sortByDocument = "Pe documente"
+        override val sortNewest = "Cele mai noi"
+        override val sortOldest = "Cele mai vechi"
+        override val sortLargest = "Cele mai mari"
         override val intro = "Înainte de fiecare suprascriere a unui document, Documénté păstrează aici versiunea lui de dinainte: " +
             "ultimele ${com.editordocs.app.Backups.PER_DOCUMENT} pentru fiecare document. Copiile stau doar în aplicație și se șterg odată cu ea."
         override val empty = "Nu există încă nicio copie. Apar aici după ce suprascrii un document cu „Salvează”."

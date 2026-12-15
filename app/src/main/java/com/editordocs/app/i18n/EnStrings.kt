@@ -68,10 +68,20 @@ object EnStrings : Strings {
         override val backupsTip = "Backups: the previous versions of documents you overwrote. You can open them, save them elsewhere or restore them."
         override fun today(time: String) = "today, $time"
         override fun yesterday(time: String) = "yesterday, $time"
+        override val sortTip = "List order: by last opened, name, type or location. Your choice is remembered."
+        override val sortRecent = "Last opened"
+        override val sortNameAz = "Name A–Z"
+        override val sortNameZa = "Name Z–A"
+        override val sortType = "Type (Word, then PDF)"
+        override val sortLocation = "Location"
+        override val filterTip = "Show all files, only Word documents or only PDFs. Your choice is remembered."
+        override val filterAll = "All"
+        override val filterEmpty = "No files of this type in Recent."
     }
 
     override val social = object : SocialStrings {
         override val website = "Website"
+        override val followUs = "Follow us"
         override fun comingSoonTip(name: String) = "$name (coming soon)"
         override fun comingSoonToast(name: String) = "The $name page is coming soon."
     }
@@ -333,6 +343,11 @@ object EnStrings : Strings {
 
     override val backups = object : BackupStrings {
         override val title = "Backups"
+        override val sortTip = "Backup order: by document, by date (newest or oldest first) or by size. Your choice is remembered."
+        override val sortByDocument = "By document"
+        override val sortNewest = "Newest first"
+        override val sortOldest = "Oldest first"
+        override val sortLargest = "Largest first"
         override val intro = "Before each overwrite of a document, Documénté keeps its previous version here: " +
             "the last ${com.editordocs.app.Backups.PER_DOCUMENT} for each document. Backups stay inside the app and are deleted along with it."
         override val empty = "No backups yet. They appear here after you overwrite a document with “Save”."

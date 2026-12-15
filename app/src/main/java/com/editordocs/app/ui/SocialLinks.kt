@@ -7,17 +7,23 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,37 +69,54 @@ val SocialLinks: List<SocialLink> get() =
         SocialLink(S.social.website, Icons.Filled.Language, BrandGradient),
     )
 
-/** Rândul de iconițe care se deschide din dreapta logo-ului, una după alta. */
-@OptIn(ExperimentalAnimationApi::class)
+/**
+ * Rândul „Urmărește-ne”, care se deschide sub logo, pe toată lățimea ecranului.
+ * Are rândul lui (nu se înghesuie lângă butoanele de sus), iar pe ecrane foarte înguste
+ * sau cu text mărit iconițele trec pe rândul următor în loc să fie tăiate.
+ */
+@OptIn(ExperimentalAnimationApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun SocialRow(visible: Boolean, modifier: Modifier = Modifier) {
+fun SocialPanel(visible: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = expandHorizontally(tween(260), expandFrom = Alignment.Start) + fadeIn(tween(200)),
-        exit = shrinkHorizontally(tween(220), shrinkTowards = Alignment.Start) + fadeOut(tween(160)),
+        enter = expandVertically(tween(260), expandFrom = Alignment.Top) + fadeIn(tween(200)),
+        exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(160)),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 10.dp),
+        Column(
+            Modifier
+                .padding(top = 12.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            SocialLinks.forEachIndexed { i, link ->
-                Box(
-                    Modifier.animateEnterExit(
-                        enter = scaleIn(tween(220, delayMillis = 50 * i)) + fadeIn(tween(220, delayMillis = 50 * i)),
-                        exit = scaleOut(tween(150)) + fadeOut(tween(150)),
-                    )
-                ) {
-                    Tip(if (link.url == null) S.social.comingSoonTip(link.name) else link.name) {
-                        SocialButton(link) {
-                            val url = link.url
-                            if (url == null) {
-                                Toast.makeText(context, S.social.comingSoonToast(link.name), Toast.LENGTH_SHORT).show()
-                            } else {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Text(
+                S.social.followUs,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                SocialLinks.forEachIndexed { i, link ->
+                    Box(
+                        Modifier.animateEnterExit(
+                            enter = scaleIn(tween(220, delayMillis = 50 * i)) + fadeIn(tween(220, delayMillis = 50 * i)),
+                            exit = scaleOut(tween(150)) + fadeOut(tween(150)),
+                        )
+                    ) {
+                        Tip(if (link.url == null) S.social.comingSoonTip(link.name) else link.name) {
+                            SocialButton(link) {
+                                val url = link.url
+                                if (url == null) {
+                                    Toast.makeText(context, S.social.comingSoonToast(link.name), Toast.LENGTH_SHORT).show()
+                                } else {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    }
                                 }
                             }
                         }
@@ -108,14 +131,14 @@ fun SocialRow(visible: Boolean, modifier: Modifier = Modifier) {
 private fun SocialButton(link: SocialLink, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(36.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .background(link.background)
             .then(if (link.outlined) Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape) else Modifier)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(link.icon, contentDescription = link.name, tint = Color.White, modifier = Modifier.size(18.dp))
+        Icon(link.icon, contentDescription = link.name, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
 

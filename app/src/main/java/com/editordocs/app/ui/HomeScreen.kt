@@ -2,8 +2,10 @@ package com.editordocs.app.ui
 
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.stringResource
 import com.editordocs.app.i18n.S
 import com.editordocs.app.i18n.Lang
 import com.editordocs.app.i18n.I18n
@@ -113,43 +115,59 @@ fun HomeScreen(
     }
 
     Scaffold { padding ->
-        LazyColumn(
-            modifier = Modifier
+        // Pe tabletă (sau telefon întors) conținutul nu se întinde pe toată lățimea: rămâne o coloană centrată.
+        Box(
+            Modifier
                 .fillMaxSize()
                 .padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxHeight()
+                .widthIn(max = 640.dp)
+                .fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         ) {
             item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 20.dp),
-                ) {
-                    var socialOpen by remember { mutableStateOf(false) }
-                    Tip(S.home.logoTip) {
-                        Image(
-                            painterResource(R.drawable.logo),
-                            contentDescription = S.home.logoDescription,
+                // Rândul de sus: logo-ul și numele, apoi limba, ghidul și Despre.
+                // Iconițele sociale se deschid sub el, pe rândul lor (nu se mai înghesuie aici).
+                var socialOpen by rememberSaveable { mutableStateOf(false) }
+                Column(Modifier.padding(top = 12.dp, bottom = 20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Tip(S.home.logoTip) {
+                            Image(
+                                painterResource(R.drawable.logo),
+                                contentDescription = S.home.logoDescription,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { socialOpen = !socialOpen },
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { socialOpen = !socialOpen },
+                                .weight(1f)
+                                .padding(horizontal = 12.dp),
                         )
-                    }
-                    // Iconițele sociale ocupă spațiul liber; pe ecrane înguste se pot derula.
-                    Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                        SocialRow(visible = socialOpen)
-                    }
-                    LanguageButton()
-                    Tip(S.home.guideTip) {
-                        IconButton(onClick = onGuide, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = S.home.guide)
+                        LanguageButton()
+                        Tip(S.home.guideTip) {
+                            IconButton(onClick = onGuide, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = S.home.guide)
+                            }
+                        }
+                        Tip(S.home.aboutTip) {
+                            IconButton(onClick = onAbout, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.Outlined.Info, contentDescription = S.home.about)
+                            }
                         }
                     }
-                    Tip(S.home.aboutTip) {
-                        IconButton(onClick = onAbout, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Outlined.Info, contentDescription = S.home.about)
-                        }
-                    }
+                    SocialPanel(visible = socialOpen)
                 }
             }
             item {
@@ -208,6 +226,7 @@ fun HomeScreen(
                     },
                 )
             }
+        }
         }
     }
 }

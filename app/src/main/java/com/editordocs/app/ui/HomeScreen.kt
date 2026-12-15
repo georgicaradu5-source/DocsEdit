@@ -282,28 +282,31 @@ private fun RecentsControls(
     onSort: (RecentSort) -> Unit,
     onFilter: (RecentFilter) -> Unit,
 ) {
-    // Pe ecran îngust sau cu text mărit, elementele trec pe rândul următor în loc să fie tăiate.
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-    ) {
+    // Două rânduri fixe: filtrul sus, sortarea dedesubt. Așa butonul de sortare stă mereu în același loc,
+    // oricât de lung e numele ordinii alese. Pe ecran îngust sau cu text mărit, filtrele trec pe rândul următor.
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
         if (showFilter) {
-            for (f in RecentFilter.entries) {
-                Tip(S.home.filterTip) {
-                    FilterChip(
-                        selected = filter == f,
-                        onClick = { onFilter(f) },
-                        label = {
-                            Text(
-                                when (f) {
-                                    RecentFilter.ALL -> S.home.filterAll
-                                    RecentFilter.WORD -> "Word"
-                                    RecentFilter.PDF -> "PDF"
-                                }
-                            )
-                        },
-                    )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                for (f in RecentFilter.entries) {
+                    Tip(S.home.filterTip) {
+                        FilterChip(
+                            selected = filter == f,
+                            onClick = { onFilter(f) },
+                            label = {
+                                Text(
+                                    when (f) {
+                                        RecentFilter.ALL -> S.home.filterAll
+                                        RecentFilter.WORD -> "Word"
+                                        RecentFilter.PDF -> "PDF"
+                                    }
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -321,6 +324,8 @@ private fun RecentsControls(
                 }
             },
             onSelect = onSort,
+            // Iconița de sortare aliniată cu marginea filtrului și a listei.
+            contentPadding = PaddingValues(start = 0.dp, end = 8.dp),
         )
     }
 }

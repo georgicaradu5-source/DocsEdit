@@ -1,6 +1,8 @@
 package com.editordocs.app.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,11 +38,12 @@ fun <T> SortButton(
     label: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
 ) {
     Box(modifier) {
         var open by remember { mutableStateOf(false) }
         Tip(tip) {
-            TextButton(onClick = { open = true }) {
+            TextButton(onClick = { open = true }, contentPadding = contentPadding) {
                 Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(

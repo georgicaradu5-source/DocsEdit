@@ -76,6 +76,12 @@ import com.editordocs.app.R
 import com.editordocs.app.FileUtils
 import com.editordocs.app.RecentFile
 import com.editordocs.app.Recents
+import com.editordocs.app.ListOrder
+import com.editordocs.app.RecentFilter
+import com.editordocs.app.RecentSort
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -94,6 +100,12 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     var recents by remember { mutableStateOf(Recents.list(context)) }
+    var sort by remember { mutableStateOf(ListOrder.recentSort(context)) }
+    var filter by remember { mutableStateOf(ListOrder.recentFilter(context)) }
+    // Limba face parte din cheie: numele de locații traduse se ordonează altfel.
+    val shown = remember(recents, sort, filter, I18n.lang) {
+        ListOrder.arrange(recents, sort, filter) { FileLocation.localize(it.location) }
+    }
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onOpenFile(uri)
     }
@@ -206,6 +218,35 @@ fun HomeScreen(
                     }
                 }
             }
+            if (recents.size >= 2) {
+                item {
+                    // Filtrul apare doar când are sens: sunt și documente Word, și PDF-uri (sau e deja ales).
+                    val mixed = recents.any { it.kind == FileKind.PDF } && recents.any { it.kind == FileKind.DOCX }
+                    RecentsControls(
+                        sort = sort,
+                        filter = filter,
+                        showFilter = mixed || filter != RecentFilter.ALL,
+                        onSort = {
+                            sort = it
+                            ListOrder.setRecentSort(context, it)
+                        },
+                        onFilter = {
+                            filter = it
+                            ListOrder.setRecentFilter(context, it)
+                        },
+                    )
+                }
+            }
+            if (recents.isNotEmpty() && shown.isEmpty()) {
+                item {
+                    Text(
+                        S.home.filterEmpty,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            }
             if (recents.isEmpty()) {
                 item {
                     Text(
@@ -216,7 +257,7 @@ fun HomeScreen(
                     )
                 }
             }
-            items(recents, key = { it.uri.toString() }) { r ->
+            items(shown, key = { it.uri.toString() }) { r ->
                 RecentRow(
                     r,
                     onClick = { openRecent(r) },
@@ -228,6 +269,59 @@ fun HomeScreen(
             }
         }
         }
+    }
+}
+
+/** Sortarea și filtrul Word / PDF de deasupra listei Recente. */
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun RecentsControls(
+    sort: RecentSort,
+    filter: RecentFilter,
+    showFilter: Boolean,
+    onSort: (RecentSort) -> Unit,
+    onFilter: (RecentFilter) -> Unit,
+) {
+    // Pe ecran îngust sau cu text mărit, elementele trec pe rândul următor în loc să fie tăiate.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+    ) {
+        if (showFilter) {
+            for (f in RecentFilter.entries) {
+                Tip(S.home.filterTip) {
+                    FilterChip(
+                        selected = filter == f,
+                        onClick = { onFilter(f) },
+                        label = {
+                            Text(
+                                when (f) {
+                                    RecentFilter.ALL -> S.home.filterAll
+                                    RecentFilter.WORD -> "Word"
+                                    RecentFilter.PDF -> "PDF"
+                                }
+                            )
+                        },
+                    )
+                }
+            }
+        }
+        SortButton(
+            tip = S.home.sortTip,
+            current = sort,
+            options = RecentSort.entries,
+            label = {
+                when (it) {
+                    RecentSort.RECENT -> S.home.sortRecent
+                    RecentSort.NAME_AZ -> S.home.sortNameAz
+                    RecentSort.NAME_ZA -> S.home.sortNameZa
+                    RecentSort.TYPE -> S.home.sortType
+                    RecentSort.LOCATION -> S.home.sortLocation
+                }
+            },
+            onSelect = onSort,
+        )
     }
 }
 

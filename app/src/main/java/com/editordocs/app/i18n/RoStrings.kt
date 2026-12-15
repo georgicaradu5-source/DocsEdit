@@ -53,7 +53,7 @@ object RoStrings : Strings {
         override val recentsEmpty = "Fișierele pe care le deschizi vor apărea aici."
         override fun cannotOpenAnymore(name: String) = "„$name” nu mai poate fi deschis (a fost mutat sau șters)."
         override val logoDescription = "Documénté: arată rețelele sociale"
-        override val logoTip = "Atinge logo-ul ca să vezi paginile aplicației pe Instagram, Facebook, TikTok, YouTube și site-ul. Atinge-l din nou ca să le ascunzi."
+        override val logoTip = "Atinge logo-ul ca să vezi, sub el, paginile aplicației pe Instagram, Facebook, TikTok, YouTube și site-ul. Atinge-l din nou ca să le ascunzi."
         override val guide = "Ghid de utilizare"
         override val guideTip = "Ghid de utilizare: cum funcționează fiecare parte a aplicației."
         override val about = "Despre aplicație"
@@ -433,10 +433,11 @@ object RoStrings : Strings {
                 "• Atinge un fișier din Recente ca să-l deschizi din nou.",
                 "• ⋮ de lângă fișier → „Scoate din listă” (fișierul nu se șterge din telefon).",
                 "• „Copii de siguranță” (în dreapta titlului Recente): versiunile de dinainte ale documentelor pe care le-ai suprascris.",
+                "• Sub titlul Recente: ⇅ alegi ordinea (ultima deschidere, nume A–Z sau Z–A, tip, locație), iar „Toate / Word / PDF” arată doar un tip de fișier. Alegerea rămâne și data viitoare.",
                 "• Dacă un fișier a fost mutat sau șters, aplicația îți spune și îl scoate din listă.",
                 "• ⓘ → Despre: versiunea, contact și susținere. ? → acest ghid.",
                 "• Butonul de limbă (文A) schimbă limba aplicației: română sau engleză. Schimbarea se vede imediat și rămâne și data viitoare.",
-                "• Atinge logo-ul ca să vezi paginile aplicației pe Instagram, Facebook, TikTok, YouTube și site-ul (vor fi active în curând).",
+                "• Atinge logo-ul: sub el se deschide rândul „Urmărește-ne”, cu paginile aplicației pe Instagram, Facebook, TikTok, YouTube și site-ul (vor fi active în curând). Atinge-l din nou ca să-l ascunzi.",
                 "• „Înapoi” te întreabă dacă vrei să ieși; dacă da, aplicația se închide complet.",
                 "Poți deschide fișiere și din alte aplicații (WhatsApp, Gmail, manager de fișiere): „Deschide cu” → Documénté.",
             ),
@@ -445,7 +446,7 @@ object RoStrings : Strings {
             "Documente Word: editarea textului",
             listOf(
                 "Documentul apare pe pagini, ca în Word, cu notele de subsol jos pe fiecare pagină.",
-                "• Atinge un paragraf ca să scrii în el. Apare tastatura și, deasupra ei, bara de formatare.",
+                "• Atinge un paragraf ca să scrii în el. Cursorul apare unde ai atins, iar pagina rămâne pe loc; urcă doar cât să nu acopere tastatura rândul pe care scrii. Deasupra tastaturii apare bara de formatare.",
                 "• Enter împarte paragraful în două; ștergerea de la începutul unui paragraf îl unește cu cel de dinainte.",
                 "• ✓ (Gata), în dreapta barei, termină editarea și ascunde tastatura. La fel și „Înapoi”.",
                 "• Se editează un paragraf pe rând; selecția nu poate trece dintr-un paragraf în altul.",
@@ -510,7 +511,7 @@ object RoStrings : Strings {
                 "• 💾 Salvează scrie peste fișierul deschis. Înainte, te întreabă dacă suprascrii originalul sau îl salvezi ca altă copie.",
                 "• Bifa „Nu mai întreba pentru acest document” oprește întrebarea până închizi documentul.",
                 "• ⋮ → „Salvează ca…” creează un fișier nou, cu numele și locul alese de tine.",
-                "• Copii de siguranță: înainte de fiecare suprascriere, aplicația păstrează versiunea de dinainte a documentului (ultimele 10 pentru fiecare document). Le găsești pe ecranul principal, la „Copii de siguranță”, unde le poți deschide, salva ca fișier nou, restaura sau șterge.",
+                "• Copii de siguranță: înainte de fiecare suprascriere, aplicația păstrează versiunea de dinainte a documentului (ultimele 10 pentru fiecare document). Le găsești pe ecranul principal, la „Copii de siguranță”, unde le poți deschide, salva ca fișier nou, restaura sau șterge. Cu ⇅ le ordonezi pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime.",
                 "• Salvare verificată: documentul se scrie întâi în aplicație și se verifică, abia apoi se copiază peste fișier, care e citit înapoi ca să fie sigur că a ieșit identic. Dacă ceva nu iese bine, versiunea de dinainte e pusă la loc, iar modificările tale rămân în aplicație.",
                 "• Ciornă automată: la câteva secunde după fiecare modificare, aplicația ține o ciornă. Dacă telefonul închide aplicația înainte să salvezi, la următoarea pornire te întreabă dacă vrei să recuperezi modificările.",
                 "• Sus, sub nume, vezi starea: „Modificări nesalvate”, „Se salvează…” sau „Salvat ✓”.",

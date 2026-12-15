@@ -53,7 +53,7 @@ object EnStrings : Strings {
         override val recentsEmpty = "Files you open will appear here."
         override fun cannotOpenAnymore(name: String) = "“$name” can no longer be opened (it was moved or deleted)."
         override val logoDescription = "Documénté: show social media"
-        override val logoTip = "Tap the logo to see the app's pages on Instagram, Facebook, TikTok, YouTube and its website. Tap it again to hide them."
+        override val logoTip = "Tap the logo to see, below it, the app's pages on Instagram, Facebook, TikTok, YouTube and its website. Tap it again to hide them."
         override val guide = "User guide"
         override val guideTip = "User guide: how every part of the app works."
         override val about = "About the app"
@@ -429,10 +429,11 @@ object EnStrings : Strings {
                 "• Tap a file under Recent to open it again.",
                 "• ⋮ next to a file → “Remove from list” (the file isn't deleted from your phone).",
                 "• “Backups” (right of the Recent heading): the previous versions of documents you overwrote.",
+                "• Below the Recent heading: ⇅ picks the order (last opened, name A–Z or Z–A, type, location), and “All / Word / PDF” shows only one kind of file. Your choice is remembered.",
                 "• If a file was moved or deleted, the app tells you and removes it from the list.",
                 "• ⓘ → About: version, contact and support. ? → this guide.",
                 "• The language button (文A) changes the app's language: Romanian or English. The change shows right away and is remembered next time.",
-                "• Tap the logo to see the app's pages on Instagram, Facebook, TikTok, YouTube and its website (coming soon).",
+                "• Tap the logo: a “Follow us” row opens below it, with the app's pages on Instagram, Facebook, TikTok, YouTube and its website (coming soon). Tap it again to hide it.",
                 "• “Back” asks whether you want to exit; if you do, the app closes completely.",
                 "You can also open files from other apps (WhatsApp, Gmail, a file manager): “Open with” → Documénté.",
             ),
@@ -441,7 +442,7 @@ object EnStrings : Strings {
             "Word documents: editing text",
             listOf(
                 "The document is shown on pages, like in Word, with footnotes at the bottom of each page.",
-                "• Tap a paragraph to type in it. The keyboard appears, with the formatting bar above it.",
+                "• Tap a paragraph to type in it. The cursor appears where you tapped and the page stays put; it only moves up as much as needed so the keyboard doesn't cover the line you're typing on. The formatting bar appears above the keyboard.",
                 "• Enter splits the paragraph in two; deleting at the start of a paragraph joins it with the one before.",
                 "• ✓ (Done), on the right of the bar, finishes editing and hides the keyboard. So does “Back”.",
                 "• You edit one paragraph at a time; a selection can't span two paragraphs.",
@@ -506,7 +507,7 @@ object EnStrings : Strings {
                 "• 💾 Save writes over the open file. First it asks whether to overwrite the original or save it as a copy.",
                 "• The “Don't ask again for this document” checkbox stops the question until you close the document.",
                 "• ⋮ → “Save as…” creates a new file, with the name and location you choose.",
-                "• Backups: before each overwrite, the app keeps the document's previous version (the last 10 for each document). Find them on the home screen under “Backups”, where you can open, save as a new file, restore or delete them.",
+                "• Backups: before each overwrite, the app keeps the document's previous version (the last 10 for each document). Find them on the home screen under “Backups”, where you can open, save as a new file, restore or delete them. With ⇅ you sort them by document, by date (newest or oldest first) or by size.",
                 "• Verified saving: the document is first written inside the app and checked, then copied over the file, which is read back to make sure it came out identical. If something goes wrong, the previous version is put back and your changes stay in the app.",
                 "• Automatic draft: a few seconds after each change, the app keeps a draft. If the phone closes the app before you save, the next time it starts it asks whether you want to recover your changes.",
                 "• At the top, under the name, you see the status: “Unsaved changes”, “Saving…” or “Saved ✓”.",

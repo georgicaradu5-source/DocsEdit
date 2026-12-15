@@ -10,7 +10,9 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
   note de subsol, salturi de pagină;
 - fonturi incluse în aplicație (echivalente pentru Times New Roman, Arial, Calibri),
   ca textul să arate la fel pe orice telefon;
-- atingi un paragraf și îl editezi: îngroșat, cursiv, subliniat, tăiat, exponent, indice,
+- atingi un paragraf și îl editezi; pagina rămâne pe loc (urcă doar cât să nu acopere tastatura
+  rândul pe care scrii), iar la mărirea cu două degete rămâne pe loc locul dintre degete;
+- formatare: îngroșat, cursiv, subliniat, tăiat, exponent, indice,
   font, mărime, culoare, evidențiere (marker);
 - pentru paragraf: stil (Normal, Titlu 1, 2, 3...), aliniere, liste, retragere,
   spațiere între rânduri, pagină nouă înainte;
@@ -26,13 +28,17 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - **copii de siguranță**: înainte de fiecare suprascriere se păstrează versiunea de dinainte
   (ultimele 10 pentru fiecare document); ecranul „Copii de siguranță” (pe ecranul principal,
   lângă Recente) le arată și le poți deschide, salva ca fișier nou, restaura sau șterge;
+  le poți ordona pe documente, după dată sau după mărime;
+- Recente: ordonate după ultima deschidere, nume (A–Z / Z–A), tip sau locație, cu filtru
+  Word / PDF; alegerile se țin minte;
 - protecție la deschidere: fișierele uriașe sau „bombele” de arhivă (făcute să umple memoria)
   nu se deschid, cu un mesaj clar în loc de blocare;
 - la salvare se rescriu doar paragrafele modificate; restul documentului rămâne exact ca în original;
 - export ca PDF, cu pagini A4, margini, note de subsol jos pe pagină și numere de pagină.
 - ține apăsat pe orice buton sau opțiune dintr-un meniu ca să vezi o explicație scurtă a ce face.
 - aplicația e în română și în engleză; butonul de limbă de pe ecranul principal o schimbă pe loc;
-- atingi logo-ul de pe ecranul principal ca să vezi iconițele de Instagram, Facebook, TikTok, YouTube și site (încă nelegate).
+- atingi logo-ul de pe ecranul principal și sub el se deschide rândul „Urmărește-ne”, cu iconițele de Instagram, Facebook, TikTok, YouTube și site (încă nelegate);
+- ecranul principal arată bine și pe telefoane înguste, cu text mărit și pe tabletă (conținut centrat).
 
 **PDF**
 - vizualizarea tuturor paginilor;

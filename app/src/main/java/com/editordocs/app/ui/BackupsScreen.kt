@@ -62,6 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.editordocs.app.Backups
+import com.editordocs.app.BackupSort
+import com.editordocs.app.ListOrder
 import com.editordocs.app.FileLocation
 import com.editordocs.app.FileUtils
 import com.editordocs.app.SafeSave
@@ -141,6 +143,23 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
     fun open(info: Backups.Info) =
         onOpenCopy(info.file, S.backups.copyBaseName(FileUtils.baseName(info.name), shortTime(info.time)) + ".docx")
 
+    var sort by remember { mutableStateOf(ListOrder.backupSort(context)) }
+
+    val rowFor: @Composable (Backups.Info, Boolean) -> Unit = { info, showName ->
+        BackupRow(
+            info,
+            showName = showName,
+            enabled = !busy,
+            onOpen = { open(info) },
+            onRestore = { toRestore = info },
+            onSaveAs = {
+                toSave = info
+                saveLauncher.launch(S.backups.copyBaseName(FileUtils.baseName(info.name), shortTime(info.time)) + ".docx")
+            },
+            onDelete = { toDelete = info },
+        )
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -202,24 +221,45 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
                     )
                 }
                 else -> {
-                    // Grupăm pe documente; grupurile apar în ordinea celei mai noi copii.
-                    val groups = list.groupBy { it.group }.values.toList()
-                    for (group in groups) {
-                        val first = group.first()
-                        item(key = "g:" + first.group) { GroupHeader(first, group.size) }
-                        items(group, key = { it.file.path }) { info ->
-                            BackupRow(
-                                info,
-                                enabled = !busy,
-                                onOpen = { open(info) },
-                                onRestore = { toRestore = info },
-                                onSaveAs = {
-                                    toSave = info
-                                    saveLauncher.launch(S.backups.copyBaseName(FileUtils.baseName(info.name), shortTime(info.time)) + ".docx")
-                                },
-                                onDelete = { toDelete = info },
-                            )
+                    if (list.size >= 2) {
+                        item(key = "sort") {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                                SortButton(
+                                    tip = S.backups.sortTip,
+                                    current = sort,
+                                    options = BackupSort.entries,
+                                    label = {
+                                        when (it) {
+                                            BackupSort.DOCUMENT -> S.backups.sortByDocument
+                                            BackupSort.NEWEST -> S.backups.sortNewest
+                                            BackupSort.OLDEST -> S.backups.sortOldest
+                                            BackupSort.LARGEST -> S.backups.sortLargest
+                                        }
+                                    },
+                                    onSelect = {
+                                        sort = it
+                                        ListOrder.setBackupSort(context, it)
+                                    },
+                                )
+                            }
                         }
+                    }
+                    if (sort == BackupSort.DOCUMENT) {
+                        // Grupăm pe documente; grupurile apar în ordinea celei mai noi copii.
+                        val groups = list.groupBy { it.group }.values.toList()
+                        for (group in groups) {
+                            val first = group.first()
+                            item(key = "g:" + first.group) { GroupHeader(first, group.size) }
+                            items(group, key = { it.file.path }) { info -> rowFor(info, false) }
+                        }
+                    } else {
+                        // O singură listă; fiecare rând spune și al cărui document e copia.
+                        val sorted = when (sort) {
+                            BackupSort.OLDEST -> list.sortedBy { it.time }
+                            BackupSort.LARGEST -> list.sortedWith(compareByDescending<Backups.Info> { it.size }.thenByDescending { it.time })
+                            else -> list.sortedByDescending { it.time }
+                        }
+                        items(sorted, key = { it.file.path }) { info -> rowFor(info, true) }
                     }
                 }
             }
@@ -318,6 +358,7 @@ private fun GroupHeader(info: Backups.Info, count: Int) {
 @Composable
 private fun BackupRow(
     info: Backups.Info,
+    showName: Boolean,
     enabled: Boolean,
     onOpen: () -> Unit,
     onRestore: () -> Unit,
@@ -341,12 +382,21 @@ private fun BackupRow(
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(fullTime(info.time), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                fileSize(info.size),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (showName) {
+                Text(info.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    fullTime(info.time) + " · " + fileSize(info.size),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(fullTime(info.time), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    fileSize(info.size),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Box {
             var menu by remember { mutableStateOf(false) }

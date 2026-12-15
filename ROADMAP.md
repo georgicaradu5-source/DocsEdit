@@ -145,7 +145,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|
-| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile; **găsit: pagina „fuge” la atingere în editor (prioritar), rândul de sus al ecranului principal, sortare în Recente și Copii de siguranță** | M | ☐ |
+| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile; **găsit: pagina „fuge” la atingere în editor (☑ v0.1.30), rândul de sus al ecranului principal (☑ v0.1.31), sortare în Recente și Copii de siguranță (☑ v0.1.32)**; rămâne de verificat pe telefon | M | ◐ |
 | A1 | **Confidențialitate: fără backup automat al documentelor** | S | ☐ |
 | A2 | Siguranța fișierelor .docx: limite la deschidere, salvare verificată, copie la fiecare suprascriere, ecranul „Copii de siguranță” | M | ☑ v0.1.29 |
 | A3 | **Flux de versiuni: „în lucru” vs „stabil”** | S | ☐ |
@@ -158,7 +158,9 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A10 | **Performanță și memorie** | M | ☐ |
 
 **A0 – ce s-a găsit pe telefon (14 dec. 2026, v0.1.29, Xiaomi):**
-- 🔴 **Prioritar: pagina „fuge” când atingi un paragraf ca să-l editezi.**
+- 🔴 **Prioritar: pagina „fuge” când atingi un paragraf ca să-l editezi.** ☑ v0.1.30 (de confirmat pe telefon)
+  - **Cauza găsită:** biblioteca de interfață derula singură lista: la focus, când apar tastatura și bara de formatare (aliniind marginea **întregului** paragraf, nu rândul atins) și când lista se reface după recalcularea paginilor (notele și semnele de pagină se mută). În plus, rezultatul căutării era adus din nou în ecran de fiecare dată când paragraful lui reapărea.
+  - **Reparația:** derularea automată e oprită în document (`NoAutoScroll`); `ui/editor/ScrollKeeper.kt` ține paragraful atins în același loc, urcă lista doar cât să se vadă rândul cu cursorul și păstrează punctul dintre degete la zoom.
   - Documentul se derulează singur, iar omul nu mai găsește locul unde voia să scrie. E cea mai gravă problemă de folosire găsită până acum: se repară **prima**.
   - Cauze posibile, de verificat în `ui/editor/DocumentView.kt` și `EditorController`:
     1. textul afișat (`DisplayText`) e înlocuit cu editorul (`BasicRichTextEditor`), care are altă înălțime;
@@ -170,7 +172,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
     - paragraful atins rămâne pe ecran în același loc (sau urcă doar cât să nu fie acoperit de tastatură);
     - cursorul apare unde ai atins;
     - merge la fel la trecerea de la un paragraf la altul, în tabele, în note și cu zoom.
-- **Rândul de sus al ecranului principal e prea aglomerat.** Când atingi logo-ul, iconițele sociale (Instagram, Facebook, TikTok, YouTube, Site) nu încap: ultima („Site”) e tăiată pe jumătate și se lipește de butonul de limbă. Rândul se poate derula, dar nu se vede asta, deci pare stricat.
+- **Rândul de sus al ecranului principal e prea aglomerat.** ☑ v0.1.31: varianta „rând propriu sub logo” (panou „Urmărește-ne” pe toată lățimea, trece pe rândul următor dacă nu încape; pe tabletă conținutul e centrat, max. 640 dp). Când atingi logo-ul, iconițele sociale (Instagram, Facebook, TikTok, YouTube, Site) nu încap: ultima („Site”) e tăiată pe jumătate și se lipește de butonul de limbă. Rândul se poate derula, dar nu se vede asta, deci pare stricat.
   - **Se regândește ecranul**, nu doar se micșorează iconițele. De exemplu:
     - rândul de sus păstrează doar logo-ul + limbă / ? / ⓘ;
     - iconițele sociale apar pe un rând propriu, sub logo (animat, pe toată lățimea);
@@ -181,7 +183,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
     - în ambele limbi;
     - pe tabletă.
   - Se verifică și cu o captură din emulator (după A5) sau cu o captură de la tine.
-- **Sortare în liste (cerere):**
+- **Sortare în liste (cerere):** ☑ v0.1.32 (căutarea după nume în Recente nu s-a făcut: lista are cel mult 20 de fișiere).
   - **Recente:** după ultima deschidere (implicit), nume (A–Z / Z–A), tip (Word / PDF), locație. Opțional un filtru Word/PDF și căutare după nume când lista e lungă.
   - **Copii de siguranță:** după dată (cele mai noi / cele mai vechi), document (grupat, ca acum), mărime.
   - Alegerea se ține minte. Butonul de sortare are căsuță la apăsare lungă și texte în RO + EN.

@@ -151,7 +151,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|
-| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile; **găsit: pagina „fuge” la atingere în editor (☑ v0.1.30), rândul de sus al ecranului principal (☑ v0.1.31), sortare în Recente și Copii de siguranță (☑ v0.1.32)**; confirmat pe telefon (15 dec.): pagina nu mai fuge, panoul „Urmărește-ne”, sortarea în Recente, restaurarea, căsuțele; rămâne sortarea în Copii de siguranță (mutată la stânga, vizibilă mereu, v0.1.34) | M | ◐ |
+| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile; **găsit: pagina „fuge” la atingere în editor (☑ v0.1.30), rândul de sus al ecranului principal (☑ v0.1.31), sortare în Recente și Copii de siguranță (☑ v0.1.32)**; confirmat pe telefon (15 dec.): pagina nu mai fuge, panoul „Urmărește-ne”, sortarea în Recente, restaurarea, căsuțele; sortarea în Copii de siguranță confirmată în v0.1.34 | M | ☑ v0.1.34 |
 | A1 | **Confidențialitate: fără backup automat al documentelor** (decizie: doar setările în backup) | S | ☑ v0.1.34 |
 | A2 | Siguranța fișierelor .docx: limite la deschidere, salvare verificată, copie la fiecare suprascriere, ecranul „Copii de siguranță” | M | ☑ v0.1.29 |
 | A3 | **Flux de versiuni: „în lucru” vs „stabil”** | S | ☐ |
@@ -164,7 +164,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A10 | **Performanță și memorie** | M | ☐ |
 
 **A0 – ce s-a găsit pe telefon (14 dec. 2026, v0.1.29, Xiaomi):**
-- 🔴 **Prioritar: pagina „fuge” când atingi un paragraf ca să-l editezi.** ☑ v0.1.30 (de confirmat pe telefon)
+- 🔴 **Prioritar: pagina „fuge” când atingi un paragraf ca să-l editezi.** ☑ v0.1.30 (confirmat pe telefon)
   - **Cauza găsită:** biblioteca de interfață derula singură lista: la focus, când apar tastatura și bara de formatare (aliniind marginea **întregului** paragraf, nu rândul atins) și când lista se reface după recalcularea paginilor (notele și semnele de pagină se mută). În plus, rezultatul căutării era adus din nou în ecran de fiecare dată când paragraful lui reapărea.
   - **Reparația:** derularea automată e oprită în document (`NoAutoScroll`); `ui/editor/ScrollKeeper.kt` ține paragraful atins în același loc, urcă lista doar cât să se vadă rândul cu cursorul și păstrează punctul dintre degete la zoom.
   - Documentul se derulează singur, iar omul nu mai găsește locul unde voia să scrie. E cea mai gravă problemă de folosire găsită până acum: se repară **prima**.

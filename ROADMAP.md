@@ -145,8 +145,8 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|
-| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile; **găsit: pagina „fuge” la atingere în editor (☑ v0.1.30), rândul de sus al ecranului principal (☑ v0.1.31), sortare în Recente și Copii de siguranță (☑ v0.1.32)**; rămâne de verificat pe telefon | M | ◐ |
-| A1 | **Confidențialitate: fără backup automat al documentelor** | S | ☐ |
+| A0 | **Tu + eu:** verificarea pe telefon a v0.1.27–v0.1.29 (limbă, iconițe sociale, căsuțe în meniuri, copii de siguranță) și reparațiile; **găsit: pagina „fuge” la atingere în editor (☑ v0.1.30), rândul de sus al ecranului principal (☑ v0.1.31), sortare în Recente și Copii de siguranță (☑ v0.1.32)**; confirmat pe telefon (15 dec.): pagina nu mai fuge, panoul „Urmărește-ne”, sortarea în Recente, restaurarea, căsuțele; rămâne sortarea în Copii de siguranță (mutată la stânga, vizibilă mereu, v0.1.34) | M | ◐ |
+| A1 | **Confidențialitate: fără backup automat al documentelor** (decizie: doar setările în backup) | S | ☑ v0.1.34 |
 | A2 | Siguranța fișierelor .docx: limite la deschidere, salvare verificată, copie la fiecare suprascriere, ecranul „Copii de siguranță” | M | ☑ v0.1.29 |
 | A3 | **Flux de versiuni: „în lucru” vs „stabil”** | S | ☐ |
 | A4 | **Teste automate în CI** | M | ☐ |
@@ -191,10 +191,10 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 - Ce merge: limba se schimbă peste tot pe ecranul principal (EN în captură); butonul „Copii de siguranță” încape lângă „Recente”; locațiile din Recente apar corect.
 - De verificat în continuare: căsuțele din meniuri (apăsare lungă vs scurtă), ecranul „Copii de siguranță”, restaurarea.
 
-**A1 – fără backup automat al documentelor.**
-- Reguli de backup (`dataExtractionRules` + `fullBackupContent`) care exclud ciorna, copiile de siguranță și cache-ul.
-- Rămân doar setările (limba, Recente fără conținut).
-- Sau `allowBackup="false"`, mai simplu și mai strict. Decizia o luăm în chat.
+**A1 – fără backup automat al documentelor.** ☑ v0.1.34
+- **Decizia (15 dec.):** în backup rămân doar setările.
+- `res/xml/backup_rules.xml` (Android 6–11) și `res/xml/data_extraction_rules.xml` (Android 12+, backup și mutare pe telefon nou) includ **doar** `setari.xml` (limba, ordinea listelor).
+- Nu intră: documente, ciornă, copii de siguranță, cache, Recente. Recente nu se copiază pentru că pe alt telefon aplicația n-ar mai avea voie să deschidă acele fișiere (toate ar apărea „nu mai poate fi deschis”).
 
 **A3 – flux de versiuni „în lucru” vs „stabil”.**
 - Push pe `main` → build marcat **„pre-release”**, ca să nu apară ca „ultima versiune”.
@@ -281,10 +281,18 @@ Planul se scrie în `docs/arhitectura-selectie.md`, înainte de cod.
 | C5 | **Formulare PDF**: câmpurile reale (casete de text, bife, liste), nu doar text pus peste pagină | M | ☐ |
 | C6 | **Scanare cu camera în PDF**, cu decuparea automată a marginilor | L | ☐ |
 | C7 | **Atașamente din Gmail și WhatsApp**: deschidere directă, verificată cu fișiere reale; „Salvează ca” când fișierul primit nu poate fi suprascris | S | ☐ |
+| C8 | **PDF → Word („Salvează PDF ca .docx”)**: textul PDF-ului devine un document Word editabil (cerere, 15 dec. 2026) | L | ☐ |
 
 **C1 – Trimite și Printează.**
 - „Trimite ca PDF” / „Trimite .docx” spre WhatsApp, e-mail etc., prin `FileProvider`, fără a expune fișierele interne.
 - Printare prin sistemul Android.
+
+**C8 – PDF → Word.**
+- Pe dispozitiv, fără internet, cu `pdfbox` (deja în aplicație): textul fiecărei pagini, grupat în paragrafe; titluri după mărimea fontului; îngroșat / cursiv când fontul o spune; salturi de pagină între pagini; imaginile copiate ca imagini (după D3).
+- Tabelele și coloanele de text se recunosc cât se poate; ce nu se poate reface fidel se spune cinstit înainte de conversie („aspectul poate diferi de original”).
+- **PDF scanat (doar imagini):** n-are text; e nevoie de recunoaștere de text (OCR). Decizie separată, ca la C6: Google ML Kit (simplu, dar cu Play Services) sau o variantă proprie, mai grea.
+- Se verifică pe PDF-uri reale: ghidul de licență, formulare de la instituții, PDF-uri exportate din Word.
+- Originalul PDF rămâne neatins; rezultatul se salvează ca fișier .docx nou.
 
 **C4 – semnătură.**
 - O desenezi o dată și se salvează în aplicație.
@@ -451,7 +459,7 @@ APK-ul de pe GitHub, nici invers: fiecare utilizator alege o sursă.
 - **Ritm:** o actualizare la 2–4 săptămâni, cu note „Ce e nou”, plus verificarea lunară a crash-urilor și a recenziilor.
 - **Funcții:**
   - comentarii și modificări urmărite: le vezi, accepți sau respingi (avocați, HR). Mare;
-  - .doc, .odt, .rtf;
+  - alte formate de documente: vezi **Faza G**;
   - mai multe documente deschise odată;
   - cuprins automat generat, trimiteri, numerotarea figurilor;
   - editarea textului existent în PDF.
@@ -459,6 +467,25 @@ APK-ul de pe GitHub, nici invers: fiecare utilizator alege o sursă.
   - te face „trader”, deci adresa și telefonul devin publice;
   - aduce obligații fiscale (D212, eventual cod de TVA pentru servicii din străinătate);
   - un PFA și o adresă de firmă ar ajuta.
+
+---
+
+## Faza G – Alte formate de documente (după lansare, cerere 15 dec. 2026)
+
+Scopul: aplicația deschide cele mai folosite formate, nu doar .docx și .pdf. Ordinea propusă, după cât de des apar la oameni:
+
+| Cod | Ce | Mărime | Stare |
+|---|---|---|---|
+| G1 | **.doc** (Word vechi, 97–2003): deschidere și salvare ca .docx; foarte des primit pe e-mail de la instituții | L | ☐ |
+| G2 | **.odt** (LibreOffice / OpenOffice): deschidere, editare, salvare ca .odt sau .docx | L | ☐ |
+| G3 | **.rtf**: deschidere și salvare ca .docx | M | ☐ |
+| G4 | **.txt** (și .md): deschidere, editare, salvare | S | ☐ |
+| G5 | **Export în mai multe formate**: .docx → .odt, .txt; PDF → .docx (vezi C8) | M | ☐ |
+| G6 | **Doar vizualizare** pentru tabele (.xlsx, .ods, .csv) și prezentări (.pptx, .odp), dacă testerii o cer | L | ☐ |
+
+- Până atunci, A7 spune clar, la deschiderea unui .doc / .odt / .rtf, ce poate face omul.
+- Fiecare format se adaugă cu documente reale în setul de referință (A6) și cu testul de „dus-întors”.
+- Fără biblioteci care cer internet sau cresc mult aplicația; se verifică mărimea APK-ului la fiecare format.
 
 ---
 

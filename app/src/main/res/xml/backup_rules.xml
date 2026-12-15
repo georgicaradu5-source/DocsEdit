@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup automat (Android 6–11): se păstrează DOAR setările (limba, ordinea listelor).
+     Documentele, ciorna, copiile de siguranță, Recente și cache-ul nu ajung în backup. -->
+<full-backup-content>
+    <include domain="sharedpref" path="setari.xml" />
+</full-backup-content>

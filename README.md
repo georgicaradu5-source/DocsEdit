@@ -48,6 +48,14 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - butonul „Anulează” pentru ultima modificare;
 - salvare ca fișier PDF nou (originalul rămâne neschimbat).
 
+## Confidențialitate
+
+- aplicația nu are permisiunea INTERNET: fișierele nu pleacă de pe telefon;
+- ciorna și copiile de siguranță stau în memoria internă a aplicației și se șterg odată cu ea;
+- backup-ul automat al telefonului (Google) păstrează **doar setările** (limba, ordinea listelor);
+  documentele, ciorna, copiile de siguranță și lista Recente nu ajung în backup și nici pe un
+  telefon nou (reguli în `res/xml/backup_rules.xml` și `res/xml/data_extraction_rules.xml`).
+
 ## Limite actuale
 
 - Se editează un paragraf pe rând; nu poți selecta text din mai multe paragrafe deodată.

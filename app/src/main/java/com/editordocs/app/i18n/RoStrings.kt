@@ -554,6 +554,7 @@ object RoStrings : Strings {
             listOf(
                 "Aplicația nu are acces la internet: fișierele tale nu pleacă nicăieri.",
                 "Ciorna și copiile de siguranță stau în memoria internă a aplicației și se șterg odată cu ea.",
+                "Backup-ul automat al telefonului (Google) păstrează doar setările: limba și ordinea listelor. Documentele, ciorna, copiile de siguranță și lista Recente nu ajung în backup și nici pe un telefon nou.",
                 "Fișierele foarte mari sau „otrăvite” (făcute să umple memoria telefonului) nu se deschid: aplicația spune de ce, în loc să se blocheze.",
                 "Dacă aplicația se oprește din cauza unei erori, la pornire îți arată raportul; îl poți copia și trimite pe e-mail (Despre → Trimite un e-mail).",
             ),

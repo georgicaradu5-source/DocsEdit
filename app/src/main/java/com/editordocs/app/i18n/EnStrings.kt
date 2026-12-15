@@ -550,6 +550,7 @@ object EnStrings : Strings {
             listOf(
                 "The app has no internet access: your files don't go anywhere.",
                 "The draft and the backups are kept in the app's internal storage and are deleted along with it.",
+                "The phone's automatic backup (Google) keeps only the settings: the language and the list order. Documents, the draft, the backups and the Recent list are not backed up and are not moved to a new phone.",
                 "Very large or “poisoned” files (made to fill the phone's memory) aren't opened: the app tells you why instead of freezing.",
                 "If the app stops because of an error, it shows you the report the next time it starts; you can copy it and send it by email (About → Send an email).",
             ),

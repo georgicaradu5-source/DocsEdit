@@ -221,9 +221,11 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
                     )
                 }
                 else -> {
-                    if (list.size >= 2) {
+                    // Butonul de sortare apare mereu când există copii (nu doar de la două),
+                    // la stânga, sub explicație, ca în Recente: să se vadă și să nu fie confundat cu „Șterge tot”.
+                    run {
                         item(key = "sort") {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                                 SortButton(
                                     tip = S.backups.sortTip,
                                     current = sort,
@@ -240,6 +242,7 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
                                         sort = it
                                         ListOrder.setBackupSort(context, it)
                                     },
+                                    contentPadding = PaddingValues(start = 0.dp, end = 8.dp),
                                 )
                             }
                         }

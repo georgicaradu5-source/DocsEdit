@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup automat și mutarea pe un telefon nou (Android 12+): se păstrează DOAR setările
+     (limba, ordinea listelor). Documentele, ciorna, copiile de siguranță, Recente și cache-ul rămân doar pe telefon.
+     Recente nu se copiază: pe alt telefon aplicația n-ar mai avea voie să deschidă acele fișiere. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="setari.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="setari.xml" />
+    </device-transfer>
+</data-extraction-rules>

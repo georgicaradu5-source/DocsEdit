@@ -74,9 +74,12 @@ sociale și campania de adopție.
 
 ## Drumul critic (ordinea recomandată)
 
+**Decizie (15 dec. 2026):** deciziile ireversibile (faza Z) se amână cât mai mult; lucrul merge înainte pe aplicație (A → B → C → Q).
+Termenul-limită pentru Z: **înainte ca primul om în afară de tine să instaleze aplicația** (tester, prieten, test închis pe Play).
+Până atunci doar tu instalezi APK-ul, deci schimbarea cheii sau a identificatorului costă o singură dezinstalare, a ta.
+
 ```
-Z (decizii ireversibile) → A (fundație) → B (editare)
-                                   ↘ E-timpuriu: cont Play + test închis pornit cu versiunea de după B
+A (fundație) → B (editare) → [Z, chiar înainte de primul tester] → E-timpuriu: cont Play + test închis
                                               → C (birocrație) + Q (calitate) → E (Play) → lansare → F
 D (documente de lucru) poate veni înainte sau după lansare, după feedback-ul testerilor.
 ```
@@ -87,6 +90,9 @@ C4–C7 și D devin actualizări după lansare. Fiecare actualizare e și un „
 ---
 
 ## Faza Z – Decizii ireversibile (înainte să dai aplicația altcuiva)
+
+> **Amânată la cererea ta (15 dec. 2026).** Se face chiar înainte de primul tester. Până atunci: nu trimite APK-ul nimănui și nu publica linkul.
+> Z1 e pregătit: explicația și recomandarea (păstrarea `com.editordocs.app`) sunt în chatul din 15 dec.; cheia se generează atunci.
 
 | Cod | Ce | Mărime | Stare |
 |---|---|---|---|

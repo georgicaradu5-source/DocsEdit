@@ -24,6 +24,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Dacă un test pică, ne oprim aici: versiunea nu se construiește și nu se publică.
+      - name: Teste automate
+        run: ./gradlew -p tools/coretest test --stacktrace
+
       - name: Construiește APK
         run: ./gradlew assembleRelease --stacktrace
 

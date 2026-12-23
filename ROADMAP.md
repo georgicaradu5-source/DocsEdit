@@ -3,7 +3,7 @@
 **Ținta:** aplicația publicată pe Google Play, **gratuită, fără reclame și fără conturi**. Apoi conturile
 sociale și campania de adopție.
 
-**Versiunea stabilă de acum:** [v0.1.29](https://github.com/georgicaradu5-source/DocsEdit/releases/tag/v0.1.29)
+**Versiunea stabilă de acum:** [v0.1.35](https://github.com/georgicaradu5-source/DocsEdit/releases/tag/v0.1.35)
 (Word și PDF, română și engleză, salvare verificată, copii de siguranță).
 
 ## Principiile produsului (după ele se decide orice)
@@ -51,7 +51,7 @@ sociale și campania de adopție.
 
 | # | Ce am trecut cu vederea | De ce contează | Unde se rezolvă |
 |---|---|---|---|
-| 1 | **Backup-ul automat Google e pornit** (`allowBackup="true"`, fără reguli) | Ciorna și copiile de siguranță ale documentelor tale ajung în backup-ul Google Drive. Asta contrazice promisiunea „fișierele nu pleacă nicăieri” și politica de confidențialitate | **A1** |
+| 1 | **Backup-ul automat Google e pornit** (`allowBackup="true"`, fără reguli) | Ciorna și copiile de siguranță ale documentelor tale ajung în backup-ul Google Drive. Asta contrazice promisiunea „fișierele nu pleacă nicăieri” și politica de confidențialitate | **A1** ☑ rezolvat în v0.1.34 |
 | 2 | **`applicationId` (`com.editordocs.app`) e permanent pe Play** | După prima publicare nu se mai poate schimba. Dacă îl vrei altfel, trebuie schimbat **odată cu cheia**: o singură dezinstalare, nu două | **Z1** |
 | 3 | **Fiecare push publică direct „ultima versiune”** | Nu există o diferență între „în lucru” și „stabil”. Un build stricat ajunge la toți cei care descarcă de pe GitHub | **A3** |
 | 4 | **Numerotarea versiunilor** depinde de numărul rulării GitHub | Dacă workflow-ul e refăcut, numărul o ia de la 1, iar Play refuză versiuni „mai mici” | **Z4** |
@@ -155,7 +155,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A1 | **Confidențialitate: fără backup automat al documentelor** (decizie: doar setările în backup) | S | ☑ v0.1.34 |
 | A2 | Siguranța fișierelor .docx: limite la deschidere, salvare verificată, copie la fiecare suprascriere, ecranul „Copii de siguranță” | M | ☑ v0.1.29 |
 | A3 | **Flux de versiuni: „în lucru” vs „stabil”** | S | ☐ |
-| A4 | **Teste automate în CI** | M | ☐ |
+| A4 | **Teste automate în CI** | M | ☑ v0.1.35 |
 | A5 | **Test pe emulator în CI** | M | ☐ |
 | A6 | **Setul de documente de referință** (fidelitate) | M | ☐ |
 | A7 | **Documente speciale tratate cinstit** | S | ☐ |
@@ -208,7 +208,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 - Linkul permanent „ultima versiune stabilă” arată mereu versiunea testată.
 - În aplicație, „Ce e nou” apare la prima pornire după actualizare.
 
-**A4 – teste automate în CI.** `tools/coretest` devine test JUnit rulat la fiecare push. Acoperă:
+**A4 – teste automate în CI.** ☑ v0.1.35 `tools/coretest` devine test JUnit rulat la fiecare push. Acoperă:
 - deschidere, editare, salvare, căutare, statistici, cuprins;
 - fișiere stricate sau „otrăvite”;
 - **„dus-întors”**: deschis și salvat fără modificări = aceleași părți, octet cu octet;

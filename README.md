@@ -88,7 +88,7 @@ Pentru programatori: proiectul e scris în Kotlin, cu Jetpack Compose.
 - `app/src/main/java/com/editordocs/app/ui/editor/`: afișarea și editarea documentului;
 - `app/src/main/java/com/editordocs/app/pdf/`: afișarea, adnotarea și salvarea PDF-urilor, exportul documentelor ca PDF.
 - `SafeSave.kt` (salvarea verificată), `Backups.kt` (copiile de siguranță);
-- `tools/coretest/`: program de test pentru `core/`, rulat pe calculator (de ex. `gradle -q run --args="safety <folder>"` verifică limitele de siguranță și verificarea salvării).
+- `tools/coretest/`: testele automate pentru `core/` și pentru texte (`./gradlew -p tools/coretest test`). Rulează pe GitHub înaintea fiecărei versiuni; dacă pică unul, versiunea nu se publică. Tot aici: verificări de mână pe un document adevărat (`stats`, `search`, `toc`).
 
 Fonturile incluse (Liberation, Carlito, Inter) sunt libere, sub licența SIL Open Font License; textele licențelor sunt în `app/src/main/assets/licente/`.
 

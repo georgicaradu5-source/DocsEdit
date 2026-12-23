@@ -1,5 +1,8 @@
 # Construiește aplicația automat la fiecare modificare
-# și o publică la „Releases”, de unde o poți descărca pe telefon.
+# și o publică la „Releases”, de unde o poți descărca pe telefon:
+# - din main: versiune obișnuită („Latest”);
+# - dintr-un PR: versiune de probă (pre-release), cu eticheta pe commitul din PR; nu devine „Latest”.
+# Toate au aceeași cheie și un număr de versiune care crește mereu, deci se instalează una peste alta.
 name: Construire aplicație
 
 on:
@@ -15,7 +18,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # La un PR construim exact commitul din PR (nu îmbinarea lui cu main), ca eticheta să spună adevărul.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: actions/setup-java@v4
         with:
@@ -47,4 +53,18 @@ jobs:
           name: Documénté 0.1.${{ github.run_number }}
           body: |
             Descarcă fișierul `.apk` de mai jos pe telefon și deschide-l ca să instalezi aplicația.
+          files: Documente-${{ github.run_number }}.apk
+
+      - name: Publică versiunea de probă (PR)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}-proba
+          target_commitish: ${{ github.event.pull_request.head.sha }}
+          name: Documénté 0.1.${{ github.run_number }} (de probă, PR ${{ github.event.pull_request.number }})
+          prerelease: true
+          make_latest: "false"
+          body: |
+            Versiune de probă din PR #${{ github.event.pull_request.number }}, neîmbinată încă în main.
+            Se instalează peste versiunea veche, fără dezinstalare.
           files: Documente-${{ github.run_number }}.apk

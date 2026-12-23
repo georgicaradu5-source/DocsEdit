@@ -162,6 +162,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A8 | **Limite pentru PDF** | S | ☐ |
 | A11 | **Semnele care nu se văd (comentarii, bookmark-uri, câmpuri) rămân la locul lor** la orice editare | M | în probă (PR 1) |
 | A12 | **Exportul PDF: fidelitate** (găsit pe lucrarea de licență, 23 dec. 2026) | M | ☐ |
+| A13 | **Compatibilitate: ce are Word și aplicația nu arată** | L (pe bucăți) | ☐ |
 | A9 | **Bibliotecile la zi** | S | ☐ |
 | A10 | **Performanță și memorie** | M | ☐ |
 
@@ -247,6 +248,13 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 - În textul copiat din PDF lipsește „ti” din unele cuvinte scrise cu Calibri („caracteris ci”): litere legate.
 - Caractere fără desen în font (pătrățele) în cuprins; majusculele mici (small caps) nu se văd.
 - Imaginile EMF/WMF (formate vechi de Windows, ex. sigla de pe copertă) nu se văd: Android nu le poate desena.
+
+**A13 – compatibilitate.** Inventar făcut din cod (23 dec. 2026). Toate se păstrează în fișier, dar nu se văd, în editor sau în PDF:
+1. **Lipsește conținut:** imagini EMF/WMF (când au o imagine obișnuită înăuntru, o putem scoate); simboluri introduse cu „Inserare simbol” (`w:sym`, ex. ☐ ☑ în formulare); casete de text, forme, grafice și SmartArt; ecuații; antetul paginii (din subsol se văd textul și numărul paginii, fără imagini); textul notelor de final.
+2. **Arată altfel:** majuscule mici, chenare de paragraf, tabulatori cu puncte (cuprinsul automat), poziția imaginilor lângă text, imagini decupate, stilurile și chenarele tabelelor, coloane, fără număr pe prima pagină, secțiuni cu alt format (ex. o pagină culcată).
+3. **Fonturi:** orice alt font decât Times New Roman, Arial, Calibri și Courier New e înlocuit cu cel mai apropiat, deci rândurile și paginile pot diferi.
+
+Până sunt făcute, avertismentul de la deschidere (A7) poate spune și ce lipsește din punctul 1.
 
 **A8 – limite pentru PDF.**
 - Mărime, număr de pagini și memorie la randare.

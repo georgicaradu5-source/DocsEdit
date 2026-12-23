@@ -147,6 +147,12 @@ interface AboutStrings {
 
 interface EditorStrings {
     val draftRecovered: String
+    /** La deschidere: ce are documentul și nu se vede în aplicație. */
+    fun hasComments(n: Int): String
+    val hasTrackedChanges: String
+    /** După o ștergere (cu butonul „Anulează”). */
+    fun commentLostText(n: Int): String
+    fun fieldRemoved(n: Int): String
     val cannotWriteOriginal: String
     fun saveFailed(error: String): String
     fun pdfCreated(name: String): String

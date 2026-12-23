@@ -125,6 +125,17 @@ object EnStrings : Strings {
 
     override val editor = object : EditorStrings {
         override val draftRecovered = "Your unsaved changes were recovered. Tap Save to keep them."
+        override fun hasComments(n: Int) =
+            if (n == 1) "This document has a comment. It stays in the file, but you can't see it here yet."
+            else "This document has $n comments. They stay in the file, but you can't see them here yet."
+        override val hasTrackedChanges =
+            "This document has tracked changes. They stay in the file, but they aren't marked here, and what you type isn't tracked."
+        override fun commentLostText(n: Int) =
+            if (n == 1) "You deleted the text of a comment. The comment is still in the document."
+            else "You deleted the text of $n comments. The comments are still in the document."
+        override fun fieldRemoved(n: Int) =
+            if (n == 1) "You deleted a field (text that Word updates by itself)."
+            else "You deleted several fields (text that Word updates by itself)."
         override val cannotWriteOriginal = "I can't write to the original file. Choose where to save."
         override fun saveFailed(error: String) = "Couldn't save: $error"
         override fun pdfCreated(name: String) = "PDF created: $name"

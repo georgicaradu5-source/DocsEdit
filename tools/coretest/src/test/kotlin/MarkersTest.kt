@@ -69,7 +69,7 @@ class MarkersTest {
         Sample.open(dir) { it["word/document.xml"] = Sample.documentXml(toXml(s)).toByteArray() }.also { assertEquals(s, short(it), "documentul de probă") }
 
     /** Textul care se vede (fără semne), ca în editor. */
-    private fun ParagraphBlock.shown() = content.info.indices.filter { content.info[it].atom?.kind != AtomKind.INVISIBLE }.map { content.text[it] }.joinToString("")
+    private fun ParagraphBlock.shown() = content.text.replace(Chars.INVISIBLE.toString(), "")
 
     /** Ca atunci când editorul trimite textul nou: ce se vedea înainte, cu [from] înlocuit de [to]. */
     private fun DocxDocument.type(index: Int, from: String, to: String): List<ParagraphBlock> {
@@ -197,7 +197,7 @@ class MarkersTest {
         check("tot paragraful șters", "a {REF _Ref1|b} c", "") { setAll(0, "") },
         check("câmpul dispare, comentariul și bookmark-ul din el rămân", "a {REF x|[1<_Ref1b_Ref1>1](1)} c", "a [1<_Ref1_Ref1>1](1) c") { type(0, "b", "") },
         check("câmp fără text vizibil: rămâne", "a {XE x|} c", "{XE x|}") { setAll(0, "") },
-        check("câmp fără text vizibil, scris lângă el", "a{XE x|}c", "aX{XE x|}c") { type(0, "a", "aX") },
+        check("câmp fără text vizibil, scris lângă el", "a{XE x|}c", "a{XE x|}Xc") { type(0, "a", "aX") },
         check("cuprins pe mai multe paragrafe: rândul din mijloc", "{TOC|Unu¶Doi¶Trei}", "{TOC|Unu¶¶Trei}") { setAll(1, "") },
         check("cuprins: primul rând", "{TOC|Unu¶Doi¶Trei}", "{TOC|¶Doi¶Trei}") { setAll(0, "") },
         check("cuprins: ultimul rând", "{TOC|Unu¶Doi¶Trei}", "{TOC|Unu¶Doi¶}") { setAll(2, "") },
@@ -239,5 +239,63 @@ class MarkersTest {
         d.setAll(0, "")
         val xml = Sample.unzip(d.saveTo(dir)).getValue("word/document.xml").toString(Charsets.UTF_8)
         for (s in listOf("w:name=\"_Gol\"", "<w:delText>vechi</w:delText>")) assertTrue(s in xml, s)
+    }
+
+    // ---------- Mesajul de după ștergere ----------
+
+    private fun DocxDocument.said() = takeNotice()?.let { it.commentsWithoutText to it.fieldsRemoved }
+
+    @Test fun `mesajul apare o singura data pe operatie`() {
+        val d = doc(word)
+        d.type(0, "ânt", ""); assertNull(d.said(), "comentariul mai are text")
+        d.type(0, "cuv", ""); assertEquals(1 to 0, d.said())
+        assertNull(d.said(), "a fost deja spus")
+        // Salvările automate care urmează: același text, apoi text nou în altă parte.
+        val p = d.body.allParagraphs()[0]
+        d.applyEdit(p, p.content.text, p.styles()); assertNull(d.said())
+        d.append(p, " Încă ceva."); assertNull(d.said())
+    }
+
+    @Test fun `mesajul spune cate comentarii si campuri`() {
+        val d = doc("[1a1](1) [2b2](2) {REF x|c}")
+        d.setAll(0, ""); assertEquals(2 to 1, d.said())
+        d.history.undo(); assertNull(d.said())
+        assertEquals("[1a1](1) [2b2](2) {REF x|c}", short(d))
+    }
+
+    @Test fun `mesajul la un comentariu peste doua paragrafe apare doar cand nu mai are text deloc`() {
+        val d = doc("[1ab¶cd1](1) e")
+        d.type(0, "ab", ""); assertNull(d.said())
+        d.type(1, "cd", ""); assertEquals(1 to 0, d.said())
+    }
+
+    @Test fun `mesajul apare si la Cauta si inlocuieste, dar nu la unire sau Enter`() {
+        val d = doc("x¶$word")
+        d.mergeWithPrevious(d.body.allParagraphs()[1]); assertNull(d.said())
+        d.splitBefore(0, "vânt"); assertNull(d.said())
+        val e = doc(word)
+        e.replaceMatches(TextSearch.find(e, "cuvânt", SearchOptions()), ""); assertEquals(1 to 0, e.said())
+        e.takeNotice(); e.history.undo(); assertEquals(word, short(e))
+    }
+
+    @Test fun `text repetat - cursorul spune care bucata a fost stearsa`() {
+        // „foarte |[foarte] bun”: ștergi primul „foarte ”, cel necomentat.
+        val d = doc("e foarte [1foarte1](1) bun")
+        val p = d.body.allParagraphs()[0]
+        val t = "e foarte bun"
+        d.applyEdit(p, t, List(t.length) { d.baseStyle(p) }, caret = 2)
+        assertEquals("e [1foarte1](1) bun", short(d))
+        assertNull(d.said())
+    }
+
+    // ---------- Avertismentul la deschidere ----------
+
+    @Test fun `la deschidere stie daca sunt comentarii sau modificari urmarite`() {
+        val a = doc("ab [1c1](1) [2d2](2)")
+        assertEquals(2, a.commentCount()); assertFalse(a.hasTrackedChanges())
+        val b = Sample.open(dir) {
+            it["word/document.xml"] = Sample.documentXml(Sample.p("""<w:ins w:id="1" w:author="Ana">${Sample.run("nou")}</w:ins>""")).toByteArray()
+        }
+        assertEquals(0, b.commentCount()); assertTrue(b.hasTrackedChanges())
     }
 }

@@ -5,10 +5,10 @@ import org.jsoup.nodes.Element
 /** Run-ul original din care provine un caracter (îi păstrăm proprietățile la salvare). */
 class SrcRun(val run: Element, val rPr: Element?, val eff: CharStyle)
 
-enum class AtomKind { FOOTNOTE_REF, ENDNOTE_REF, NOTE_MARK, IMAGE, PAGE_BREAK, OBJECT, INVISIBLE }
+enum class AtomKind { FOOTNOTE_REF, ENDNOTE_REF, NOTE_MARK, IMAGE, PAGE_BREAK, OBJECT }
 
 /**
- * Un element care nu e text simplu (trimitere la notă de subsol, imagine, câmp, text șters...).
+ * Un element care se vede, dar nu e text simplu (trimitere la notă de subsol, imagine, formulă, trecere la pagină nouă).
  * Îl păstrăm exact cum era și îl afișăm ca unul sau mai multe caractere.
  */
 class Atom(
@@ -33,16 +33,27 @@ class CharInfo(
 )
 
 /** Conținutul unui paragraf: textul și, pentru fiecare caracter, de unde vine și cum arată. */
-class ParaContent(val text: String, val info: List<CharInfo>) {
+class ParaContent(
+    val text: String,
+    val info: List<CharInfo>,
+    /** Semnele care nu se văd (comentarii, bookmark-uri, câmpuri), în ordinea din document. Nu fac parte din [text]. */
+    val marks: List<Mark> = emptyList(),
+) {
     init {
         require(text.length == info.size)
     }
 
     val length get() = text.length
 
-    fun sub(from: Int, to: Int) = ParaContent(text.substring(from, to), info.subList(from, to).toList())
+    /** Bucata [from, to), cu semnele ei. Un semn aflat chiar la margine intră în bucată. */
+    fun sub(from: Int, to: Int) = ParaContent(
+        text.substring(from, to),
+        info.subList(from, to).toList(),
+        marks.filter { it.pos in from..to }.map { it.with(pos = it.pos - from) },
+    )
 
-    operator fun plus(other: ParaContent) = ParaContent(text + other.text, info + other.info)
+    operator fun plus(other: ParaContent) =
+        ParaContent(text + other.text, info + other.info, marks + other.marks.map { it.with(pos = it.pos + length) })
 
     fun hasAtom(kind: AtomKind) = info.any { it.atom?.kind == kind }
 
@@ -55,7 +66,7 @@ class ParaContent(val text: String, val info: List<CharInfo>) {
 object Chars {
     /** Obiect vizibil (imagine, obiect încorporat). */
     const val OBJECT = '￼'
-    /** Element invizibil (câmp, text șters, marcaj). */
+    /** Element care nu are un caracter al lui (trecere la pagină nouă). */
     const val INVISIBLE = '⁠'
     /** Trecere la rând nou în același paragraf (Shift+Enter în Word). */
     const val LINE_BREAK = ' '

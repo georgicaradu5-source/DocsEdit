@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -33,8 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -139,6 +142,13 @@ fun DocEditorScreen(
             }
             controller = EditorController(doc, scope)
             if (recoverDraft) snackbar.showSnackbar(S.editor.draftRecovered)
+            // Spunem din capul locului ce are documentul și nu se vede aici.
+            val hidden = withContext(Dispatchers.Default) { doc.commentCount() to doc.hasTrackedChanges() }
+            val warning = listOfNotNull(
+                hidden.first.takeIf { it > 0 }?.let { S.editor.hasComments(it) },
+                S.editor.hasTrackedChanges.takeIf { hidden.second },
+            ).joinToString(" ")
+            if (warning.isNotEmpty()) snackbar.showSnackbar(warning, withDismissAction = true, duration = SnackbarDuration.Long)
         } catch (e: Throwable) {
             loadError = FileUtils.friendlyError(e)
         }
@@ -147,6 +157,22 @@ fun DocEditorScreen(
     val c = controller
     // Citim revizia ca titlul („nesalvat”) să se actualizeze.
     val unsaved = c != null && c.revision >= 0 && c.hasUnsavedChanges
+
+    // O ștergere a lăsat un comentariu fără text sau a luat cu ea un câmp: o spunem o dată, cu „Anulează”.
+    val notice = c?.notice
+    LaunchedEffect(notice) {
+        if (c == null || notice == null) return@LaunchedEffect
+        val answer = snackbar.showSnackbar(
+            listOfNotNull(
+                notice.commentsWithoutText.takeIf { it > 0 }?.let { S.editor.commentLostText(it) },
+                notice.fieldsRemoved.takeIf { it > 0 }?.let { S.editor.fieldRemoved(it) },
+            ).joinToString(" "),
+            actionLabel = S.common.undo,
+            duration = SnackbarDuration.Long,
+        )
+        if (answer == SnackbarResult.ActionPerformed) c.undoNotice(notice)
+        if (c.notice === notice) c.notice = null
+    }
 
     // Salvare automată: la 3 secunde după ultima modificare, ținem o ciornă în aplicație.
     val draftRev = c?.revision
@@ -439,6 +465,8 @@ fun DocEditorScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
+                // Fără asta, bara de jos a telefonului s-ar aduna de două ori și ar lăsa o bandă goală deasupra tastaturii.
+                .consumeWindowInsets(padding)
                 .imePadding()
         ) {
             when {

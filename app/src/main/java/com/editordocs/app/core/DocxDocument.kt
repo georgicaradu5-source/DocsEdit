@@ -12,6 +12,22 @@ import java.io.OutputStream
  * pe care le modifici. Tot ce nu înțelege aplicația (note de subsol, câmpuri, comentarii,
  * antete/subsoluri, imagini, setări) rămâne neatins.
  */
+/** Porțiuni marcate printr-un început și un sfârșit, cu text obișnuit între ele. */
+private val markerStart = setOf("w:bookmarkStart", "w:commentRangeStart", "w:permStart", "w:moveToRangeStart", "w:moveFromRangeStart")
+private val markerEnd = setOf("w:bookmarkEnd", "w:commentRangeEnd", "w:permEnd", "w:moveToRangeEnd", "w:moveFromRangeEnd")
+
+/** Semnele modificărilor urmărite. */
+private val TRACKED = listOf("w:ins", "w:del", "w:moveFrom", "w:moveTo", "w:rPrChange", "w:pPrChange")
+
+/** Ce a dispărut fără să se vadă la ultima operație, ca aplicația să-i spună omului. [entry] = operația, pentru „Anulează”. */
+class EditNotice(
+    /** Comentarii rămase în document, dar fără textul la care se refereau. */
+    val commentsWithoutText: Int,
+    /** Câmpuri (ex. trimiteri, numere de pagină) șterse cu totul. */
+    val fieldsRemoved: Int,
+    val entry: History.Entry?,
+)
+
 class DocxDocument private constructor(val pkg: DocxPackage) {
 
     val documentPath = pkg.mainDocumentPath()
@@ -139,11 +155,40 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
 
     private fun paragraphStyleId(p: Element): String? = p.child("w:pPr")?.child("w:pStyle")?.attr("w:val")
 
+    private fun fieldKind(e: Element): MarkKind? = when (e.tagName()) {
+        "w:fldChar" -> when (e.attr("w:fldCharType")) {
+            "begin" -> MarkKind.FIELD_BEGIN
+            "separate" -> MarkKind.FIELD_SEPARATE
+            else -> MarkKind.FIELD_END
+        }
+        "w:instrText", "w:delInstrText" -> MarkKind.FIELD_CODE
+        else -> null
+    }
+
+    /** Câte comentarii are documentul (nu se văd încă în aplicație). */
+    fun commentCount(): Int = listOfNotNull(document, footnotesDoc)
+        .flatMapTo(HashSet()) { d -> d.getElementsByTag("w:commentReference").map { it.attr("w:id") } }.size
+
+    /** Are modificări urmărite („Track changes”) neacceptate? */
+    fun hasTrackedChanges(): Boolean = listOfNotNull(document, footnotesDoc)
+        .any { d -> TRACKED.any { d.getElementsByTag(it).isNotEmpty() } }
+
+    /** „w:commentRangeStart” și „w:commentRangeEnd” cu același id fac o pereche; la fel celelalte feluri. */
+    private fun markerKey(e: Element): String {
+        val family = e.tagName().removePrefix("w:").removeSuffix("Start").removeSuffix("End").removeSuffix("Range")
+        return if (family == "comment") Mark.commentKey(e.attr("w:id")) else "$family:${e.attr("w:id")}"
+    }
+
     /** Citește textul și formatarea unui paragraf. [noteId] = id-ul notei, dacă paragraful e într-o notă. */
     fun parseContent(p: Element, noteId: String?): ParaContent {
         val pStyle = paragraphStyleId(p)
         val text = StringBuilder()
         val info = ArrayList<CharInfo>()
+        val marks = ArrayList<Mark>()
+
+        fun addMark(kind: MarkKind, element: Element, wraps: List<Element>, key: String? = null) {
+            marks.add(Mark(text.length, kind, listOf(element), wraps, key))
+        }
 
         fun add(s: String, ci: CharInfo) {
             text.append(s)
@@ -168,7 +213,8 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
             val eff = full.resolve()
             val src = SrcRun(r, rPrEl, eff)
             if (full.hidden == true) {
-                addAtom(Chars.INVISIBLE.toString(), Atom(listOf(r.clone()), AtomKind.INVISIBLE), eff, src, wraps)
+                val fields = r.children().filter { it.tagName() == "w:fldChar" || it.tagName() == "w:instrText" }
+                addMark(fields.singleOrNull()?.let { fieldKind(it) } ?: MarkKind.POINT, r.clone(), wraps)
                 return
             }
             val plain = CharInfo(eff, src, wraps, null)
@@ -234,7 +280,8 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
                     else -> {
                         // Câmpuri (fldChar, instrText), simboluri, comentarii etc.: păstrate ca atare.
                         flush()
-                        addAtom(Chars.INVISIBLE.toString(), Atom(listOf(runShell(r).appendChild(c.clone())), AtomKind.INVISIBLE), eff, src, wraps)
+                        val key = if (c.tagName() == "w:commentReference") Mark.commentKey(c.attr("w:id")) else null
+                        addMark(fieldKind(c) ?: MarkKind.POINT, runShell(r).appendChild(c.clone()), wraps, key)
                     }
                 }
             }
@@ -245,31 +292,35 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
             for (child in container.children()) {
                 when (child.tagName()) {
                     "w:r" -> run(child, wraps)
-                    "w:hyperlink", "w:ins", "w:smartTag", "w:fldSimple", "w:customXml", "w:dir", "w:bdo", "w:moveTo" ->
+                    "w:hyperlink", "w:ins", "w:smartTag", "w:fldSimple", "w:customXml", "w:dir", "w:bdo", "w:moveTo" -> {
+                        val had = text.length to marks.size
                         walk(child, wraps + child)
-                    "w:pPr", "w:bookmarkStart", "w:bookmarkEnd", "w:commentRangeStart", "w:commentRangeEnd",
-                    "w:permStart", "w:permEnd", "w:proofErr", "w:moveFromRangeStart", "w:moveFromRangeEnd",
-                    "w:moveToRangeStart", "w:moveToRangeEnd" -> {}
+                        // Nimic înăuntru: îl păstrăm întreg, ca semn.
+                        if (had == text.length to marks.size) addMark(MarkKind.POINT, child.clone(), wraps)
+                    }
+                    "w:pPr", "w:proofErr" -> {}
+                    in markerStart -> addMark(MarkKind.START, child.clone(), wraps, markerKey(child))
+                    in markerEnd -> addMark(MarkKind.END, child.clone(), wraps, markerKey(child))
                     "m:oMath", "m:oMathPara" -> {
                         val shown = child.getElementsByTag("m:t").joinToString("") { it.wholeText() }.ifEmpty { Chars.OBJECT.toString() }
                         val base = styles.paragraphRPr(pStyle).resolve()
                         addAtom(shown, Atom(listOf(child.clone()), AtomKind.OBJECT), base.copy(italic = true), null, wraps)
                     }
                     else -> {
-                        // w:del, w:sdt (în rând), alte elemente: păstrate, nu se pot edita.
-                        val base = styles.paragraphRPr(pStyle).resolve()
-                        val shown = if (child.tagName() == "w:sdt") {
-                            child.getElementsByTag("w:t").joinToString("") { it.wholeText() }.ifEmpty { Chars.INVISIBLE.toString() }
+                        // w:del, w:sdt (în rând), alte elemente: păstrate, nu se pot edita. Se vede doar textul din w:sdt.
+                        val shown = if (child.tagName() == "w:sdt") child.getElementsByTag("w:t").joinToString("") { it.wholeText() } else ""
+                        if (shown.isEmpty()) {
+                            addMark(MarkKind.POINT, child.clone(), wraps)
                         } else {
-                            Chars.INVISIBLE.toString()
+                            val base = styles.paragraphRPr(pStyle).resolve()
+                            addAtom(shown, Atom(listOf(child.clone()), AtomKind.OBJECT), base, null, wraps)
                         }
-                        addAtom(shown, Atom(listOf(child.clone()), if (shown.length == 1 && shown[0] == Chars.INVISIBLE) AtomKind.INVISIBLE else AtomKind.OBJECT), base, null, wraps)
                     }
                 }
             }
         }
         walk(p, emptyList())
-        return ParaContent(text.toString(), info)
+        return ParaContent(text.toString(), info, marks)
     }
 
     // =====================================================================
@@ -398,20 +449,14 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     // Scriere înapoi în XML
     // =====================================================================
 
-    private val markerStart = setOf("w:bookmarkStart", "w:commentRangeStart", "w:permStart", "w:moveToRangeStart", "w:moveFromRangeStart")
-    private val markerEnd = setOf("w:bookmarkEnd", "w:commentRangeEnd", "w:permEnd", "w:moveToRangeEnd", "w:moveFromRangeEnd")
-
     /** Scrie conținutul paragrafului în elementul lui XML. */
     private fun writeContent(p: ParagraphBlock) {
         val el = p.el
         val pStyle = paragraphStyleId(el)
-        val starts = el.getAllElements().filter { it.tagName() in markerStart }
-        val ends = el.getAllElements().filter { it.tagName() in markerEnd }
         val pPr = el.child("w:pPr")
         for (c in el.children().toList()) c.remove()
         el.textNodes().forEach { it.remove() }
         pPr?.let { el.appendChild(it) }
-        starts.forEach { it.remove(); el.appendChild(it) }
 
         val content = p.content
         // Stiva de elemente înconjurătoare deschise: (original, copie)
@@ -430,9 +475,20 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
             }
         }
 
+        val marks = content.marks
+        var m = 0
+        fun writeMarks(upTo: Int) {
+            while (m < marks.size && marks[m].pos <= upTo) {
+                syncWraps(marks[m].wraps)
+                for (e in marks[m].elements) target().appendChild(e.clone())
+                m++
+            }
+        }
+
         var i = 0
         val n = content.length
         while (i < n) {
+            writeMarks(i)
             val ci = content.info[i]
             syncWraps(ci.wraps)
             val atom = ci.atom
@@ -445,6 +501,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
             }
             var j = i + 1
             while (j < n) {
+                if (m < marks.size && marks[m].pos == j) break
                 val cj = content.info[j]
                 if (cj.atom != null || cj.src !== ci.src || cj.style != ci.style || cj.wraps != ci.wraps) break
                 j++
@@ -452,8 +509,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
             target().appendChild(buildRun(content.text.substring(i, j), ci, pStyle))
             i = j
         }
-        open.clear()
-        ends.forEach { it.remove(); el.appendChild(it) }
+        writeMarks(n)
     }
 
     private fun buildRun(text: String, ci: CharInfo, pStyle: String?): Element {
@@ -602,10 +658,54 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     /**
      * Aplică textul și stilurile noi venite din editor pentru paragraful [p].
      * Un „\n” în text înseamnă paragraf nou. Întoarce paragrafele rezultate (primul e [p]).
+     * [caret] = unde a rămas cursorul în [newText] (sau -1); ajută când textul se repetă.
+     *
+     * Orice ștergere trece pe aici (Backspace, selecție, tăiere, lipire peste, autocorectare), așa că aici
+     * păstrăm semnele care nu se văd; vezi [carryMarks] și [takeNotice].
      */
-    fun applyEdit(p: ParagraphBlock, newText: String, newStyles: List<CharStyle>, recordUndo: Boolean = true): List<ParagraphBlock> {
+    fun applyEdit(
+        p: ParagraphBlock, newText: String, newStyles: List<CharStyle>, recordUndo: Boolean = true, caret: Int = -1,
+    ): List<ParagraphBlock> = noticing { applyEditInner(p, newText, newStyles, recordUndo, caret) }
+
+    private var notice: EditNotice? = null
+    private var fieldsRemoved = 0
+
+    /** Ce trebuie spus omului după ultima operație (o singură dată), sau null. */
+    fun takeNotice(): EditNotice? = notice.also { notice = null }
+
+    /** Rulează o editare și ține minte dacă a lăsat comentarii fără text sau a șters câmpuri. */
+    private fun <T> noticing(edit: () -> T): T {
+        val before = commentLengths()
+        fieldsRemoved = 0
+        val result = edit()
+        val after = commentLengths()
+        val emptied = before.count { (id, n) -> n > 0 && after[id] == 0 }
+        if (emptied > 0 || fieldsRemoved > 0) notice = EditNotice(emptied, fieldsRemoved, history.last)
+        return result
+    }
+
+    /** Câte caractere are textul fiecărui comentariu (care poate trece peste mai multe paragrafe). */
+    private fun commentLengths(): Map<String, Int> {
+        val lengths = HashMap<String, Int>()
+        val open = LinkedHashSet<String>()
+        for (p in body.allParagraphs()) {
+            var at = 0
+            for (m in p.content.marks) {
+                if (m.key == null || !m.key.startsWith(Mark.commentKey("")) || m.kind == MarkKind.POINT) continue
+                for (id in open) lengths[id] = lengths.getValue(id) + m.pos - at
+                at = m.pos
+                if (m.kind == MarkKind.START) { open.add(m.key); lengths.putIfAbsent(m.key, 0) } else open.remove(m.key)
+            }
+            for (id in open) lengths[id] = lengths.getValue(id) + p.content.length - at
+        }
+        return lengths
+    }
+
+    private fun applyEditInner(
+        p: ParagraphBlock, newText: String, newStyles: List<CharStyle>, recordUndo: Boolean, caret: Int,
+    ): List<ParagraphBlock> {
         val before = p.content
-        val merged = mergeContent(before, newText, newStyles, baseStyle(p))
+        val merged = mergeContent(before, newText, newStyles, baseStyle(p), caret)
         val pieces = splitOnNewlines(merged)
         if (pieces.size == 1) {
             if (sameContent(before, pieces[0])) return listOf(p)
@@ -654,36 +754,29 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
      * (marcaje, câmpuri) rămân. Toate se anulează dintr-o dată, cu un singur „Anulează”.
      * Întoarce câte înlocuiri s-au făcut.
      */
-    fun replaceMatches(matches: List<TextMatch>, replacement: String): Int {
+    fun replaceMatches(matches: List<TextMatch>, replacement: String): Int = noticing { replaceMatchesInner(matches, replacement) }
+
+    private fun replaceMatchesInner(matches: List<TextMatch>, replacement: String): Int {
         val repl = replacement.replace("\r", "").replace('\n', ' ')
         val changes = ArrayList<Triple<ParagraphBlock, ParaContent, ParaContent>>()
         var count = 0
         for ((p, ms) in matches.groupBy { it.p }) {
             val before = p.content
-            var cur = before
-            var lastStart = Int.MAX_VALUE
-            // De la coadă spre început, ca pozițiile celorlalte să rămână valabile.
-            for (m in ms.sortedByDescending { it.start }) {
-                if (m.start < 0 || m.end > cur.length || m.start >= m.end || m.end > lastStart) continue
-                val info = cur.info
-                // Nu atingem trimiteri la note, imagini etc.; capetele trebuie să fie text obișnuit.
-                if (info[m.start].atom != null || info[m.end - 1].atom != null) continue
-                if ((m.start until m.end).any { info[it].atom.let { a -> a != null && a.kind != AtomKind.INVISIBLE } }) continue
-                val first = info[m.start]
-                val ci = CharInfo(first.style, first.src, first.wraps, null)
-                val kept = (m.start until m.end).filter { info[it].atom != null }
-                val mid = ParaContent(
-                    repl + kept.map { cur.text[it] }.joinToString(""),
-                    List(repl.length) { ci } + kept.map { info[it] },
-                )
-                cur = cur.sub(0, m.start) + mid + cur.sub(m.end, cur.length)
-                lastStart = m.start
+            val b = Rebuild(before)
+            for (m in ms.sortedBy { it.start }) {
+                if (m.start < b.next || m.end > before.length || m.start >= m.end) continue
+                // Nu atingem trimiteri la note, imagini etc.
+                if ((m.start until m.end).any { before.info[it].atom != null }) continue
+                val first = before.info[m.start]
+                b.keepTo(m.start)
+                b.insert(repl, CharInfo(first.style, first.src, first.wraps, null))
+                b.next = m.end
                 count++
             }
-            if (cur !== before) {
-                setContent(p, cur)
-                changes.add(Triple(p, before, cur))
-            }
+            if (b.next == 0) continue
+            val after = b.finish()
+            setContent(p, after)
+            changes.add(Triple(p, before, after))
         }
         if (changes.isEmpty()) return 0
         history.record(History.Entry(
@@ -692,6 +785,31 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
             focus = { changes.first().first },
         ))
         return count
+    }
+
+    /** Construiește un conținut nou din bucăți păstrate din [old] și text nou, cu semnele la locul lor. */
+    private inner class Rebuild(val old: ParaContent) {
+        private val text = StringBuilder()
+        private val info = ArrayList<CharInfo>()
+        private val origin = ArrayList<Int>()
+        /** Primul caracter din [old] încă nefolosit; îl muți mai departe ca să sari (să ștergi) o bucată. */
+        var next = 0
+
+        fun keepTo(end: Int) {
+            for (i in next until end) { text.append(old.text[i]); info.add(old.info[i]); origin.add(i) }
+            next = end
+        }
+
+        fun insert(s: String, ci: CharInfo) {
+            for (ch in s) { text.append(ch); info.add(ci); origin.add(-1) }
+        }
+
+        fun finish(keepFields: Boolean = false): ParaContent {
+            keepTo(old.length)
+            val c = carryMarks(old, text.toString(), info, origin.toIntArray(), keepFields)
+            fieldsRemoved += c.fieldsRemoved
+            return c.content
+        }
     }
 
     /**
@@ -707,23 +825,24 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
             for (i in c.length - 1 downTo 0) if (c.text[i] == '\t' && c.info[i].atom == null) { tab = i; break }
             if (tab < 0) continue
             val nums = (tab + 1 until c.length).filter { c.info[it].atom == null && !c.text[it].isWhitespace() }
-            val after: ParaContent = if (nums.isNotEmpty()) {
+            val b = Rebuild(c)
+            if (nums.isNotEmpty()) {
                 val from = nums.first()
                 val to = nums.last() + 1
-                if (c.text.substring(from, to) == number) continue
+                if (c.text.substring(from, to) == number || (from until to).any { c.info[it].atom != null }) continue
                 val first = c.info[from]
-                val ci = CharInfo(first.style, first.src, first.wraps, null)
-                val kept = (from until to).filter { c.info[it].atom != null }
-                c.sub(0, from) +
-                    ParaContent(number + kept.map { c.text[it] }.joinToString(""), List(number.length) { ci } + kept.map { c.info[it] }) +
-                    c.sub(to, c.length)
+                b.keepTo(from)
+                b.insert(number, CharInfo(first.style, first.src, first.wraps, null))
+                b.next = to
             } else {
                 // Fără număr încă: îl adăugăm la sfârșit, doar dacă după tab nu sunt câmpuri.
-                if ((tab + 1 until c.length).any { c.info[it].atom != null }) continue
+                if ((tab + 1 until c.length).any { c.info[it].atom != null } || c.marks.any { it.isField && it.pos > tab }) continue
                 val t = c.info[tab]
-                val ci = CharInfo(t.style, t.src, t.wraps, null)
-                c.sub(0, c.length) + ParaContent(number, List(number.length) { ci })
+                b.keepTo(c.length)
+                b.insert(number, CharInfo(t.style, t.src, t.wraps, null))
             }
+            // Numărul paginii poate fi rezultatul unui câmp: câmpul rămâne.
+            val after = b.finish(keepFields = true)
             setContent(p, after)
             changes.add(Triple(p, c, after))
         }
@@ -748,8 +867,8 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     }
 
     /** Combină conținutul vechi cu textul nou, păstrând originea fiecărui caracter. */
-    private fun mergeContent(old: ParaContent, newText: String, newStyles: List<CharStyle>, base: CharStyle): ParaContent {
-        val map = mapChars(old.text, newText)
+    private fun mergeContent(old: ParaContent, newText: String, newStyles: List<CharStyle>, base: CharStyle, caret: Int): ParaContent {
+        val map = mapChars(old.text, newText, caret)
         // Atomii supraviețuiesc doar dacă toate caracterele lor au rămas, în ordine.
         val inverse = IntArray(old.length) { -1 }
         for (j in map.indices) if (map[j] >= 0) inverse[map[j]] = j
@@ -771,6 +890,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         }
         val text = StringBuilder()
         val info = ArrayList<CharInfo>()
+        val origin = ArrayList<Int>()
         var lastSrc: CharInfo? = null
         for (j in newText.indices) {
             val ch = newText[j]
@@ -779,7 +899,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
             val atom = oldInfo?.atom
             if (atom != null) {
                 if (atom in surviving) {
-                    text.append(ch); info.add(oldInfo); lastSrc = oldInfo
+                    text.append(ch); info.add(oldInfo); origin.add(oi); lastSrc = oldInfo
                 }
                 continue // atom distrus: îi eliminăm și resturile
             }
@@ -788,7 +908,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
             if (oldInfo != null) {
                 val style = oldInfo.style.withEditable(styleFromEditor)
                 val ci = if (style == oldInfo.style) oldInfo else CharInfo(style, oldInfo.src, oldInfo.wraps, null)
-                text.append(ch); info.add(ci); lastSrc = oldInfo
+                text.append(ch); info.add(ci); origin.add(oi); lastSrc = oldInfo
             } else {
                 // Text nou: ia run-ul vecinului (cel dinainte, sau primul de după).
                 val neighbour = lastSrc?.takeIf { it.atom == null }
@@ -801,10 +921,12 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
                     if (next != null && next.wraps == neighbour.wraps) neighbour.wraps else neighbour.wraps.filter { it.tagName() == "w:ins" }
                 } else emptyList()
                 val style = extraFrom.withEditable(styleFromEditor)
-                text.append(ch); info.add(CharInfo(style, neighbour?.src, wraps, null))
+                text.append(ch); info.add(CharInfo(style, neighbour?.src, wraps, null)); origin.add(-1)
             }
         }
-        return ParaContent(text.toString(), info)
+        val carried = carryMarks(old, text.toString(), info, withoutChanceMatches(old.text, text.toString(), origin.toIntArray()))
+        fieldsRemoved += carried.fieldsRemoved
+        return carried.content
     }
 
     private fun splitOnNewlines(c: ParaContent): List<ParaContent> {
@@ -1100,8 +1222,11 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         val before = p.content
         val pos = at.coerceIn(0, before.length)
         val wraps = if (pos > 0) before.info[pos - 1].wraps else emptyList()
-        val inserted = ParaContent("*", listOf(CharInfo(refStyleEff, null, wraps, atom)))
-        val after = before.sub(0, pos) + inserted + before.sub(pos, before.length)
+        val after = Rebuild(before).run {
+            keepTo(pos)
+            insert("*", CharInfo(refStyleEff, null, wraps, atom))
+            finish()
+        }
         setContent(p, after)
         refreshFootnotes()
         val container = footnotes.first { it.noteId == newId }
@@ -1195,6 +1320,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         if (c.info.none { it.atom?.kind == AtomKind.FOOTNOTE_REF || it.atom?.kind == AtomKind.NOTE_MARK }) return
         val text = StringBuilder()
         val info = ArrayList<CharInfo>()
+        val moved = IntArray(c.length + 1)
         var i = 0
         var changed = false
         while (i < c.length) {
@@ -1206,15 +1332,17 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
                 val id = if (a.kind == AtomKind.NOTE_MARK) noteId ?: a.noteId else a.noteId
                 val shown = id?.let { footnoteNumbers[it]?.toString() } ?: "*"
                 if (shown != c.text.substring(i, j)) changed = true
+                for (k in i until j) moved[k] = text.length
                 text.append(shown)
                 repeat(shown.length) { info.add(ci) }
                 i = j
             } else {
-                text.append(c.text[i]); info.add(ci); i++
+                moved[i] = text.length; text.append(c.text[i]); info.add(ci); i++
             }
         }
         if (changed) {
-            p.content = ParaContent(text.toString(), info)
+            moved[c.length] = text.length
+            p.content = ParaContent(text.toString(), info, c.marks.map { it.with(pos = moved[it.pos]) })
             p.version++
         }
     }
@@ -1295,6 +1423,12 @@ class History {
 
     private val undoStack = ArrayList<Entry>()
     private val redoStack = ArrayList<Entry>()
+
+    /** Ultima operație înregistrată (cea pe care o anulează „Anulează”). */
+    val last get() = undoStack.lastOrNull()
+
+    /** Mai poate fi anulată operația [e]? */
+    operator fun contains(e: Entry) = e in undoStack
 
     val canUndo get() = undoStack.isNotEmpty()
     val canRedo get() = redoStack.isNotEmpty()

@@ -246,6 +246,7 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 - Numărul paginii se suprapune pe ultima notă de subsol, pe unele pagini.
 - În textul copiat din PDF lipsește „ti” din unele cuvinte scrise cu Calibri („caracteris ci”): litere legate.
 - Caractere fără desen în font (pătrățele) în cuprins; majusculele mici (small caps) nu se văd.
+- Imaginile EMF/WMF (formate vechi de Windows, ex. sigla de pe copertă) nu se văd: Android nu le poate desena.
 
 **A8 – limite pentru PDF.**
 - Mărime, număr de pagini și memorie la randare.
@@ -345,7 +346,6 @@ Planul se scrie în `docs/arhitectura-selectie.md`, înainte de cod.
 - Ecranul „Detalii fișier”: toate metadatele documentului (titlu, autor, ultima persoană care l-a modificat, date, cuvinte-cheie, companie, aplicație, timp de editare, proprietăți proprii).
 - Se pot edita și rămân exact cum le-ai salvat: aplicația nu le mai schimbă la salvările următoare.
 - Opțional, același ecran la „Salvează” și „Salvează ca”.
-- Limită: data și ora fișierului în telefon le pune Android la salvare; aplicația nu le poate alege.
 
 **D5 – datele personale din șabloane.** Datele tale (nume, adresă) se completează o dată și se pun
 singure. Ele stau doar în aplicație și se pot șterge oricând. CNP-ul doar dacă vrei, cu avertisment.

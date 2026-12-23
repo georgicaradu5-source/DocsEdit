@@ -67,6 +67,7 @@ import com.editordocs.app.ui.editor.EditorController
 import com.editordocs.app.ui.editor.FormatToolbar
 import com.editordocs.app.ui.editor.FindReplaceBar
 import com.editordocs.app.ui.editor.StatsDialog
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,6 +89,10 @@ fun DocEditorScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    // Mesajul cu „Anulează” are locul lui: nu așteaptă la coadă după celelalte mesaje.
+    val noticeSnackbar = remember { SnackbarHostState() }
+    // Avertismentul de la deschidere, cât e pe ecran sau la coadă.
+    var openingWarning by remember { mutableStateOf<Job?>(null) }
     val listState = rememberLazyListState()
 
     var name by remember { mutableStateOf(initialName) }
@@ -148,7 +153,9 @@ fun DocEditorScreen(
                 hidden.first.takeIf { it > 0 }?.let { S.editor.hasComments(it) },
                 S.editor.hasTrackedChanges.takeIf { hidden.second },
             ).joinToString(" ")
-            if (warning.isNotEmpty()) snackbar.showSnackbar(warning, withDismissAction = true, duration = SnackbarDuration.Long)
+            if (warning.isNotEmpty()) openingWarning = scope.launch {
+                snackbar.showSnackbar(warning, withDismissAction = true, duration = SnackbarDuration.Long)
+            }
         } catch (e: Throwable) {
             loadError = FileUtils.friendlyError(e)
         }
@@ -162,7 +169,8 @@ fun DocEditorScreen(
     val notice = c?.notice
     LaunchedEffect(notice) {
         if (c == null || notice == null) return@LaunchedEffect
-        val answer = snackbar.showSnackbar(
+        openingWarning?.cancel() // îi face loc
+        val answer = noticeSnackbar.showSnackbar(
             listOfNotNull(
                 notice.commentsWithoutText.takeIf { it > 0 }?.let { S.editor.commentLostText(it) },
                 notice.fieldsRemoved.takeIf { it > 0 }?.let { S.editor.fieldRemoved(it) },
@@ -459,7 +467,12 @@ fun DocEditorScreen(
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = {
+            Column {
+                SnackbarHost(snackbar)
+                SnackbarHost(noticeSnackbar)
+            }
+        },
     ) { padding ->
         Column(
             Modifier

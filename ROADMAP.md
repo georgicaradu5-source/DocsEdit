@@ -240,14 +240,18 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 
 - Avertismentul pentru comentarii și modificări urmărite: în probă (PR 1). Restul punctului rămâne de făcut.
 
-**A12 – exportul PDF: ce s-a găsit pe o lucrare reală (52 de pagini).**
-- Ultimul rând al fiecărui paragraf își pierde spațierea dintre rânduri: paragrafele se lipesc, iar lucrarea iese cu mai puține pagini.
-- Titluri rămase singure la finalul paginii („Capitolul II”), despărțite de continuarea lor.
-- Rândurile cuprinsului scris de mână se rup în două înaintea punctelor.
-- Numărul paginii se suprapune pe ultima notă de subsol, pe unele pagini.
-- În textul copiat din PDF lipsește „ti” din unele cuvinte scrise cu Calibri („caracteris ci”): litere legate.
-- Caractere fără desen în font (pătrățele) în cuprins; majusculele mici (small caps) nu se văd.
-- Imaginile EMF/WMF (formate vechi de Windows, ex. sigla de pe copertă) nu se văd: Android nu le poate desena.
+**A12 – exportul PDF.** Găsit pe o lucrare reală (52 de pagini). Ordinea stabilită (23 dec. 2026):
+1. Ultimul rând al fiecărui paragraf își pierde spațierea dintre rânduri: paragrafele se lipesc, iar lucrarea iese cu mai puține pagini.
+2. Titluri rămase singure la finalul paginii, despărțite de continuarea lor.
+3. Numărul paginii se suprapune pe ultima notă de subsol, pe unele pagini.
+4. Rândurile cuprinsului scris de mână se rup în două înaintea punctelor.
+5. Simbolurile introduse din Word (`w:sym`) nu se văd.
+6. În textul copiat din PDF lipsește „ti” din unele cuvinte scrise cu Calibri (litere legate).
+7. Imaginile EMF/WMF (ex. sigla de pe copertă): **fără motor de desenare**. Dacă au înăuntru o imagine obișnuită, se folosește aceea; altfel, un chenar cu „Imagine care nu poate fi afișată” și un avertisment înainte de export.
+
+- Întâi teste care pică, pe documente de probă; documentele reale nu ajung pe GitHub.
+- La final, comparație pagină cu pagină cu un PDF de referință făcut în Word, nu doar cu LibreOffice.
+- Mai târziu: caractere fără desen în font (pătrățele); restul listei A13.
 
 **A13 – compatibilitate.** Inventar făcut din cod (23 dec. 2026). Toate se păstrează în fișier, dar nu se văd, în editor sau în PDF:
 1. **Lipsește conținut:** imagini EMF/WMF (când au o imagine obișnuită înăuntru, o putem scoate); simboluri introduse cu „Inserare simbol” (`w:sym`, ex. ☐ ☑ în formulare); casete de text, forme, grafice și SmartArt; ecuații; antetul paginii (din subsol se văd textul și numărul paginii, fără imagini); textul notelor de final.
@@ -353,7 +357,7 @@ Planul se scrie în `docs/arhitectura-selectie.md`, înainte de cod.
 - Mărimea fiecărui fișier în Recente și în Copii de siguranță.
 - Ecranul „Detalii fișier”: toate metadatele documentului (titlu, autor, ultima persoană care l-a modificat, date, cuvinte-cheie, companie, aplicație, timp de editare, proprietăți proprii).
 - Se pot edita și rămân exact cum le-ai salvat: aplicația nu le mai schimbă la salvările următoare.
-- Opțional, același ecran la „Salvează” și „Salvează ca”.
+- Se deschide din meniu, nu la fiecare salvare; la „Salvează ca” poate avea un buton opțional.
 
 **D5 – datele personale din șabloane.** Datele tale (nume, adresă) se completează o dată și se pun
 singure. Ele stau doar în aplicație și se pot șterge oricând. CNP-ul doar dacă vrei, cu avertisment.

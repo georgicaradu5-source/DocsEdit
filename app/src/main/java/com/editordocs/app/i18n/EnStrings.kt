@@ -458,6 +458,7 @@ object EnStrings : Strings {
                 "• ✓ (Done), on the right of the bar, finishes editing and hides the keyboard. So does “Back”.",
                 "• You edit one paragraph at a time; a selection can't span two paragraphs.",
                 "• ↶ Undo and ↷ Redo are at the top, in the document bar.",
+                "• Word comments can't be seen here yet, but they stay in the file, in their place. If you delete a comment's text, a message tells you and you can undo.",
                 "• Pinch with two fingers to zoom the document in or out. ⋮ → “Normal zoom” brings it back to its usual size.",
             ),
         ),

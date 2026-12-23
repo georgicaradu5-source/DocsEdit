@@ -465,6 +465,7 @@ object RoStrings : Strings {
                 "• ✓ (Gata), în dreapta barei, termină editarea și ascunde tastatura. La fel și „Înapoi”.",
                 "• Se editează un paragraf pe rând; selecția nu poate trece dintr-un paragraf în altul.",
                 "• ↶ Anulează și ↷ Refă sunt sus, în bara documentului.",
+                "• Comentariile din Word nu se văd încă aici, dar rămân în fișier, la locul lor. Dacă ștergi textul unui comentariu, un mesaj îți spune și poți anula.",
                 "• Cu două degete mărești sau micșorezi documentul. ⋮ → „Zoom normal” te readuce la mărimea obișnuită.",
             ),
         ),

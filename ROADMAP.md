@@ -160,6 +160,8 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A6 | **Setul de documente de referință** (fidelitate) | M | ☐ |
 | A7 | **Documente speciale tratate cinstit** | S | ☐ |
 | A8 | **Limite pentru PDF** | S | ☐ |
+| A11 | **Semnele care nu se văd (comentarii, bookmark-uri, câmpuri) rămân la locul lor** la orice editare | M | în probă (PR 1) |
+| A12 | **Exportul PDF: fidelitate** (găsit pe lucrarea de licență, 23 dec. 2026) | M | ☐ |
 | A9 | **Bibliotecile la zi** | S | ☐ |
 | A10 | **Performanță și memorie** | M | ☐ |
 
@@ -234,6 +236,16 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 - **.doc, .odt, .rtf:** mesaj clar cu ce poate face omul.
 - **Documente cu modificări urmărite sau comentarii:** avertisment la deschidere („se păstrează, dar nu se văd; editarea paragrafelor cu modificări urmărite le poate accepta”) sau blocarea editării doar pe acele paragrafe.
 - **Formatul .dotx/.docm:** comportament clar.
+
+- Avertismentul pentru comentarii și modificări urmărite: în probă (PR 1). Restul punctului rămâne de făcut.
+
+**A12 – exportul PDF: ce s-a găsit pe o lucrare reală (52 de pagini).**
+- Ultimul rând al fiecărui paragraf își pierde spațierea dintre rânduri: paragrafele se lipesc, iar lucrarea iese cu mai puține pagini.
+- Titluri rămase singure la finalul paginii („Capitolul II”), despărțite de continuarea lor.
+- Rândurile cuprinsului scris de mână se rup în două înaintea punctelor.
+- Numărul paginii se suprapune pe ultima notă de subsol, pe unele pagini.
+- În textul copiat din PDF lipsește „ti” din unele cuvinte scrise cu Calibri („caracteris ci”): litere legate.
+- Caractere fără desen în font (pătrățele) în cuprins; majusculele mici (small caps) nu se văd.
 
 **A8 – limite pentru PDF.**
 - Mărime, număr de pagini și memorie la randare.
@@ -325,7 +337,15 @@ Planul se scrie în `docs/arhitectura-selectie.md`, înainte de cod.
 | D2 | **Tabele editabile**: inserare, rânduri și coloane noi sau șterse | L | ☐ |
 | D3 | **Inserare imagini** (din galerie sau cameră), cu mărime și aliniere | M | ☐ |
 | D4 | **Pagină**: margini, orientare, antet și subsol editabile (ex. logo de firmă), numere de pagină | M | ☐ |
+| D6 | **Mărimea și detaliile fișierului** (cerere, 23 dec. 2026) | M | ☐ |
 | D5 | **Șabloane**: cerere, declarație pe proprie răspundere, ofertă, deviz, contract simplu, proces-verbal | M | ☐ |
+
+**D6 – mărimea și detaliile fișierului.**
+- Mărimea fiecărui fișier în Recente și în Copii de siguranță.
+- Ecranul „Detalii fișier”: toate metadatele documentului (titlu, autor, ultima persoană care l-a modificat, date, cuvinte-cheie, companie, aplicație, timp de editare, proprietăți proprii).
+- Se pot edita și rămân exact cum le-ai salvat: aplicația nu le mai schimbă la salvările următoare.
+- Opțional, același ecran la „Salvează” și „Salvează ca”.
+- Limită: data și ora fișierului în telefon le pune Android la salvare; aplicația nu le poate alege.
 
 **D5 – datele personale din șabloane.** Datele tale (nume, adresă) se completează o dată și se pun
 singure. Ele stau doar în aplicație și se pot șterge oricând. CNP-ul doar dacă vrei, cu avertisment.

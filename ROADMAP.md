@@ -249,6 +249,7 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 6. În textul copiat din PDF lipsește „ti” din unele cuvinte scrise cu Calibri (litere legate).
 7. Imaginile EMF/WMF (ex. sigla de pe copertă): **fără motor de desenare**. Dacă au înăuntru o imagine obișnuită, se folosește aceea; altfel, un chenar cu „Imagine care nu poate fi afișată” și un avertisment înainte de export.
 
+- De decis (găsite pe un al doilea document, 23 dec. 2026): cuprinsul automat iese fără puncte și cu numerele nealiniate la dreapta; capul unui tabel rămâne singur jos pe pagină; „…” stricate la conversia din .doc (U+0085) apar ca pătrățele.
 - Întâi teste care pică, pe documente de probă; documentele reale nu ajung pe GitHub.
 - La final, comparație pagină cu pagină cu un PDF de referință făcut în Word, nu doar cu LibreOffice.
 - Mai târziu: caractere fără desen în font (pătrățele); restul listei A13.

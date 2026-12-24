@@ -123,8 +123,22 @@ object RoStrings : Strings {
         override val licenseSimpleIcons = "Simple Icons (siglele rețelelor sociale; mărcile aparțin proprietarilor lor)"
     }
 
+    /** „2 comentarii”, „24 de comentarii”. */
+    private fun comments(n: Int) = if (n % 100 in 1..19) "$n comentarii" else "$n de comentarii"
+
     override val editor = object : EditorStrings {
         override val draftRecovered = "Modificările nesalvate au fost recuperate. Apasă Salvează ca să le păstrezi."
+        override fun hasComments(n: Int) =
+            if (n == 1) "Documentul are un comentariu. Rămâne în fișier, dar deocamdată nu se vede aici."
+            else "Documentul are ${comments(n)}. Rămân în fișier, dar deocamdată nu se văd aici."
+        override val hasTrackedChanges =
+            "Documentul are modificări urmărite. Rămân în fișier, dar aici nu sunt marcate, iar ce scrii tu nu se notează ca modificare."
+        override fun commentLostText(n: Int) =
+            if (n == 1) "Ai șters textul unui comentariu. Comentariul a rămas în document."
+            else "Ai șters textul a ${comments(n)}. Comentariile au rămas în document."
+        override fun fieldRemoved(n: Int) =
+            if (n == 1) "Ai șters un câmp (text pe care Word îl actualizează singur)."
+            else "Ai șters mai multe câmpuri (texte pe care Word le actualizează singur)."
         override val cannotWriteOriginal = "Nu pot scrie în fișierul original. Alege unde să salvez."
         override fun saveFailed(error: String) = "Nu am putut salva: $error"
         override fun pdfCreated(name: String) = "PDF creat: $name"
@@ -451,6 +465,7 @@ object RoStrings : Strings {
                 "• ✓ (Gata), în dreapta barei, termină editarea și ascunde tastatura. La fel și „Înapoi”.",
                 "• Se editează un paragraf pe rând; selecția nu poate trece dintr-un paragraf în altul.",
                 "• ↶ Anulează și ↷ Refă sunt sus, în bara documentului.",
+                "• Comentariile din Word nu se văd încă aici, dar rămân în fișier, la locul lor. Dacă ștergi textul unui comentariu, un mesaj îți spune și poți anula.",
                 "• Cu două degete mărești sau micșorezi documentul. ⋮ → „Zoom normal” te readuce la mărimea obișnuită.",
             ),
         ),

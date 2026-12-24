@@ -17,6 +17,7 @@ import com.editordocs.app.core.CharStyle
 import com.editordocs.app.core.Container
 import com.editordocs.app.core.ContainerKind
 import com.editordocs.app.core.DocxDocument
+import com.editordocs.app.core.EditNotice
 import com.editordocs.app.core.ParagraphBlock
 import com.editordocs.app.core.VertAlign
 import com.mohamedrejeb.richeditor.model.RichTextState
@@ -67,7 +68,11 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
 
     val hasUnsavedChanges get() = pendingEdits || doc.hasUnsavedChanges
 
+    /** Ce trebuie spus omului după o ștergere (comentariu rămas fără text, câmp dispărut), sau null. */
+    var notice by mutableStateOf<EditNotice?>(null)
+
     fun bump() {
+        doc.takeNotice()?.let { notice = it }
         revision++
     }
 
@@ -169,6 +174,13 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         return text to styles.toList()
     }
 
+    /** Unde e cursorul în textul dat de [readEditor], sau -1 dacă e selectată o porțiune. */
+    private fun caretOf(st: RichTextState): Int {
+        if (!st.selection.collapsed) return -1
+        val start = if (st.annotatedString.text.startsWith(SENTINEL)) 1 else 0
+        return (st.selection.max - start).coerceAtLeast(0)
+    }
+
     /** Trimite documentului ce s-a scris în editor. */
     fun commit() {
         commitJob?.cancel()
@@ -176,7 +188,10 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         val st = editor ?: return
         if (!pendingEdits) return
         val (text, styles) = readEditor(st)
-        val result = doc.applyEdit(p, text.replace("\n", ""), styles.filterIndexed { i, _ -> text[i] != '\n' })
+        val result = doc.applyEdit(
+            p, text.replace("\n", ""), styles.filterIndexed { i, _ -> text[i] != '\n' },
+            caret = if ('\n' in text) -1 else caretOf(st),
+        )
         pendingEdits = false
         if (result.isNotEmpty()) bump()
     }
@@ -186,7 +201,7 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         val st = editor ?: return
         val (text, styles) = readEditor(st)
         // Doar primul Enter contează; dacă s-au lipit mai multe rânduri, fiecare devine paragraf.
-        val result = doc.applyEdit(p, text, styles)
+        val result = doc.applyEdit(p, text, styles, caret = caretOf(st))
         pendingEdits = false
         deactivateInternal()
         bump()
@@ -395,6 +410,17 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         commit()
         deactivateInternal()
         val focus = doc.history.undo()
+        bump()
+        focus?.let { scrollTarget = it }
+    }
+
+    /** „Anulează” din mesaj: readuce documentul la cum era înainte de operația [n] (și ce ai scris imediat după ea). */
+    fun undoNotice(n: EditNotice) {
+        val entry = n.entry ?: return
+        commit()
+        deactivateInternal()
+        var focus: ParagraphBlock? = null
+        while (entry in doc.history) focus = doc.history.undo() ?: focus
         bump()
         focus?.let { scrollTarget = it }
     }

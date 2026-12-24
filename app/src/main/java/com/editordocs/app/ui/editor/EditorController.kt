@@ -90,7 +90,7 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         val base = doc.baseStyle(p)
         val st = RichTextState()
         ignoreChanges = true
-        st.setText(SENTINEL + p.content.text, TextRange(1))
+        st.setText(SENTINEL + Chars.shown(p.content.text), TextRange(1))
         // Fiecare porțiune primește stilul ei complet, ca butoanele să arate starea reală.
         val c = p.content
         var i = 0
@@ -105,7 +105,7 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         st.selection = TextRange(offset.coerceIn(0, len) + 1, selectionEnd.coerceIn(0, len) + 1)
         ignoreChanges = false
         activeBase = base
-        lastText = c.text
+        lastText = Chars.shown(c.text)
         active = p
         editor = st
         pendingEdits = false

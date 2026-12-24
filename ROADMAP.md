@@ -247,12 +247,13 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 4. Rândurile cuprinsului scris de mână rupte înaintea punctelor: lățimea literelor era rotunjită (de aici și „S tudiu”). În probă.
 5. Simbolurile introduse din Word (`w:sym`) se văd, în editor și în PDF. În probă.
 6. „ti” lipsă din textul copiat: literele nu se mai leagă. În probă.
-7. Imaginile EMF/WMF, fără motor de desenare: se folosește imaginea obișnuită dinăuntru; altfel, un chenar cu „Imagine care nu poate fi afișată” și un avertisment înainte de export. În probă. Dacă peste imagine mai e desenat ceva (la sigla de probă, emblema), aplicația spune că se vede doar în parte. De decis: desenarea formelor pline, câteva comenzi simple, ca astfel de sigle să iasă întregi.
+7. Imaginile EMF/WMF, fără motor de desenare: se folosește imaginea obișnuită dinăuntru; altfel, un chenar cu „Imagine care nu poate fi afișată” și un avertisment înainte de export. În probă. Formele pline desenate peste imagine (la sigla de probă, emblema) se văd și ele: doar contur și culoare, `core/EmfShapes.kt`. La restul (linii, texte, rotiri, decupaje), aplicația spune că imaginea se vede doar în parte.
 
 - **Reguli găsite prin comparația cu Word** (tot în probă): rândurile se umplu pe rând, nu echilibrat; între paragrafe contează spațiul cel mai mare, nu suma; niciun rând de paragraf singur la capătul paginii; fără spațiu înainte sus pe o pagină începută pentru că nu mai era loc; adresele web lungi se rup; înălțimea rândului include distanța cerută de font; spațierea de sub ultimul rând al paginii poate ieși în margine; linia de deasupra notelor ocupă un rând.
 - **Comparația cu Word:** un document salvat de Word ține minte unde începea fiecare pagină (`w:lastRenderedPageBreak`). Pe capitolul de probă (15 pagini), toate cele 15 încep la fel ca în Word.
 - `tools/pdftest`: testele acestea rulează cu motorul de text din Android și opresc publicarea dacă pică.
-- De decis (rămase): cuprinsul automat iese fără puncte și cu numerele nealiniate la dreapta; capul unui tabel poate rămâne singur jos pe pagină; „…” stricate la conversia din .doc (U+0085) apar ca pătrățele; un titlu urmat de un rând gol rămâne singur jos (așa face și Word).
+- **Adăugate la cererea utilizatorului (24 dec. 2026)**, tot în probă: tabulatorii aleși în document (stânga, centru, dreapta, zecimal, cu puncte), deci cuprinsul automat iese ca în Word; „…” stricate la trecerea din .doc (U+0085 și celelalte coduri Windows) se văd în editor și în PDF, dar rămân în fișier cum erau; capul de tabel (sau primul rând) nu rămâne singur jos pe pagină, chiar dacă Word l-ar lăsa.
+- De decis: capul de tabel marcat în Word cu „Repetare rânduri antet” nu se repetă pe pagina următoare; un titlu urmat de un rând gol rămâne singur jos (așa face și Word).
 - Mai târziu: caractere fără desen în font (pătrățele); textul din controale (`w:sdt`) și ecuațiile lipsesc din PDF; restul listei A13.
 
 **A13 – compatibilitate.** Inventar făcut din cod (23 dec. 2026). Toate se păstrează în fișier, dar nu se văd, în editor sau în PDF:

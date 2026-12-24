@@ -435,7 +435,7 @@ private fun displayText(p: ParagraphBlock, zoom: Float): AnnotatedString = build
                     when (val ch = c.text[k]) {
                         Chars.OBJECT -> Chars.INVISIBLE
                         Chars.LINE_BREAK -> '\n'
-                        else -> ch
+                        else -> Chars.shown(ch)
                     }
                 )
             }

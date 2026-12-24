@@ -150,8 +150,8 @@ object RoStrings : Strings {
             if (n == 1) "O imagine nu poate fi afișată. În locul ei va fi un chenar cu un text."
             else "${images(n)} nu pot fi afișate. În locul lor vor fi chenare cu un text."
         override fun partialPictures(n: Int) =
-            if (n == 1) "O imagine se vede doar în parte: lipsește ce e desenat peste ea (de exemplu, emblema unei sigle)."
-            else "${images(n)} se văd doar în parte: lipsește ce e desenat peste ele (de exemplu, emblema unei sigle)."
+            if (n == 1) "O imagine se vede doar în parte: lipsesc unele linii sau texte desenate peste ea."
+            else "${images(n)} se văd doar în parte: lipsesc unele linii sau texte desenate peste ele."
         override val pictureProblemsHint = "Dacă înlocuiești desenul din Word cu o poză (PNG sau JPG), apare întreg. Documentul rămâne neschimbat."
         override val exportAnyway = "Exportă oricum"
         override fun tocFailed(error: String) = "Nu am putut actualiza cuprinsul: $error"
@@ -548,6 +548,7 @@ object RoStrings : Strings {
             "Export ca PDF",
             listOf(
                 "⋮ → „Exportă ca PDF” creează un PDF din document, cu pagini A4, margini, note de subsol și numere de pagină.",
+                "Cuprinsul iese cu puncte și cu numerele aliniate la dreapta, ca în Word, iar capul unui tabel nu rămâne singur jos pe pagină.",
                 "Dacă o imagine nu poate fi afișată sau se vede doar în parte (unele desene, EMF sau WMF), afli înainte de export. În locul celor care lipsesc apare un chenar cu un text.",
                 "Documentul Word rămâne neschimbat.",
             ),

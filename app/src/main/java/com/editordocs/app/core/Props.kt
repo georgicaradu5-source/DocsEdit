@@ -144,6 +144,31 @@ data class RPr(
     }
 }
 
+/** Un tabulator ales în document: locul (în twips, de la marginea textului), felul și cu ce e umplut golul. */
+data class TabStop(
+    val pos: Int,
+    /** left, center, right, decimal */
+    val kind: String = "left",
+    /** Semnul repetat până la următorul text (ex. punctele din cuprins) sau null. */
+    val leader: Char? = null,
+) {
+    companion object {
+        /** Tabulatorii din w:tabs; null = tabulatorul din stil de la acel loc e scos. */
+        fun parse(tabs: Element?): Map<Int, TabStop?>? = tabs?.childrenNamed("w:tab")?.mapNotNull { t ->
+            val pos = t.intAttr("w:pos") ?: return@mapNotNull null
+            when (val kind = t.attr("w:val")) {
+                "clear" -> pos to null
+                "bar" -> null // o linie verticală, nu un tabulator
+                else -> pos to TabStop(
+                    pos,
+                    when (kind) { "center", "decimal" -> kind; "right", "end" -> "right"; else -> "left" },
+                    when (t.attr("w:leader")) { "dot" -> '.'; "hyphen" -> '-'; "underscore", "heavy" -> '_'; "middleDot" -> '·'; else -> null },
+                )
+            }
+        }?.toMap()
+    }
+}
+
 /** Formatarea unui paragraf (valori finale). Distanțele sunt în twips (1/20 dintr-un punct). */
 data class ParaFormat(
     val styleId: String? = null,
@@ -167,6 +192,8 @@ data class ParaFormat(
     val ilvl: Int = 0,
     val outlineLevel: Int? = null,
     val shading: String? = null,
+    /** Tabulatorii aleși în document, în ordine; după ei vin cei obișnuiți, la distanțe egale. */
+    val tabs: List<TabStop> = emptyList(),
 )
 
 /** Proprietăți de paragraf „parțiale”. */
@@ -187,6 +214,8 @@ data class PPr(
     val ilvl: Int? = null,
     val outlineLevel: Int? = null,
     val shading: String? = null,
+    /** Vezi [TabStop.parse]. */
+    val tabs: Map<Int, TabStop?>? = null,
 ) {
     fun over(top: PPr?): PPr {
         if (top == null) return this
@@ -207,6 +236,7 @@ data class PPr(
             ilvl = top.ilvl ?: ilvl,
             outlineLevel = top.outlineLevel ?: outlineLevel,
             shading = top.shading ?: shading,
+            tabs = if (tabs == null || top.tabs == null) top.tabs ?: tabs else tabs + top.tabs,
         )
     }
 
@@ -228,6 +258,7 @@ data class PPr(
         ilvl = ilvl ?: 0,
         outlineLevel = outlineLevel,
         shading = shading,
+        tabs = tabs?.values?.filterNotNull()?.sortedBy { it.pos }.orEmpty(),
     )
 
     companion object {
@@ -264,6 +295,7 @@ data class PPr(
                 ilvl = numPr?.child("w:ilvl")?.intAttr("w:val"),
                 outlineLevel = pPr.child("w:outlineLvl")?.intAttr("w:val"),
                 shading = pPr.child("w:shd")?.attr("w:fill")?.takeIf { RPr.isHex(it) }?.uppercase(),
+                tabs = TabStop.parse(pPr.child("w:tabs")),
             )
         }
     }

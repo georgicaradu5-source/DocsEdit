@@ -4,7 +4,7 @@
 //   ./gradlew -p tools/pdftest test          (din rădăcina proiectului)
 //
 // Imagini cu paginile unui document (doar pentru verificări de mână):
-//   PDFTEST_DOCX=<fișier.docx> PDFTEST_OUT=<folder> ./gradlew -p tools/pdftest test --tests RenderFile
+//   PDFTEST_DOCX=<fișier.docx> PDFTEST_OUT=<folder> ./gradlew -p tools/pdftest test --tests RenderFile (mai multe: despărțite prin „:”)
 plugins { kotlin("jvm") version "2.1.21" }
 repositories { mavenCentral() }
 val androidAll = "org.robolectric:android-all:15-robolectric-13954326"

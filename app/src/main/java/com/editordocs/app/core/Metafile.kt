@@ -3,6 +3,7 @@ package com.editordocs.app.core
 /**
  * Imaginile EMF și WMF sunt liste de comenzi de desen din Windows. Nu le desenăm; dar multe (sigle, capturi)
  * au înăuntru o singură imagine obișnuită, cât tot desenul. Pe aceea o scoatem, ca BMP, PNG sau JPEG.
+ * Din EMF luăm și formele pline puse peste ea (ex. emblema unei sigle), vezi [EmfShapes].
  */
 object Metafile {
     private const val EMF_SIGNATURE = 0x464D4520
@@ -13,14 +14,26 @@ object Metafile {
 
     /** O imagine găsită; [cover] e cât din desen acoperă, sau null dacă nu se știe. */
     private class Found(val bytes: ByteArray, val area: Long, val cover: Double?) {
-        /** Peste imagine mai sunt desenate lucruri (linii, forme, text). */
+        /** Peste imagine mai sunt lucruri pe care nu le desenăm (linii, text, alte imagini). */
         var drawnOver = false
+        /** Unde e pusă imaginea în desen (stânga, sus, lățime, înălțime), dacă se știe. */
+        var place: DoubleArray? = null
+        val shapes = ArrayList<Shape>()
     }
+
+    /**
+     * O formă plină. [ops]: M = începe la un punct, L = linie, C = curbă (3 puncte), Z = închide;
+     * [points] sunt perechi x, y, ca parte din lățimea și înălțimea imaginii (0–1).
+     */
+    class Shape(val color: Int, val evenOdd: Boolean, val ops: CharArray, val points: FloatArray)
 
     /** Imaginea dinăuntru, gata de citit cu orice program, sau null dacă nu e niciuna potrivită. */
     fun picture(b: ByteArray): ByteArray? = find(b)?.bytes
 
-    /** Imaginea dinăuntru e doar o parte: peste ea mai e desenat ceva, care nu se va vedea (ex. emblema unei sigle). */
+    /** Formele de desenat peste [picture], în ordine. */
+    fun shapes(b: ByteArray): List<Shape> = if (isMetafile(b)) find(b)?.shapes.orEmpty() else emptyList()
+
+    /** Imaginea dinăuntru e doar o parte: peste ea mai e ceva ce nu desenăm și nu se va vedea. */
     fun isPartial(b: ByteArray): Boolean = find(b)?.drawnOver == true
 
     private fun find(b: ByteArray): Found? {
@@ -33,7 +46,7 @@ object Metafile {
         } catch (_: IndexOutOfBoundsException) {
             return null // fișier tăiat sau stricat
         }
-        return found.filter { it.cover == null || it.cover >= MIN_COVER }.maxByOrNull { it.area }
+        return found.filter { it.cover == null || it.cover >= MIN_COVER }.maxWithOrNull(compareBy({ it.area }, { !it.drawnOver }))
     }
 
     fun isMetafile(b: ByteArray) = isEmf(b) || isWmf(b)
@@ -51,18 +64,32 @@ object Metafile {
         val out = ArrayList<Found>()
         val width = b.i32(16) - b.i32(8)
         val height = b.i32(20) - b.i32(12)
+        val shapes = EmfShapes(b)
         var o = 0
-        var inPath = false
         while (o + 8 <= b.size) {
             val size = b.i32(o + 4)
             if (size < 8 || size > b.size - o) break
             val type = b.i32(o)
-            if (type == 59) inPath = true else if (type == 60 || type == 68) inPath = false // BeginPath, EndPath, AbortPath
-            if (!inPath && type in EMF_DRAWING) out.forEach { it.drawnOver = true }
+            when (val drawn = shapes.read(type, o, size, type in EMF_DRAWING)) {
+                EmfShapes.NOTHING -> {}
+                is EmfShapes.Fill -> out.forEach { f ->
+                    val shape = f.place?.let { drawn.over(it) }
+                    if (shape != null) f.shapes.add(shape)
+                    if (shape == null || drawn.outlined) f.drawnOver = true
+                }
+                else -> out.forEach { it.drawnOver = true }
+            }
+            fun picture(at: Int, sized: Int) = emfDib(b, o, size, at, width, height)?.let { found ->
+                // O imagine mai mică peste cele dinainte: nu o punem, deci ele sunt incomplete.
+                if (found.cover != null && found.cover < MIN_COVER) out.forEach { it.drawnOver = true }
+                found.place = shapes.place(o + 24, o + sized)
+                out.add(found)
+            }
             when (type) {
                 14 -> break
-                80, 81 -> emfDib(b, o, size, 48, width, height)?.let { out.add(it) }       // SetDIBitsToDevice, StretchDIBits
-                76, 77, 114 -> emfDib(b, o, size, 84, width, height)?.let { out.add(it) }  // BitBlt, StretchBlt, AlphaBlend
+                80 -> picture(48, 40)          // SetDIBitsToDevice
+                81 -> picture(48, 72)          // StretchDIBits
+                76, 77, 114 -> picture(84, 32) // BitBlt, StretchBlt, AlphaBlend
                 70 -> if (size >= 16 && b.i32(o + 12) == EMF_PLUS) emfPlus(b, o + 16, o + size, out)
             }
             o += size
@@ -166,7 +193,8 @@ object Metafile {
         return Found(file, area, cover)
     }
 
-    private fun ByteArray.u16(o: Int) = (this[o].toInt() and 0xFF) or ((this[o + 1].toInt() and 0xFF) shl 8)
-    private fun ByteArray.i16(o: Int) = u16(o).toShort().toInt()
-    private fun ByteArray.i32(o: Int) = u16(o) or (u16(o + 2) shl 16)
 }
+
+internal fun ByteArray.u16(o: Int) = (this[o].toInt() and 0xFF) or ((this[o + 1].toInt() and 0xFF) shl 8)
+internal fun ByteArray.i16(o: Int) = u16(o).toShort().toInt()
+internal fun ByteArray.i32(o: Int) = u16(o) or (u16(o + 2) shl 16)

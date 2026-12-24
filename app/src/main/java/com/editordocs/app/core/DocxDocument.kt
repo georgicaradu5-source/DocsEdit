@@ -892,8 +892,10 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     }
 
     /** Combină conținutul vechi cu textul nou, păstrând originea fiecărui caracter. */
-    private fun mergeContent(old: ParaContent, newText: String, newStyles: List<CharStyle>, base: CharStyle, caret: Int): ParaContent {
-        val map = mapChars(old.text, newText, caret)
+    private fun mergeContent(old: ParaContent, edited: String, newStyles: List<CharStyle>, base: CharStyle, caret: Int): ParaContent {
+        // Editorul arată semnele vechi din Windows ca semne obișnuite ([Chars.shown]); cele neatinse rămân cum erau.
+        val map = mapChars(Chars.shown(old.text), Chars.shown(edited), caret)
+        val newText = String(CharArray(edited.length) { if (map[it] >= 0) old.text[map[it]] else edited[it] })
         // Atomii supraviețuiesc doar dacă toate caracterele lor au rămas, în ordine.
         val inverse = IntArray(old.length) { -1 }
         for (j in map.indices) if (map[j] >= 0) inverse[map[j]] = j

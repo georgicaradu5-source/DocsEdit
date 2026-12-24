@@ -100,6 +100,26 @@ class PdfPagesTest {
             assertEquals(at, r.pageOf("Tabelul unu"), r.pageOf("Rând 0"))
         }
 
+    private fun table(rows: List<String>, header: Boolean, line: Int = 360) = """<w:tbl><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid>""" +
+        rows.mapIndexed { i, s -> "<w:tr>${if (header && i == 0) "<w:trPr><w:tblHeader/></w:trPr>" else ""}<w:tc>${text(s, spacing(line))}</w:tc></w:tr>" }.joinToString("") + "</w:tbl>"
+
+    @Test fun `capul de tabel nu ramane singur jos pe pagina`() {
+        for (header in listOf(true, false)) for (line in listOf(360, 900)) {
+            nearBottom(table(listOf("Cap de tabel", "Primul rând", "Al doilea rând"), header, line)) { r, at ->
+                assertEquals("$at, marcat: $header", r.pageOf("Cap de tabel"), r.pageOf("Primul rând"))
+            }
+            nearBottom(title("Tabelul unu") + table(listOf("Cap de tabel", "Primul rând", "Al doilea rând"), header, line)) { r, at ->
+                assertEquals("$at, cu titlu, marcat: $header", r.pageOf("Tabelul unu"), r.pageOf("Primul rând"))
+            }
+        }
+    }
+
+    @Test(timeout = 30_000) fun `un rand de tabel cat o pagina nu blocheaza si nu lasa pagini goale`() {
+        val r = Bench.render(doc(text("Înainte.") + table(listOf("Cap de tabel", long.repeat(38), "Ultimul rând"), true, 240) + text("După.")))
+        assertTrue(r.pages.none { it.rows.isEmpty() })
+        assertTrue(r.pageOf("Ultimul rând") > 0)
+    }
+
     @Test fun `titlul merge si cand randul de sub el are o nota lunga`() =
         nearBottom(
             title("Titlul") + Sample.p(Sample.run("Text cu notă", times12) + Sample.note(1), spacing(240)),
@@ -239,6 +259,100 @@ class PdfPagesTest {
         assertTrue("adresa rămâne neschimbată", "https://exemplu.ro/carti/paduri-si-livezi/capitolul-doi.html" in rows.joinToString(""))
     }
 
+    @Test fun `semnele stricate la trecerea din doc se vad ca puncte de suspensie`() {
+        val r = Bench.render(doc(text("Capitol\u0085\u0085.. 9", spacing(240))))
+        assertEquals("Capitol…….. 9", r.pages[0].rows[0].second)
+    }
+
+    // ---------- Tabulatori și cuprins automat ----------
+
+    private val tab = "<w:r><w:rPr>$times12</w:rPr><w:tab/></w:r>"
+    private fun stops(vararg s: String) = "<w:tabs>" + s.joinToString("") { val (kind, pos, leader) = it.split(' '); """<w:tab w:val="$kind" w:leader="$leader" w:pos="$pos"/>""" } + "</w:tabs>"
+    private fun indent(left: Int) = """<w:ind w:left="$left"/>"""
+    private val margin = 1701 / 20f
+    private val edge = margin + 9071 / 20f
+    private fun Ink.end() = x + width
+
+    /** Punctele de dinaintea numărului: destule, după titlu, până lângă număr. */
+    private fun checkDots(page: RecordingCanvas, title: String, number: String) {
+        val n = page.ink.first { it.text.trim() == number }
+        val dots = page.ink.filter { "....." in it.text && Math.abs(it.y - n.y) < 0.1f }
+        assertEquals("„$title”: numărul se termină la margine", edge, n.end(), 0.5f)
+        assertEquals("„$title”: un singur șir de puncte", 1, dots.size)
+        val end = page.ink.filter { Math.abs(it.y - n.y) < 0.1f && "....." !in it.text && it.text.trim() != number }.maxOf { it.end() }
+        assertTrue("„$title”: punctele încep după titlu", dots[0].x >= end - 0.1f && dots[0].x < end + 3.2f)
+        assertTrue("„$title”: punctele ajung la număr", dots[0].end() <= n.x + 0.1f && dots[0].end() > n.x - 3.2f)
+        // Ca în Word, punctele de pe rânduri diferite sunt unele sub altele.
+        val step = 3f
+        assertEquals("„$title”: punctele sunt aliniate între rânduri", 0f, ((dots[0].x - margin + 0.05f) % step) - 0.05f, 0.1f)
+    }
+
+    @Test fun `cuprinsul automat are puncte si numerele la margine`() {
+        val rows = listOf(Triple("Partea I. Pădurea", 0, "3"), Triple("1.1 Copacii bătrâni", 284, "12"), Triple("1.1.1 Stejarul de lângă fântână", 851, "101"))
+        val stop = stops("right 9071 dot")
+        val direct = rows.map { (t, ind, n) -> Sample.p(Sample.run(t, times12) + tab + Sample.run(n, times12), stop + spacing(276) + indent(ind)) }
+        // La fel când tabulatorul vine din stil.
+        val styled = rows.map { (t, ind, n) -> Sample.p(Sample.run(t, times12) + tab + Sample.run(n, times12), """<w:pStyle w:val="TOC1"/>""" + spacing(276) + indent(ind)) }
+        for ((kind, body) in listOf("direct" to direct, "din stil" to styled)) {
+            val r = Bench.render(doc(body.joinToString("")) { it.edit("word/styles.xml", """<w:name w:val="toc 1"/>""", """<w:name w:val="toc 1"/><w:pPr>$stop</w:pPr>""") })
+            assertEquals(kind, 3, r.pages[0].rows.size)
+            for ((t, _, n) in rows) checkDots(r.pages[0], "$t, $kind", n)
+        }
+    }
+
+    @Test fun `un titlu lung din cuprins trece pe doua randuri, cu numarul pe al doilea`() {
+        val r = Bench.render(doc(Sample.p(Sample.run(long.trim(), times12) + tab + Sample.run("27", times12), stops("right 9071 dot") + spacing(240))))
+        assertEquals(2, r.pages[0].rows.size)
+        assertTrue(r.pages[0].rows[1].second.endsWith("27"))
+        checkDots(r.pages[0], "titlul lung", "27")
+    }
+
+    @Test fun `un rand din cuprins fara numar are puncte pana la margine`() {
+        val r = Bench.render(doc(Sample.p(Sample.run("Încheiere", times12) + tab, stops("right 9071 dot") + spacing(240))))
+        assertEquals(1, r.pages[0].rows.size)
+        assertEquals(edge, r.pages[0].ink.single { "....." in it.text }.end(), 3.1f)
+    }
+
+    @Test fun `tabulatorii alesi in document sunt la locul lor`() {
+        fun at(word: String, body: String) = Bench.render(doc(body)).pages[0].ink.first { word in it.text }
+        fun row(vararg s: String, more: String = "") = Sample.p(Sample.run("Unu", times12) + tab + Sample.run("Doi 7,25", times12), stops(*s) + spacing(240) + more)
+        assertEquals("stânga", margin + 100, at("Doi", row("left 2000 none")).x, 0.2f)
+        assertEquals("dreapta", margin + 200, at("Doi", row("right 4000 none")).end(), 0.2f)
+        assertEquals("centru", margin + 200, at("Doi", row("center 4000 none")).let { it.x + it.width / 2 }, 0.2f)
+        assertEquals("zecimal", margin + 200, at("Doi", row("decimal 4000 none")).let { it.end() - trueTimes(",25") }, 0.3f)
+        assertEquals("primul de după text", margin + 300, at("Doi", row("left 200 none", "left 6000 none")).x, 0.2f)
+        assertEquals("după ultimul ales, cei obișnuiți", margin + 36, at("Doi", row("left 200 none")).x, 0.2f)
+        assertEquals("cei obișnuiți se măsoară de la margine", margin + 72, at("Doi", row(more = indent(500))).x, 0.2f)
+    }
+
+    @Test fun `tabulatorii care nu mai incap trec pe randul urmator`() {
+        // Pe un rând încap 12 (până la 432 de puncte din 453); ceilalți pleacă de la începutul rândului următor.
+        fun at(tabs: Int, more: String = "") = Bench.render(doc(Sample.p(Sample.run("Unu", times12) + tab.repeat(tabs) + Sample.run("Doi", times12), spacing(240) + more))).pages[0]
+            .let { p -> p.ink.first { "Doi" in it.text }.let { it.x - margin to Math.round((it.y - p.ink[0].y) / 13.8f) } }
+        assertEquals(11 * 36f, at(11).first, 0.3f)
+        assertEquals(0, at(11).second)
+        assertEquals(6 * 36f, at(18).first, 0.3f)
+        assertEquals(1, at(18).second)
+        assertEquals("trei rânduri", 2, at(30).second)
+        assertEquals("cu rândurile următoare retrase", 36f * 6, at(17, """<w:ind w:left="720" w:hanging="720"/>""").first, 0.3f)
+    }
+
+    @Test fun `tabulatorii dintr-o celula ingusta nu strica pagina`() {
+        val cell = Sample.p(Sample.run("Unu", times12) + tab.repeat(5) + Sample.run("Doi", times12), stops("right 9071 dot") + spacing(240))
+        val r = Bench.render(doc("""<w:tbl><w:tblGrid><w:gridCol w:w="700"/></w:tblGrid><w:tr><w:tc>$cell</w:tc></w:tr></w:tbl>""" + text("După.")))
+        assertEquals(1, r.pages.size)
+        assertTrue(r.pages[0].has("Doi") && r.pages[0].has("După."))
+        assertTrue(r.pages[0].ink.first { "Doi" in it.text }.end() <= margin + 36f)
+    }
+
+    private fun trueTimes(s: String) = Paint(Paint.LINEAR_TEXT_FLAG).apply { typeface = Bench.fonts.typeface(com.editordocs.app.core.FontKind.SERIF, false, false); textSize = 2048f }.measureText(s) * 12f / 2048f
+
+    @Test fun `un tabulator din stil poate fi scos in paragraf`() {
+        val body = Sample.p(Sample.run("Unu", times12) + tab + Sample.run("Doi", times12), """<w:pStyle w:val="TOC1"/>""" + stops("clear 9071 none") + spacing(240))
+        val r = Bench.render(doc(body) { it.edit("word/styles.xml", """<w:name w:val="toc 1"/>""", """<w:name w:val="toc 1"/><w:pPr>${stops("right 9071 dot")}</w:pPr>""") })
+        assertEquals(margin + 36, r.pages[0].ink.first { "Doi" in it.text }.x, 0.2f)
+    }
+
     // ---------- 5. Simboluri ----------
 
     @Test fun `simbolurile din Word se vad`() {
@@ -277,6 +391,35 @@ class PdfPagesTest {
             assertEquals(name, 100f, p.pictures[0].height(), 0.1f)
             assertFalse(name, p.has(noPicture))
         }
+    }
+
+    @Test fun `formele pline desenate peste imagine se vad`() {
+        // O siglă: fundal roșu, un cerc albastru cu gaură, un pătrat verde pus cu altă scară.
+        val circle = Metafiles.moveTo(80, 25) + Metafiles.curveTo(80, 36, 71, 45, 60, 45) + Metafiles.curveTo(49, 45, 40, 36, 40, 25, 40, 14, 49, 5, 60, 5, 71, 5, 80, 14, 80, 25) + Metafiles.close
+        val logo = Metafiles.emf(
+            Metafiles.stretchDib(400, 200),
+            Metafiles.polyFill(1) + Metafiles.brush(1, 0x0000FF) + Metafiles.begin + circle + Metafiles.box(55, 20, 65, 30) + Metafiles.end + Metafiles.fill,
+            Metafiles.saveDc + Metafiles.mapping(8, 1000 to 1000, 1000 to 500, 0 to 0, 100 to 50) +
+                Metafiles.brush(2, 0x00FF00) + Metafiles.begin + Metafiles.box(1050, 1050, 1150, 1100) + Metafiles.end + Metafiles.fill + Metafiles.restoreDc,
+            Metafiles.select(0x80000004.toInt()) + Metafiles.begin + Metafiles.box(90, 40, 100, 50) + Metafiles.end + Metafiles.fill,
+        )
+        val b = com.editordocs.app.pdf.Pictures.decode(logo, 2400)!!
+        fun at(x: Int, y: Int) = Integer.toHexString(b.getPixel(b.width * x / 100, b.height * y / 50))
+        assertEquals("fundalul", "ffff0000", at(30, 25))
+        assertEquals("cercul", "ff0000ff", at(47, 25))
+        assertEquals("în afara cercului, în colțul lui", "ffff0000", at(41, 7))
+        assertEquals("gaura din cerc", "ffff0000", at(60, 25))
+        assertEquals("pătratul cu altă scară", "ff00ff00", at(10, 7))
+        assertEquals("în afara lui", "ffff0000", at(10, 12))
+        assertEquals("pensula din Windows, după întoarcerea la scara veche", "ff000000", at(95, 45))
+        assertEquals("proporțiile rămân", 2f, b.width.toFloat() / b.height, 0.01f)
+    }
+
+    @Test fun `formele raman clare si peste o imagine mica`() {
+        val b = com.editordocs.app.pdf.Pictures.decode(Metafiles.emf(Metafiles.stretchDib(10, 5), Metafiles.brush(1, 0x0000FF) + Metafiles.begin + Metafiles.box(33, 10, 47, 20) + Metafiles.end + Metafiles.fill), 2400)!!
+        assertTrue("${b.width}", b.width >= 800)
+        assertEquals("ff0000ff", Integer.toHexString(b.getPixel(b.width * 34 / 100, b.height * 11 / 50)))
+        assertEquals("ffff0000", Integer.toHexString(b.getPixel(b.width * 32 / 100, b.height * 11 / 50)))
     }
 
     @Test fun `imaginile care nu se vad sunt numarate pentru avertisment`() {

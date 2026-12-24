@@ -15,10 +15,14 @@ import java.io.File
 @Config(sdk = [35], manifest = Config.NONE)
 class RenderFile {
     @Test fun render() {
-        val file = System.getenv("PDFTEST_DOCX")
-        assumeTrue(file != null)
-        val out = File(System.getenv("PDFTEST_OUT")).apply { mkdirs() }
-        val doc = DocxDocument.open(File(file!!))
+        val files = System.getenv("PDFTEST_DOCX")?.split(File.pathSeparator)
+        assumeTrue(files != null)
+        val outs = System.getenv("PDFTEST_OUT").split(File.pathSeparator)
+        files!!.zip(outs).forEach { (file, out) -> render(File(file), File(out).apply { mkdirs() }) }
+    }
+
+    private fun render(file: File, out: File) {
+        val doc = DocxDocument.open(file)
         repeat(2) { val t = System.nanoTime(); DocPages.layout(Bench.fonts, DocSnapshot.of(doc), null); File(out, "timp.txt").writeText("${(System.nanoTime() - t) / 1_000_000} ms") }
         val r = Bench.render(doc, 1.4f)
         r.pages.forEachIndexed { i, p ->

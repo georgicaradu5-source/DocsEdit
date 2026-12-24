@@ -16,12 +16,14 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.StrikethroughSpan
-import android.text.style.TabStopSpan
+import android.text.style.ReplacementSpan
 import android.text.style.UnderlineSpan
 import com.editordocs.app.core.AtomKind
 import com.editordocs.app.core.Block
 import com.editordocs.app.core.CharStyle
 import com.editordocs.app.core.Chars
+import com.editordocs.app.core.ParaFormat
+import com.editordocs.app.core.TabStop
 import com.editordocs.app.core.Container
 import com.editordocs.app.core.ContainerKind
 import com.editordocs.app.core.DocxDocument
@@ -103,6 +105,29 @@ private class RowHeightSpan(val height: Int, val atLeast: Boolean, val natural: 
         val drawn = fm.descent - fm.ascent
         fm.descent += (if (atLeast) maxOf(height, Math.round(drawn * natural)) else height) - drawn
         fm.bottom = fm.descent
+    }
+}
+
+/**
+ * Un tabulator cu lățimea deja aflată. Android știe doar tabulatori la stânga, fără puncte.
+ * [origin]: unde începe textul față de margine, ca punctele de pe rânduri diferite să cadă unele sub altele.
+ */
+private class TabSpan(private val leader: Char?, private val origin: Float, private val width: Int) : ReplacementSpan() {
+    override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) paint.getFontMetricsInt(fm)
+        return width
+    }
+
+    override fun draw(c: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val step = paint.measureText((leader ?: return).toString())
+        val first = Math.ceil((origin + x) / step.toDouble() - 0.01).toInt()
+        val last = Math.floor((origin + x + width) / step.toDouble() + 0.01).toInt()
+        if (last > first) c.drawText(leader.toString().repeat(last - first), first * step - origin, y.toFloat(), paint)
+    }
+
+    companion object {
+        /** Ține locul tabulatorului în text (pe „\t” Android l-ar așeza singur). */
+        const val MARK = '\uFFFC'
     }
 }
 
@@ -189,7 +214,10 @@ private class LineSpacing(val mult: Float, val add: Float, /** [mult] pentru spa
 
 private class Img(val bitmap: Bitmap?, val w: Float, val h: Float, val align: String)
 
-private class LaidTable(val rows: List<LaidRow>, val x: Float)
+private class LaidTable(val rows: List<LaidRow>, val x: Float, heads: Int) {
+    /** Câte rânduri de la început rămân împreună: capul de tabel (sau primul rând) și rândul de sub el. */
+    val together = minOf(rows.size, maxOf(heads, 1) + 1)
+}
 private class LaidRow(val cells: List<LaidCell>, val height: Float, val notes: List<String>)
 private class LaidCell(val cell: CellSnap, val x: Float, val w: Float, val content: List<Any>, val shading: Int?)
 
@@ -292,9 +320,9 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         while (i < snap.body.size && need <= room) {
             val item = laid(i)
             if (item is LaidTable) {
-                val row = item.rows.firstOrNull() ?: break
-                need += TABLE_GAP + row.height
-                notes += row.notes
+                val first = tableStart(item, room - need)
+                need += TABLE_GAP + first.sumOf { it.height.toDouble() }.toFloat()
+                first.forEach { notes += it.notes }
                 break
             }
             val lp = item as LaidPara
@@ -585,11 +613,12 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
                 .replace(Chars.INVISIBLE.toString(), "")
                 .replace(Chars.OBJECT.toString(), "")
                 .replace(Chars.SOFT_HYPHEN.toString(), "")
+                .replace('\t', TabSpan.MARK)
             appendStyled(sb, text, info.style)
             i = j
         }
         // O imagine singură în paragraf nu are și un rând gol sub ea.
-        if (images.isEmpty() || pieces.isNotEmpty() || sb.isNotBlank()) pieces.add(sb to notes)
+        if (images.isEmpty() || pieces.isNotEmpty() || sb.any { !it.isWhitespace() && it != TabSpan.MARK }) pieces.add(sb to notes)
 
         val empty = content.length == 0 || pieces.all { it.first.isEmpty() }
         val paintStyle = if (empty) p.mark else base
@@ -623,11 +652,12 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         }
         val layouts = pieces.mapIndexed { idx, (text, noteList) ->
             val spacing = lineSpacing(paint, f.line, f.lineRule, text)
-            if (text.contains('\t')) for (stop in 1..(layoutWidth / TAB).toInt()) {
-                text.setSpan(TabStopSpan.Standard((stop * TAB * UNIT).toInt()), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val first = if (idx == 0) firstIndent else 0f
+            placeTabs(text, paint, f, x, layoutWidth, if (label == null && hanging > 0f) leftInd else null, restIndent) { before ->
+                buildLayout(PageText(before), paint, layoutWidth, "left", spacing, first, restIndent)
             }
             val pageText = PageText(text)
-            Piece(buildLayout(pageText, paint, layoutWidth, f.align, spacing, if (idx == 0) firstIndent else 0f, restIndent), pageText, noteList, spacing)
+            Piece(buildLayout(pageText, paint, layoutWidth, f.align, spacing, first, restIndent), pageText, noteList, spacing)
         }
 
         return LaidPara(
@@ -649,6 +679,55 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
             pageBreakBefore = f.pageBreakBefore,
             sectionEnd = p.sectionEnd,
         )
+    }
+
+    /**
+     * Dă fiecărui tabulator lățimea lui, ca în Word: până la primul loc ales în document care vine după text sau, dacă
+     * nu mai e niciunul, până la următorul obișnuit. Locurile se măsoară de la margine; textul începe la [x] de ea.
+     * [hang] e retragerea rândurilor următoare, care ține și ea loc de tabulator; [rest] e aceeași, față de [x].
+     * [layout] așază textul de dinainte.
+     */
+    private fun placeTabs(
+        text: SpannableStringBuilder, paint: TextPaint, f: ParaFormat, x: Float, width: Float, hang: Float?, rest: Float,
+        layout: (SpannableStringBuilder) -> StaticLayout,
+    ) {
+        val edge = (x + width) * UNIT
+        val stops = f.tabs + listOfNotNull(hang?.let { TabStop(Math.round(it * 20)) })
+        // Rotunjirile pot lăsa textul cu puțin înaintea unui loc la care a ajuns deja.
+        fun after(at: Float) = stops.filter { it.pos / 20f * UNIT > at + 4 }.minByOrNull { it.pos }
+            ?: TabStop(Math.round((Math.floor((at + 4.0) / (TAB * UNIT)) + 1) * TAB * 20).toInt())
+        var count = 0
+        for (i in text.indices) {
+            if (text[i] != TabSpan.MARK) continue
+            if (++count > MAX_TABS) {
+                text.setSpan(TabSpan(null, x * UNIT, (TAB * UNIT).toInt()), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                continue
+            }
+            val at = x * UNIT + layout(SpannableStringBuilder(text, 0, i)).getPrimaryHorizontal(i)
+            val stop = after(at)
+            if (stop.kind == "left" && stop.pos / 20f * UNIT > edge + 1) {
+                // Nu mai încape: tabulatorul trece pe rândul următor și se măsoară de la începutul lui.
+                val start = (x + rest) * UNIT
+                val w = maxOf(after(start).pos / 20f * UNIT - start, edge - at + 2).coerceAtMost(edge - start)
+                text.setSpan(TabSpan(stop.leader, x * UNIT, w.toInt()), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                continue
+            }
+            // Textul care se așază față de tabulator: până la următorul tabulator sau până la capătul rândului.
+            val end = (i + 1 until text.length).firstOrNull { text[it] == TabSpan.MARK || text[it] == '\n' } ?: text.length
+            fun wide(to: Int) = if (to > i + 1) Layout.getDesiredWidth(text, i + 1, to, paint) else 0f
+            val segment = wide(end)
+            val before = when (stop.kind) {
+                "right" -> segment
+                "center" -> segment / 2
+                "decimal" -> wide((i + 1 until end).firstOrNull { text[it] == ',' || text[it] == '.' } ?: end)
+                else -> 0f
+            }
+            var w = stop.pos / 20f * UNIT - before - at
+            // Textul de după nu trece de margine, dacă are loc până la ea.
+            if (stop.kind != "left") w = minOf(w, edge - at - segment)
+            w = minOf(w, edge - at)
+            text.setSpan(TabSpan(stop.leader, x * UNIT, Math.floor(w.toDouble()).toInt().coerceAtLeast(1) - 1), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
     }
 
     private fun buildLayout(
@@ -699,7 +778,7 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
 
     private fun appendStyled(sb: SpannableStringBuilder, raw: String, s: CharStyle) {
         if (raw.isEmpty()) return
-        val text = if (s.caps) raw.uppercase() else raw
+        val text = Chars.shown(if (s.caps) raw.uppercase() else raw)
         val start = sb.length
         sb.append(text)
         val end = sb.length
@@ -844,20 +923,32 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
             }.distinct()
             LaidRow(cells, h, notes)
         }
-        return LaidTable(rows, 0f)
+        return LaidTable(rows, 0f, t.rows.takeWhile { it.isHeader }.size)
+    }
+
+    /** Rândurile de la începutul tabelului care rămân pe aceeași pagină, dacă încap în [room]; altfel, doar primul. */
+    private fun tableStart(t: LaidTable, room: Float): List<LaidRow> {
+        val rows = t.rows.take(t.together)
+        val notes = rows.flatMap { it.notes }.distinct()
+        val need = TABLE_GAP + rows.sumOf { it.height.toDouble() } + notes.sumOf { noteHeight(it).toDouble() } + noteSeparator
+        return if (need <= room) rows else rows.take(1)
     }
 
     private fun placeTable(id: Long, t: LaidTable) {
         y += TABLE_GAP
-        for (row in t.rows) {
-            val notes = row.notes.filter { it !in placedNotes }
-            val notesH = notes.sumOf { noteHeight(it).toDouble() }.toFloat() +
-                if (pageNotes.isEmpty() && notes.isNotEmpty()) noteSeparator else 0f
-            if (y + row.height + notesH > bottomLimit && pageHasContent) breakPage()
+        val start = tableStart(t, pageHeightAvailable())
+        t.rows.forEachIndexed { i, row ->
+            // Capul de tabel nu rămâne singur jos pe pagină: trece mai departe odată cu primul rând.
+            val group = if (i == 0) start else listOf(row)
+            val need = group.sumOf { it.height.toDouble() }.toFloat()
+            val fresh = group.flatMap { it.notes }.distinct().filter { it !in placedNotes }
+            val notesH = fresh.sumOf { noteHeight(it).toDouble() }.toFloat() +
+                if (pageNotes.isEmpty() && fresh.isNotEmpty()) noteSeparator else 0f
+            if (y + need + notesH > bottomLimit && pageHasContent) breakPage()
             markBlock(id)
             canvas?.let { drawRow(it, row, left + t.x, y) }
             y += row.height
-            notes.forEach { addNote(it) }
+            row.notes.filter { it !in placedNotes }.forEach { addNote(it) }
             pageHasContent = true
         }
         y += 4f
@@ -885,6 +976,8 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         const val TABLE_GAP = 2f
         /** Tabulatorii obișnuiți din Word: din 1,27 în 1,27 cm. */
         const val TAB = 36f
+        /** De la atâția tabulatori într-un paragraf, restul au lățime fixă (fiecare cere o așezare a textului de dinainte). */
+        const val MAX_TABS = 200
         const val CELL_PAD = 5.4f
         const val CELL_PAD_V = 1f
 

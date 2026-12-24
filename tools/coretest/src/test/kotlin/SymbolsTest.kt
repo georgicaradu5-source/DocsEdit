@@ -50,4 +50,30 @@ class SymbolsTest {
         assertEquals("Da ☑ Nu", d.body.allParagraphs()[0].content.text)
         assertEquals(listOf("Wingdings:F0FE"), d.savedSymbols())
     }
+
+    // ---------- Semne stricate la trecerea din .doc ----------
+
+    private val broken = "Capitol\u0085\u0085.. 9"
+
+    @Test fun `punctele de suspensie stricate se vad, dar raman in fisier cum erau`() {
+        val d = doc(Sample.p(Sample.run(broken)))
+        val p = d.body.allParagraphs()[0]
+        assertEquals("Capitol……..", Chars.shown(p.content.text).dropLast(2))
+        // Editorul arată „…” și trimite înapoi ce arată: semnele neatinse rămân cele din fișier.
+        d.applyEdit(p, "Un capitol…….. 9", List(16) { p.content.info[0].style })
+        assertEquals("Un capitol\u0085\u0085.. 9", p.content.text)
+        assertTrue("\u0085\u0085.. 9" in Sample.unzip(d.saveTo(dir)).getValue("word/document.xml").toString(Charsets.UTF_8))
+    }
+
+    @Test fun `punctele de suspensie scrise de mana raman obisnuite`() {
+        val d = doc(Sample.p(Sample.run(broken)))
+        val p = d.body.allParagraphs()[0]
+        d.applyEdit(p, "Capitol……..… 9", List(14) { p.content.info[0].style })
+        assertEquals("Capitol\u0085\u0085..… 9", p.content.text)
+    }
+
+    @Test fun `celelalte semne vechi din Windows`() {
+        assertEquals("„a” – ‘b’ € ™ š", Chars.shown("\u0084a\u0094 \u0096 \u0091b\u0092 \u0080 \u0099 \u009A"))
+        assertEquals("text obișnuit, ăîșț", Chars.shown("text obișnuit, ăîșț"))
+    }
 }

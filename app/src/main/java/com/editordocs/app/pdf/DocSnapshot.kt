@@ -26,7 +26,7 @@ class PSnap(
 )
 
 class TSnap(val id: Long, val rows: List<RowSnap>, val gridWidths: List<Int>)
-class RowSnap(val cells: List<CellSnap>)
+class RowSnap(val cells: List<CellSnap>, val isHeader: Boolean)
 class CellSnap(val blocks: List<Any>, val gridSpan: Int, val vMerge: String?, val shading: String?)
 
 /**
@@ -75,7 +75,7 @@ class DocSnapshot(
                     is ParagraphBlock -> para(b)
                     is TableBlock -> TSnap(
                         b.id,
-                        b.rows.map { r -> RowSnap(r.cells.map { c -> CellSnap(blocks(c.content.blocks), c.gridSpan, c.vMerge, c.shading) }) },
+                        b.rows.map { r -> RowSnap(r.cells.map { c -> CellSnap(blocks(c.content.blocks), c.gridSpan, c.vMerge, c.shading) }, r.isHeader) },
                         b.gridWidths,
                     )
                 }

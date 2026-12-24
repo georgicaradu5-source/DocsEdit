@@ -39,6 +39,29 @@ object Metafiles {
         })
     }
 
+    private fun ints(type: Int, vararg v: Int) = record(type, le(v.size * 4) { v.forEach { putInt(it) } })
+    /** Creează pensula [id] de culoarea [rgb] (ex. 0xFF0000 = roșu) și o alege. */
+    fun brush(id: Int, rgb: Int, style: Int = 0): ByteArray {
+        val bgr = (rgb and 0xFF shl 16) or (rgb and 0xFF00) or (rgb shr 16 and 0xFF)
+        return ints(39, id, style, bgr, 0) + ints(37, id)
+    }
+    fun select(handle: Int) = ints(37, handle)
+    fun moveTo(x: Int, y: Int) = ints(27, x, y)
+    fun lineTo(x: Int, y: Int) = ints(54, x, y)
+    /** Curbe (câte trei puncte), cu numere pe 16 biți, ca în siglele din Word. */
+    fun curveTo(vararg xy: Int) = record(88, le(20 + xy.size * 2) { repeat(4) { putInt(0) }; putInt(xy.size / 2); xy.forEach { putShort(it.toShort()) } })
+    val begin = ints(59)
+    val close = ints(61)
+    val end = ints(60)
+    val fill = ints(62, 0, 0, 0, 0)
+    fun box(l: Int, t: Int, r: Int, b: Int) = moveTo(l, t) + lineTo(r, t) + lineTo(r, b) + lineTo(l, b) + close
+    fun polyFill(mode: Int) = ints(19, mode)
+    fun mapping(mode: Int, winOrg: Pair<Int, Int>, winExt: Pair<Int, Int>, viewOrg: Pair<Int, Int>, viewExt: Pair<Int, Int>) =
+        ints(17, mode) + ints(10, winOrg.first, winOrg.second) + ints(9, winExt.first, winExt.second) +
+            ints(12, viewOrg.first, viewOrg.second) + ints(11, viewExt.first, viewExt.second)
+    val saveDc = ints(33)
+    val restoreDc = ints(34, -1)
+
     /** O linie: desen fără nicio imagine înăuntru. */
     val line = record(54, le(8) { putInt(100); putInt(50) })
 

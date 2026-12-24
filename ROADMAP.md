@@ -3,7 +3,7 @@
 **Ținta:** aplicația publicată pe Google Play, **gratuită, fără reclame și fără conturi**. Apoi conturile
 sociale și campania de adopție.
 
-**Versiunea stabilă de acum:** [v0.1.35](https://github.com/georgicaradu5-source/DocsEdit/releases/tag/v0.1.35)
+**Versiunea stabilă de acum:** [v0.1.40](https://github.com/georgicaradu5-source/DocsEdit/releases/tag/v0.1.40)
 (Word și PDF, română și engleză, salvare verificată, copii de siguranță).
 
 ## Principiile produsului (după ele se decide orice)
@@ -160,7 +160,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A6 | **Setul de documente de referință** (fidelitate) | M | ☐ |
 | A7 | **Documente speciale tratate cinstit** | S | ☐ |
 | A8 | **Limite pentru PDF** | S | ☐ |
-| A11 | **Semnele care nu se văd (comentarii, bookmark-uri, câmpuri) rămân la locul lor** la orice editare | M | în probă (PR 1) |
+| A11 | **Semnele care nu se văd (comentarii, bookmark-uri, câmpuri) rămân la locul lor** la orice editare | M | ☑ v0.1.40 |
 | A12 | **Exportul PDF: fidelitate** (găsit pe lucrarea de licență, 23 dec. 2026) | M | ☐ |
 | A13 | **Compatibilitate: ce are Word și aplicația nu arată** | L (pe bucăți) | ☐ |
 | A9 | **Bibliotecile la zi** | S | ☐ |
@@ -238,7 +238,7 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 - **Documente cu modificări urmărite sau comentarii:** avertisment la deschidere („se păstrează, dar nu se văd; editarea paragrafelor cu modificări urmărite le poate accepta”) sau blocarea editării doar pe acele paragrafe.
 - **Formatul .dotx/.docm:** comportament clar.
 
-- Avertismentul pentru comentarii și modificări urmărite: în probă (PR 1). Restul punctului rămâne de făcut.
+- Avertismentul pentru comentarii și modificări urmărite: ☑ v0.1.40. Restul punctului rămâne de făcut.
 
 **A12 – exportul PDF.** Găsit pe o lucrare reală (52 de pagini). Ordinea stabilită (23 dec. 2026):
 1. Ultimul rând al fiecărui paragraf își pierde spațierea dintre rânduri: paragrafele se lipesc, iar lucrarea iese cu mai puține pagini.

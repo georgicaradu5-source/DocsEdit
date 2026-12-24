@@ -152,13 +152,18 @@ private class PageText(private val all: SpannableStringBuilder) : Spanned by all
 }
 
 /** O bucată de text așezată pe rânduri. Toate înălțimile sunt în puncte. */
-private class Piece(val layout: StaticLayout, val text: PageText, val noteAt: List<Pair<Int, String>>, spacing: LineSpacing) {
+private class Piece(val layout: StaticLayout, val text: PageText, val noteAt: List<Pair<Int, String>>, private val spacing: LineSpacing) {
     val lineCount = layout.lineCount
     /** StaticLayout nu pune spațierea și după ultimul rând; Word o pune, altfel paragrafele se lipesc. */
     private val lastExtra = (lineCount - 1).let { l -> spacing.extra((layout.getLineDescent(l) - layout.getLineAscent(l)).toFloat()) }
 
     fun top(line: Int): Float = layout.getLineTop(line) / UNIT
     fun bottom(line: Int): Float = (layout.getLineBottom(line) + if (line == lineCount - 1) lastExtra else 0f) / UNIT
+    /**
+     * Până unde trebuie să fie loc pe pagină ca rândul să încapă. Ca în Word, spațierea mai mare de un rând
+     * care vine sub ultimul rând al paginii poate ieși în margine.
+     */
+    fun needed(line: Int): Float = bottom(line) - spacing.loose((layout.getLineBottom(line) - layout.getLineTop(line)).toFloat(), line == lineCount - 1) / UNIT
     val height get() = bottom(lineCount - 1)
     val firstBaseline get() = layout.getLineBaseline(0) / UNIT
 
@@ -176,8 +181,10 @@ private class Piece(val layout: StaticLayout, val text: PageText, val noteAt: Li
 }
 
 /** Spațierea dintre rânduri: înălțimea rândului × [mult] + [add] (în unități de așezare). */
-private class LineSpacing(val mult: Float, val add: Float) {
+private class LineSpacing(val mult: Float, val add: Float, /** [mult] pentru spațierea „la un rând”. */ private val single: Float = mult) {
     fun extra(natural: Float) = natural * (mult - 1) + add
+    /** Cât din rând e doar spațiere peste „la un rând”; [height] o cuprinde deja, dacă rândul nu e ultimul ([bare]). */
+    fun loose(height: Float, bare: Boolean) = ((if (bare) height else (height - add) / mult) * (mult - single)).coerceAtLeast(0f)
 }
 
 private class Img(val bitmap: Bitmap?, val w: Float, val h: Float, val align: String)
@@ -216,6 +223,10 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
     private val framePaint = Paint(linePaint).apply { color = Color.GRAY }
     private val fillPaint = Paint().apply { style = Paint.Style.FILL }
 
+    /** Linia de deasupra notelor ocupă, ca în Word, un rând în stilul obișnuit al documentului. */
+    private val noteSeparator = textPaint(fonts.typeface(FontKind.of(snap.normal.font), false, false), snap.normal.sizeHalfPt / 2f)
+        .fontMetrics.let { (it.descent - it.ascent + it.leading) / UNIT }
+
     private val left get() = setup.left / 20f
     private val contentWidth get() = setup.contentWidth / 20f
     private val bottomLimit get() = bottomEdge() - notesBlockHeight()
@@ -227,7 +238,7 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         return setup.height / 20f - maxOf(setup.bottom / 20f, footerTop)
     }
 
-    private fun notesBlockHeight() = if (pageNotes.isEmpty()) 0f else notesHeight + NOTE_SEPARATOR
+    private fun notesBlockHeight() = if (pageNotes.isEmpty()) 0f else notesHeight + noteSeparator
 
     fun run(): PageMap {
         startSection()
@@ -292,7 +303,7 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
             need += lp.spaceBefore + lp.imagesHeight
             lp.pieces.firstOrNull()?.let { first ->
                 val last = if (whole) first.lineCount - 1 else minOf(1, first.lineCount - 1)
-                need += first.bottom(last)
+                need += if (whole) first.bottom(last) else first.needed(last)
                 for (l in 0..last) notes += first.notesOnLine(l)
             }
             if (!whole) break
@@ -301,8 +312,8 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         }
         val fresh = notes.filter { it !in placedNotes }
         val notesNeed = fresh.sumOf { noteHeight(it).toDouble() }.toFloat()
-        val separator = if (pageNotes.isEmpty() && fresh.isNotEmpty()) NOTE_SEPARATOR else 0f
-        if (y + need + notesNeed + separator > bottomLimit && need + notesNeed + NOTE_SEPARATOR <= room) breakPage()
+        val separator = if (pageNotes.isEmpty() && fresh.isNotEmpty()) noteSeparator else 0f
+        if (y + need + notesNeed + separator > bottomLimit && need + notesNeed + noteSeparator <= room) breakPage()
     }
 
     /** Ține minte pagina pe care apare prima dată blocul [id]. */
@@ -354,7 +365,7 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
     private fun drawNotes(c: Canvas) {
         if (pageNotes.isEmpty()) return
         var ny = bottomEdge() - notesHeight
-        c.drawLine(left, ny - NOTE_SEPARATOR / 2, left + 144f, ny - NOTE_SEPARATOR / 2, linePaint)
+        c.drawLine(left, ny - noteSeparator / 2, left + 144f, ny - noteSeparator / 2, linePaint)
         for (id in pageNotes) {
             for (item in noteLayouts[id].orEmpty()) {
                 ny += drawFlow(c, item, left, ny)
@@ -364,7 +375,7 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
 
     private fun drawFooter(c: Canvas) {
         val tpl = sections.getOrNull(sectionIndex)?.second ?: return
-        val paint = textPaint(fonts.typeface(FontKind.of(snap.footerFont), false, false), 11f)
+        val paint = textPaint(fonts.typeface(FontKind.of(snap.normal.font), false, false), 11f)
         // Ultimul rând stă cu partea de jos la distanța cerută de marginea foii.
         var fy = setup.height / 20f - setup.footer / 20f - paint.fontMetrics.descent / UNIT - (tpl.lines.size - 1) * FOOTER_LINE
         for ((text, align) in tpl.lines) {
@@ -420,8 +431,8 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         val last = if (piece == null || !lp.widowControl) 0 else if (piece.lineCount <= 3) piece.lineCount - 1 else 1
         val notes = if (piece == null || lp.images.isNotEmpty()) emptyList()
             else (0..last).flatMap { piece.notesOnLine(it) }.distinct().filter { it !in placedNotes }
-        val separator = if (pageNotes.isEmpty() && notes.isNotEmpty()) NOTE_SEPARATOR else 0f
-        val start = lp.images.firstOrNull()?.h ?: piece?.bottom(last) ?: 0f
+        val separator = if (pageNotes.isEmpty() && notes.isNotEmpty()) noteSeparator else 0f
+        val start = lp.images.firstOrNull()?.h ?: piece?.needed(last) ?: 0f
         return y + before + start + notes.sumOf { noteHeight(it).toDouble() }.toFloat() + separator <= bottomLimit
     }
 
@@ -435,10 +446,10 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
             var extraNotes = 0f
             val newNotes = ArrayList<String>()
             while (end < piece.lineCount) {
-                val lineH = piece.bottom(end) - piece.top(line)
+                val lineH = piece.needed(end) - piece.top(line)
                 val notes = piece.notesOnLine(end).filter { it !in placedNotes && it !in newNotes }
                 val notesH = notes.sumOf { noteHeight(it).toDouble() }.toFloat()
-                val sep = if (pageNotes.isEmpty() && newNotes.isEmpty() && notes.isNotEmpty()) NOTE_SEPARATOR else 0f
+                val sep = if (pageNotes.isEmpty() && newNotes.isEmpty() && notes.isNotEmpty()) noteSeparator else 0f
                 val limit = bottomLimit - extraNotes - notesH - sep
                 if (y + lineH > limit && (end > line || pageHasContent)) break
                 extraNotes += notesH + sep
@@ -682,7 +693,7 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         return when (rule) {
             "exact" -> LineSpacing(1f, line.toFloat() - drawn)
             "atLeast" -> LineSpacing(1f, maxOf(natural, line.toFloat()) - drawn)
-            else -> LineSpacing((line / 240f).coerceIn(0.5f, 5f) * natural / drawn, 0f)
+            else -> LineSpacing((line / 240f).coerceIn(0.5f, 5f) * natural / drawn, 0f, natural / drawn)
         }
     }
 
@@ -841,7 +852,7 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         for (row in t.rows) {
             val notes = row.notes.filter { it !in placedNotes }
             val notesH = notes.sumOf { noteHeight(it).toDouble() }.toFloat() +
-                if (pageNotes.isEmpty() && notes.isNotEmpty()) NOTE_SEPARATOR else 0f
+                if (pageNotes.isEmpty() && notes.isNotEmpty()) noteSeparator else 0f
             if (y + row.height + notesH > bottomLimit && pageHasContent) breakPage()
             markBlock(id)
             canvas?.let { drawRow(it, row, left + t.x, y) }
@@ -870,7 +881,6 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
     }
 
     companion object {
-        const val NOTE_SEPARATOR = 12f
         const val FOOTER_LINE = 13f
         const val TABLE_GAP = 2f
         /** Tabulatorii obișnuiți din Word: din 1,27 în 1,27 cm. */

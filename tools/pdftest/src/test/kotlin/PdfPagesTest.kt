@@ -180,6 +180,29 @@ class PdfPagesTest {
         assertEquals(lastLine(false), lastLine(true))
     }
 
+    @Test fun `spatierea de sub ultimul rand poate iesi din pagina`() {
+        // Un rând la 1,5 are 20,69 puncte, din care 6,9 sunt doar spațiu sub text.
+        fun rows(room: Float) = Bench.render(doc(List(30) { text("Rândul $it.", spacing(360)) }.joinToString(""), bottom = 16838 - 1440 - (room * 20).toInt()))
+            .pages[0].rows.count { "Rândul" in it.second }
+        assertEquals(10, rows(10 * 20.69f + 0.5f))
+        assertEquals(10, rows(10 * 20.69f - 6f))
+        assertEquals(9, rows(10 * 20.69f - 8f))
+    }
+
+    @Test fun `linia de deasupra notelor ocupa cat un rand obisnuit`() {
+        val body = text("Început.", spacing(240)) + Sample.p(Sample.run("Un rând cu notă", times12) + Sample.note(1), spacing(240)) + List(60) { text("Rândul $it.", spacing(240)) }.joinToString("")
+        val gaps = (1134..1410 step 12).map { bottom ->
+            // Stilul obișnuit are 16 puncte: linia ocupă 18,4, oricât de mic e textul.
+            val rows = Bench.render(doc(body, bottom = bottom) {
+                it.notes(listOf("Nota."))
+                it.edit("word/styles.xml", """<w:name w:val="Normal"/>""", """<w:name w:val="Normal"/><w:rPr><w:sz w:val="32"/></w:rPr>""")
+            }).pages[0].rows
+            rows.first { "Nota." in it.second }.first - rows.last { "Rândul" in it.second }.first
+        }
+        // Sub ultimul rând: coada literelor (3,1), linia și înălțimea literelor din notă (14,2).
+        assertTrue("$gaps", gaps.min() > 3.1f + 18.4f + 14.2f)
+    }
+
     // ---------- 4. Lățimea literelor ----------
 
     /** Lățimea adevărată, din font, fără rotunjiri. */

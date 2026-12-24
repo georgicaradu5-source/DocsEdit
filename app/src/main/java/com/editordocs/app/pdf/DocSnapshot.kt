@@ -38,7 +38,8 @@ class DocSnapshot(
     val notes: Map<String, List<Any>>,
     val sections: List<Pair<PageSetup, FooterTemplate?>>,
     val images: Map<String, ByteArray>,
-    val footerFont: String,
+    /** Stilul obișnuit al documentului („Normal”). */
+    val normal: CharStyle,
     /** Vezi [DocxDocument.addsParagraphSpacing]. */
     val addsParagraphSpacing: Boolean = false,
 ) {
@@ -83,7 +84,7 @@ class DocSnapshot(
             val notes = doc.footnotes.mapNotNull { c -> c.noteId?.let { it to blocks(c.blocks) } }.toMap()
             val sections = doc.sectionSetups().map { (el, setup) -> setup to doc.footerTemplate(el) }
                 .ifEmpty { listOf(doc.pageSetup() to null) }
-            return DocSnapshot(body, notes, sections, images, doc.styles.paragraphRPr(null).resolve().font, doc.addsParagraphSpacing)
+            return DocSnapshot(body, notes, sections, images, doc.styles.paragraphRPr(null).resolve(), doc.addsParagraphSpacing)
         }
     }
 }

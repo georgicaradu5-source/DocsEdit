@@ -21,7 +21,7 @@ sourceSets {
     main {
         // Restul din pdf/ are nevoie de aplicația întreagă sau citește PDF-uri gata făcute.
         kotlin.srcDir(app)
-        kotlin.include("core/**", "pdf/DocPages.kt", "pdf/DocSnapshot.kt")
+        kotlin.include("core/**", "pdf/DocPages.kt", "pdf/DocSnapshot.kt", "pdf/Pictures.kt")
     }
     test { kotlin.srcDir("../coretest/src/test/kotlin"); kotlin.include("Sample.kt", "Metafiles.kt", "Pdf*.kt", "Render*.kt") }
 }

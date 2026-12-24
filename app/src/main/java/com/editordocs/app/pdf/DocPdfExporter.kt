@@ -3,6 +3,7 @@ package com.editordocs.app.pdf
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.pdf.PdfDocument
+import com.editordocs.app.i18n.S
 import com.editordocs.app.ui.editor.AppFonts
 import java.io.ByteArrayOutputStream
 
@@ -22,7 +23,7 @@ object DocPdfExporter {
                     pdf.finishPage(page!!)
                     page = null
                 }
-            })
+            }, S.editor.pictureNotShown)
             return ByteArrayOutputStream().also { pdf.writeTo(it) }.toByteArray()
         } finally {
             pdf.close()

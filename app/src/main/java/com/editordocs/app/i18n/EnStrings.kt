@@ -140,6 +140,13 @@ object EnStrings : Strings {
         override fun saveFailed(error: String) = "Couldn't save: $error"
         override fun pdfCreated(name: String) = "PDF created: $name"
         override fun pdfFailed(error: String) = "Couldn't create the PDF: $error"
+        override val pictureNotShown = "This picture can't be shown"
+        override val hiddenPicturesTitle = "Pictures missing from the PDF"
+        override fun hiddenPicturesText(n: Int) =
+            (if (n == 1) "One picture in the document can't be shown. In the PDF, a box with a short text takes its place."
+            else "$n pictures in the document can't be shown. In the PDF, boxes with a short text take their place.") +
+                " The Word document stays unchanged."
+        override val exportAnyway = "Export anyway"
         override fun tocFailed(error: String) = "Couldn't update the table of contents: $error"
         override val saveTip = "Save the document. If it's the original file, I'll ask before overwriting it (or you can save it as a copy)."
         override val more = "More"
@@ -530,6 +537,7 @@ object EnStrings : Strings {
             "Export as PDF",
             listOf(
                 "⋮ → “Export as PDF” creates a PDF from the document, with A4 pages, margins, footnotes and page numbers.",
+                "If a picture can't be shown (some old EMF or WMF drawings), you find out before exporting, and a box with a short text takes its place.",
                 "The Word document stays unchanged.",
             ),
         ),

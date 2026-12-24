@@ -5,7 +5,7 @@ import org.jsoup.nodes.Element
 /** Run-ul original din care provine un caracter (îi păstrăm proprietățile la salvare). */
 class SrcRun(val run: Element, val rPr: Element?, val eff: CharStyle)
 
-enum class AtomKind { FOOTNOTE_REF, ENDNOTE_REF, NOTE_MARK, IMAGE, PAGE_BREAK, OBJECT }
+enum class AtomKind { FOOTNOTE_REF, ENDNOTE_REF, NOTE_MARK, IMAGE, PAGE_BREAK, SYMBOL, OBJECT }
 
 /**
  * Un element care se vede, dar nu e text simplu (trimitere la notă de subsol, imagine, formulă, trecere la pagină nouă).

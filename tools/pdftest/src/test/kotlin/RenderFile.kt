@@ -1,4 +1,6 @@
 import com.editordocs.app.core.DocxDocument
+import com.editordocs.app.pdf.DocPages
+import com.editordocs.app.pdf.DocSnapshot
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,7 +18,9 @@ class RenderFile {
         val file = System.getenv("PDFTEST_DOCX")
         assumeTrue(file != null)
         val out = File(System.getenv("PDFTEST_OUT")).apply { mkdirs() }
-        val r = Bench.render(DocxDocument.open(File(file!!)), 1.4f)
+        val doc = DocxDocument.open(File(file!!))
+        repeat(2) { val t = System.nanoTime(); DocPages.layout(Bench.fonts, DocSnapshot.of(doc), null); File(out, "timp.txt").writeText("${(System.nanoTime() - t) / 1_000_000} ms") }
+        val r = Bench.render(doc, 1.4f)
         r.pages.forEachIndexed { i, p ->
             p.png(File(out, "p%03d.png".format(i + 1)))
             File(out, "p%03d.txt".format(i + 1)).writeText(p.rows.joinToString("\n") { "%.1f\t%s".format(it.first, it.second) })

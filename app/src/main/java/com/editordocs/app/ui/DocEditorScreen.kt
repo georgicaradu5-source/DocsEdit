@@ -61,6 +61,7 @@ import com.editordocs.app.FileUtils
 import com.editordocs.app.SafeSave
 import com.editordocs.app.core.Toc
 import com.editordocs.app.core.DocxDocument
+import com.editordocs.app.pdf.DocPages
 import com.editordocs.app.pdf.DocPdfExporter
 import com.editordocs.app.ui.editor.DocumentView
 import com.editordocs.app.ui.editor.EditorController
@@ -277,6 +278,8 @@ fun DocEditorScreen(
         if (target != null) writeTo(target, isSaveAs = true) else closeAfterSave = false
     }
 
+    // Câte imagini nu vor apărea în PDF (întrebarea de dinainte de export); 0 = nicio întrebare pe ecran.
+    var hiddenPictures by remember { mutableStateOf(0) }
     val exportPdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF)
     ) { target ->
@@ -306,6 +309,17 @@ fun DocEditorScreen(
                     exporting = false
                 }
             }
+        }
+    }
+
+    /** Alege unde se salvează PDF-ul; întâi spune dacă documentul are imagini care nu pot fi afișate. */
+    fun exportPdf() {
+        val ctl = controller ?: return
+        ctl.commit()
+        val snap = com.editordocs.app.pdf.DocSnapshot.of(ctl.doc)
+        scope.launch {
+            val hidden = withContext(Dispatchers.Default) { DocPages.hiddenPictures(snap) }
+            if (hidden > 0) hiddenPictures = hidden else exportPdfLauncher.launch(FileUtils.baseName(name) + ".pdf")
         }
     }
 
@@ -459,7 +473,7 @@ fun DocEditorScreen(
                                 enabled = c != null && !exporting,
                                 onClick = {
                                     menuOpen = false
-                                    exportPdfLauncher.launch(FileUtils.baseName(name) + ".pdf")
+                                    exportPdf()
                                 },
                             )
                         }
@@ -560,6 +574,21 @@ fun DocEditorScreen(
                     }) { Text(S.common.cancel) }
                 }
             },
+        )
+    }
+
+    if (hiddenPictures > 0) {
+        AlertDialog(
+            onDismissRequest = { hiddenPictures = 0 },
+            title = { Text(S.editor.hiddenPicturesTitle) },
+            text = { Text(S.editor.hiddenPicturesText(hiddenPictures)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    hiddenPictures = 0
+                    exportPdfLauncher.launch(FileUtils.baseName(name) + ".pdf")
+                }) { Text(S.editor.exportAnyway) }
+            },
+            dismissButton = { TextButton(onClick = { hiddenPictures = 0 }) { Text(S.common.cancel) } },
         )
     }
 

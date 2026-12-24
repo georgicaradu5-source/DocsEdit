@@ -1,7 +1,6 @@
 package com.editordocs.app.pdf
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -14,8 +13,10 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
+import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.StrikethroughSpan
+import android.text.style.TabStopSpan
 import android.text.style.UnderlineSpan
 import com.editordocs.app.core.AtomKind
 import com.editordocs.app.core.Block
@@ -48,8 +49,33 @@ interface PageSink {
  * Toate măsurile sunt în puncte (1/72 inch); twips / 20 = puncte.
  */
 object DocPages {
-    fun layout(fonts: PageFonts, snap: DocSnapshot, sink: PageSink?): PageMap = Exporter(fonts, snap, sink).run()
+    /** [noPicture] = textul din chenarul pus în locul unei imagini care nu poate fi afișată. */
+    fun layout(fonts: PageFonts, snap: DocSnapshot, sink: PageSink?, noPicture: String = ""): PageMap =
+        Exporter(fonts, snap, sink, noPicture).run()
+
+    /** Câte imagini din document nu pot fi afișate (desene EMF/WMF, fișiere lipsă sau stricate). */
+    fun hiddenPictures(snap: DocSnapshot): Int {
+        val seen = HashMap<String?, Boolean>()
+        fun count(blocks: List<Any>): Int = blocks.sumOf { b ->
+            when (b) {
+                is PSnap -> b.content.info.mapNotNull { it.atom }.distinct().count { a ->
+                    if (a.kind != AtomKind.IMAGE) return@count false
+                    val key = a.imageRel?.let { DocSnapshot.imageKey(it, b.inNote) }
+                    !seen.getOrPut(key) { snap.images[key]?.let { Pictures.canShow(it) } ?: false }
+                }
+                is TSnap -> b.rows.sumOf { r -> r.cells.sumOf { count(it.blocks) } }
+                else -> 0
+            }
+        }
+        return count(snap.body) + snap.notes.values.sumOf { count(it) }
+    }
 }
+
+/**
+ * Textul se așază în twips (1/20 de punct), ca în Word, și se micșorează la desenare. În puncte, Android rotunjește
+ * lățimea fiecărei litere și înălțimea fiecărui rând: literele se răresc, iar rândurile care încap la limită se rup.
+ */
+private const val UNIT = 20f
 
 /** Schimbă fontul și mărimea unei porțiuni de text. */
 private class RunSpan(val tf: Typeface, val size: Float, val shift: Float) : MetricAffectingSpan() {
@@ -57,8 +83,20 @@ private class RunSpan(val tf: Typeface, val size: Float, val shift: Float) : Met
     override fun updateMeasureState(tp: TextPaint) = apply(tp)
     private fun apply(tp: TextPaint) {
         tp.typeface = tf
-        tp.textSize = size
-        if (shift != 0f) tp.baselineShift += shift.toInt()
+        tp.textSize = size * UNIT
+        if (shift != 0f) tp.baselineShift += (shift * UNIT).toInt()
+    }
+}
+
+/**
+ * Înălțimea cerută pentru fiecare rând („exact” sau „cel puțin”), oricât de mari sunt literele din el.
+ * [natural] = de câte ori e mai înalt rândul din Word decât cel desenat de Android.
+ */
+private class RowHeightSpan(val height: Int, val atLeast: Boolean, val natural: Float) : LineHeightSpan {
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        val drawn = fm.descent - fm.ascent
+        fm.descent += (if (atLeast) maxOf(height, Math.round(drawn * natural)) else height) - drawn
+        fm.bottom = fm.descent
     }
 }
 
@@ -80,17 +118,60 @@ private class LaidPara(
     val contextual: Boolean,
     val shading: Int?,
     val keepNext: Boolean,
+    val widowControl: Boolean,
     val pageBreakBefore: Boolean,
     val sectionEnd: Boolean,
 ) {
     val imagesHeight get() = images.sumOf { it.h.toDouble() }.toFloat()
-    val height get() = spaceBefore + imagesHeight + pieces.sumOf { it.layout.height.toDouble() }.toFloat() + spaceAfter
+    val height get() = spaceBefore + imagesHeight + pieces.sumOf { it.height.toDouble() }.toFloat() + spaceAfter
 }
 
-private class Piece(val layout: StaticLayout, val noteAt: List<Pair<Int, String>>) {
+/**
+ * Textul unui paragraf care poate trece pe pagina următoare. La desenare arată doar rândurile paginii ([shown]):
+ * altfel, rândurile vecine ajung și ele în PDF, ascunse, și apar de două ori la căutare și la copiere.
+ */
+private class PageText(private val all: SpannableStringBuilder) : Spanned by all {
+    var shown: IntRange? = null
+    /** Cât se caută locurile de rupere, „://” e ascuns: Android ține adresele web întregi, Word le rupe. */
+    var breaking = false
+    override fun get(index: Int): Char {
+        val c = all[index]
+        return when {
+            shown?.contains(index) == false -> ' '
+            breaking && c == ':' && all.startsWith("://", index) -> ';' // are aceeași lățime
+            else -> c
+        }
+    }
+    override fun toString() = all.toString()
+}
+
+/** O bucată de text așezată pe rânduri. Toate înălțimile sunt în puncte. */
+private class Piece(val layout: StaticLayout, val text: PageText, val noteAt: List<Pair<Int, String>>, spacing: LineSpacing) {
+    val lineCount = layout.lineCount
+    /** StaticLayout nu pune spațierea și după ultimul rând; Word o pune, altfel paragrafele se lipesc. */
+    private val lastExtra = (lineCount - 1).let { l -> spacing.extra((layout.getLineDescent(l) - layout.getLineAscent(l)).toFloat()) }
+
+    fun top(line: Int): Float = layout.getLineTop(line) / UNIT
+    fun bottom(line: Int): Float = (layout.getLineBottom(line) + if (line == lineCount - 1) lastExtra else 0f) / UNIT
+    val height get() = bottom(lineCount - 1)
+    val firstBaseline get() = layout.getLineBaseline(0) / UNIT
+
+    /** Desenează rândurile [from, to), ca și cum tot textul ar începe la originea foii. */
+    fun draw(c: Canvas, from: Int = 0, to: Int = lineCount) {
+        c.scale(1 / UNIT, 1 / UNIT)
+        if (from > 0 || to < lineCount) text.shown = layout.getLineStart(from) until layout.getLineEnd(to - 1)
+        layout.draw(c)
+        text.shown = null
+    }
+
     /** Notele de subsol din rândul [line]. */
     fun notesOnLine(line: Int): List<String> =
         noteAt.filter { layout.getLineForOffset(it.first) == line }.map { it.second }
+}
+
+/** Spațierea dintre rânduri: înălțimea rândului × [mult] + [add] (în unități de așezare). */
+private class LineSpacing(val mult: Float, val add: Float) {
+    fun extra(natural: Float) = natural * (mult - 1) + add
 }
 
 private class Img(val bitmap: Bitmap?, val w: Float, val h: Float, val align: String)
@@ -99,7 +180,7 @@ private class LaidTable(val rows: List<LaidRow>, val x: Float)
 private class LaidRow(val cells: List<LaidCell>, val height: Float, val notes: List<String>)
 private class LaidCell(val cell: CellSnap, val x: Float, val w: Float, val content: List<Any>, val shading: Int?)
 
-private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: PageSink?) {
+private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: PageSink?, val noPicture: String) {
     private val sections = snap.sections
     private var sectionIndex = 0
     private var setup: PageSetup = sections.first().first
@@ -116,6 +197,8 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
     /** Poziția curentă de la marginea de sus a foii. */
     private var y = 0f
     private var pageHasContent = false
+    /** Pagina a început pentru că nu mai era loc (nu printr-o trecere cerută la pagină nouă). */
+    private var overflowed = false
     private val pageNotes = ArrayList<String>()
     private var notesHeight = 0f
     private val placedNotes = HashSet<String>()
@@ -124,11 +207,19 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
     private val noteContainers = snap.notes
 
     private val linePaint = Paint().apply { color = Color.BLACK; strokeWidth = 0.5f; style = Paint.Style.STROKE }
+    private val framePaint = Paint(linePaint).apply { color = Color.GRAY }
     private val fillPaint = Paint().apply { style = Paint.Style.FILL }
 
     private val left get() = setup.left / 20f
     private val contentWidth get() = setup.contentWidth / 20f
-    private val bottomLimit get() = setup.height / 20f - setup.bottom / 20f - notesBlockHeight()
+    private val bottomLimit get() = bottomEdge() - notesBlockHeight()
+
+    /** Marginea de jos a textului. Ca în Word, un subsol mai înalt decât marginea împinge textul în sus. */
+    private fun bottomEdge(): Float {
+        val lines = sections.getOrNull(sectionIndex)?.second?.lines?.size ?: 0
+        val footerTop = if (lines == 0) 0f else setup.footer / 20f + lines * FOOTER_LINE
+        return setup.height / 20f - maxOf(setup.bottom / 20f, footerTop)
+    }
 
     private fun notesBlockHeight() = if (pageNotes.isEmpty()) 0f else notesHeight + NOTE_SEPARATOR
 
@@ -139,10 +230,11 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         for ((i, b) in blocks.withIndex()) {
             when (b) {
                 is PSnap -> {
-                    val lp = layoutParagraph(b, contentWidth)
-                    val next = blocks.getOrNull(i + 1)
-                    applyContextual(lp, blocks.getOrNull(i - 1), next)
-                    placeParagraph(lp, next)
+                    val lp = laid(i) as LaidPara
+                    if (lp.pageBreakBefore && pageHasContent) breakPage(overflow = false)
+                    if (lp.keepNext && !((blocks.getOrNull(i - 1) as? PSnap)?.f?.keepNext ?: false)) keepTogether(i)
+                    // Paragraful gol care doar încheie secțiunea nu ocupă loc (ca în Word).
+                    if (lp.sectionEnd && b.content.length == 0 && pageHasContent) markBlock(b.id) else placeParagraph(lp)
                     if (lp.sectionEnd) {
                         finishPage()
                         sectionIndex++
@@ -150,11 +242,61 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
                         newPage()
                     }
                 }
-                is TSnap -> placeTable(b.id, layoutTable(b, contentWidth))
+                is TSnap -> placeTable(b.id, laid(i) as LaidTable)
             }
+            ahead.remove(i)
         }
         finishPage()
         return PageMap(blockPage, notesByPage, pageLabels)
+    }
+
+    /** Blocurile din corp așezate deja, cât timp ne uităm înainte pentru „Păstrează cu următorul”. */
+    private val ahead = HashMap<Int, Any>()
+
+    private fun laid(i: Int): Any = ahead.getOrPut(i) {
+        val blocks = snap.body
+        when (val b = blocks[i]) {
+            is PSnap -> layoutParagraph(b, contentWidth).also { applyNeighbours(it, blocks.getOrNull(i - 1), blocks.getOrNull(i + 1)) }
+            is TSnap -> layoutTable(b, contentWidth)
+            else -> error("bloc necunoscut")
+        }
+    }
+
+    /**
+     * „Păstrează cu următorul”: titlurile de la [from] (oricâte la rând) merg pe aceeași pagină cu primele două rânduri
+     * de text de sub ele sau cu primul rând de tabel. Dacă nu încap nici pe o pagină goală, curg normal.
+     */
+    private fun keepTogether(from: Int) {
+        if (!pageHasContent) return
+        val room = bottomEdge() - setup.top / 20f
+        val notes = LinkedHashSet<String>()
+        var need = 0f
+        var i = from
+        while (i < snap.body.size && need <= room) {
+            val item = laid(i)
+            if (item is LaidTable) {
+                val row = item.rows.firstOrNull() ?: break
+                need += TABLE_GAP + row.height
+                notes += row.notes
+                break
+            }
+            val lp = item as LaidPara
+            if (i > from && lp.pageBreakBefore) break
+            val whole = lp.keepNext && lp.pieces.size <= 1 && !lp.sectionEnd
+            need += lp.spaceBefore + lp.imagesHeight
+            lp.pieces.firstOrNull()?.let { first ->
+                val last = if (whole) first.lineCount - 1 else minOf(1, first.lineCount - 1)
+                need += first.bottom(last)
+                for (l in 0..last) notes += first.notesOnLine(l)
+            }
+            if (!whole) break
+            need += lp.spaceAfter
+            i++
+        }
+        val fresh = notes.filter { it !in placedNotes }
+        val notesNeed = fresh.sumOf { noteHeight(it).toDouble() }.toFloat()
+        val separator = if (pageNotes.isEmpty() && fresh.isNotEmpty()) NOTE_SEPARATOR else 0f
+        if (y + need + notesNeed + separator > bottomLimit && need + notesNeed + NOTE_SEPARATOR <= room) breakPage()
     }
 
     /** Ține minte pagina pe care apare prima dată blocul [id]. */
@@ -179,6 +321,7 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         pageOpen = true
         y = setup.top / 20f
         pageHasContent = false
+        overflowed = false
         pageNotes.clear()
         notesHeight = 0f
     }
@@ -196,14 +339,15 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         canvas = null
     }
 
-    private fun breakPage() {
+    private fun breakPage(overflow: Boolean = true) {
         finishPage()
         newPage()
+        overflowed = overflow
     }
 
     private fun drawNotes(c: Canvas) {
         if (pageNotes.isEmpty()) return
-        var ny = setup.height / 20f - setup.bottom / 20f - notesHeight
+        var ny = bottomEdge() - notesHeight
         c.drawLine(left, ny - NOTE_SEPARATOR / 2, left + 144f, ny - NOTE_SEPARATOR / 2, linePaint)
         for (id in pageNotes) {
             for (item in noteLayouts[id].orEmpty()) {
@@ -214,37 +358,41 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
 
     private fun drawFooter(c: Canvas) {
         val tpl = sections.getOrNull(sectionIndex)?.second ?: return
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = fonts.typeface(FontKind.of(snap.footerFont), false, false)
-            textSize = 11f
-            color = Color.BLACK
-        }
-        var fy = setup.height / 20f - setup.footer / 20f - (tpl.lines.size - 1) * 13f
+        val paint = textPaint(fonts.typeface(FontKind.of(snap.footerFont), false, false), 11f)
+        // Ultimul rând stă cu partea de jos la distanța cerută de marginea foii.
+        var fy = setup.height / 20f - setup.footer / 20f - paint.fontMetrics.descent / UNIT - (tpl.lines.size - 1) * FOOTER_LINE
         for ((text, align) in tpl.lines) {
             val s = text.replace("{PAGE}", formatPageNumber(pageNumber, pageNumberFormat)).replace('\t', ' ').trim()
-            val w = paint.measureText(s)
+            val w = paint.measureText(s) / UNIT
             val x = when (align) {
                 "center" -> left + (contentWidth - w) / 2
                 "right" -> left + contentWidth - w
                 else -> left
             }
-            c.drawText(s, x, fy, paint)
-            fy += 13f
+            drawText(c, s, x, fy, paint)
+            fy += FOOTER_LINE
         }
+    }
+
+    private fun drawText(c: Canvas, text: String, x: Float, y: Float, paint: TextPaint) {
+        c.save()
+        c.translate(x, y)
+        c.scale(1 / UNIT, 1 / UNIT)
+        c.drawText(text, 0f, 0f, paint)
+        c.restore()
     }
 
     // ---------------- Paragrafe ----------------
 
-    private fun placeParagraph(lp: LaidPara, next: Any?) {
-        if (lp.pageBreakBefore && pageHasContent) breakPage()
-        // „Păstrează cu următorul” (titluri): nu lăsa titlul singur la capătul paginii.
-        if (lp.keepNext && pageHasContent && next is PSnap) {
-            val nextLp = layoutParagraph(next, contentWidth)
-            val firstLines = nextLp.pieces.firstOrNull()?.layout?.let { l -> l.getLineBottom(minOf(1, l.lineCount - 1)).toFloat() } ?: 0f
-            val need = lp.height + nextLp.spaceBefore + nextLp.imagesHeight + firstLines
-            if (y + need > bottomLimit && need < pageHeightAvailable()) breakPage()
+    private fun placeParagraph(lp: LaidPara) {
+        // Ca în Word: paragraful ajuns sus pentru că nu mai era loc nu mai are și spațiu înainte.
+        val before = if (overflowed && !pageHasContent) 0f else lp.spaceBefore
+        // Când începutul nu încape, trecem pe pagina următoare înainte să punem spațiul.
+        if (pageHasContent && !fits(lp, before)) {
+            breakPage()
+        } else {
+            y += before
         }
-        y += lp.spaceBefore
         for (img in lp.images) {
             if (y + img.h > bottomLimit && pageHasContent) breakPage()
             markBlock(lp.p.id)
@@ -253,44 +401,65 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
             pageHasContent = true
         }
         lp.pieces.forEachIndexed { pi, piece ->
-            if (pi > 0) breakPage()
+            if (pi > 0) breakPage(overflow = false)
             placeLines(lp, piece, pi == 0)
         }
         y += lp.spaceAfter
     }
 
-    private fun pageHeightAvailable() = (setup.height - setup.top - setup.bottom) / 20f
+    /** Încape începutul paragrafului (imaginea sau primele rânduri, cu notele lor) pe pagina curentă? */
+    private fun fits(lp: LaidPara, before: Float): Boolean {
+        val piece = lp.pieces.firstOrNull()
+        // Fără un singur rând rămas jos: 2 rânduri, sau tot paragraful dacă are 3 (altfel ar rămâne unul dincolo).
+        val last = if (piece == null || !lp.widowControl) 0 else if (piece.lineCount <= 3) piece.lineCount - 1 else 1
+        val notes = if (piece == null || lp.images.isNotEmpty()) emptyList()
+            else (0..last).flatMap { piece.notesOnLine(it) }.distinct().filter { it !in placedNotes }
+        val separator = if (pageNotes.isEmpty() && notes.isNotEmpty()) NOTE_SEPARATOR else 0f
+        val start = lp.images.firstOrNull()?.h ?: piece?.bottom(last) ?: 0f
+        return y + before + start + notes.sumOf { noteHeight(it).toDouble() }.toFloat() + separator <= bottomLimit
+    }
+
+    private fun pageHeightAvailable() = bottomEdge() - setup.top / 20f
 
     private fun placeLines(lp: LaidPara, piece: Piece, first: Boolean) {
-        val layout = piece.layout
         var line = 0
-        while (line < layout.lineCount) {
+        while (line < piece.lineCount) {
             // Câte rânduri încap pe pagina curentă, cu notele lor de subsol.
             var end = line
             var extraNotes = 0f
             val newNotes = ArrayList<String>()
-            while (end < layout.lineCount) {
-                val lineH = (layout.getLineBottom(end) - layout.getLineTop(line)).toFloat()
+            while (end < piece.lineCount) {
+                val lineH = piece.bottom(end) - piece.top(line)
                 val notes = piece.notesOnLine(end).filter { it !in placedNotes && it !in newNotes }
                 val notesH = notes.sumOf { noteHeight(it).toDouble() }.toFloat()
                 val sep = if (pageNotes.isEmpty() && newNotes.isEmpty() && notes.isNotEmpty()) NOTE_SEPARATOR else 0f
-                val limit = setup.height / 20f - setup.bottom / 20f - notesBlockHeight() - extraNotes - notesH - sep
+                val limit = bottomLimit - extraNotes - notesH - sep
                 if (y + lineH > limit && (end > line || pageHasContent)) break
                 extraNotes += notesH + sep
                 newNotes.addAll(notes)
                 end++
+            }
+            if (lp.widowControl && end < piece.lineCount) {
+                // Cel puțin două rânduri pe pagina următoare și cel puțin două rămase aici.
+                var fit = end
+                if (piece.lineCount - fit < 2) fit--
+                if (line == 0 && fit < 2) fit = if (pageHasContent) 0 else end
+                if (fit != end && (fit > line || pageHasContent)) {
+                    end = fit.coerceAtLeast(line)
+                    newNotes.retainAll((line until end).flatMap { piece.notesOnLine(it) }.toSet())
+                }
             }
             if (end == line) {
                 breakPage()
                 continue
             }
             markBlock(lp.p.id)
-            canvas?.let { drawLines(it, lp, layout, line, end, first && line == 0) }
-            y += (layout.getLineBottom(end - 1) - layout.getLineTop(line)).toFloat()
+            canvas?.let { drawLines(it, lp, piece, line, end, first && line == 0) }
+            y += piece.bottom(end - 1) - piece.top(line)
             for (n in newNotes) addNote(n)
             pageHasContent = true
             line = end
-            if (line < layout.lineCount) breakPage()
+            if (line < piece.lineCount) breakPage()
         }
     }
 
@@ -309,9 +478,9 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         return items.sumOf { flowHeight(it).toDouble() }.toFloat()
     }
 
-    private fun drawLines(c: Canvas, lp: LaidPara, layout: StaticLayout, from: Int, to: Int, withLabel: Boolean) {
-        val top = layout.getLineTop(from).toFloat()
-        val bottom = layout.getLineBottom(to - 1).toFloat()
+    private fun drawLines(c: Canvas, lp: LaidPara, piece: Piece, from: Int, to: Int, withLabel: Boolean) {
+        val top = piece.top(from)
+        val bottom = piece.bottom(to - 1)
         val x = left + lp.x
         if (lp.shading != null) {
             fillPaint.color = lp.shading
@@ -320,21 +489,32 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         c.save()
         c.translate(x, y - top)
         c.clipRect(-x, top, lp.width + 400f, bottom)
-        layout.draw(c)
+        piece.draw(c, from, to)
         c.restore()
         if (withLabel && lp.label != null && lp.labelPaint != null) {
-            c.drawText(lp.label, left + lp.labelX, y + layout.getLineBaseline(0) - top, lp.labelPaint)
+            drawText(c, lp.label, left + lp.labelX, y + piece.firstBaseline - top, lp.labelPaint)
         }
     }
 
     private fun drawImage(c: Canvas, img: Img, x: Float, width: Float, top: Float) {
-        val bmp = img.bitmap ?: return
         val ix = when (img.align) {
             "center" -> x + (width - img.w) / 2
             "right" -> x + width - img.w
             else -> x
         }
-        c.drawBitmap(bmp, null, RectF(ix, top, ix + img.w, top + img.h), Paint(Paint.FILTER_BITMAP_FLAG))
+        val rect = RectF(ix, top, ix + img.w, top + img.h)
+        if (img.bitmap != null) c.drawBitmap(img.bitmap, null, rect, Paint(Paint.FILTER_BITMAP_FLAG))
+        else drawNoPicture(c, rect)
+    }
+
+    /** În locul unei imagini care nu poate fi afișată: un chenar cât ea, cu un text (micșorat dacă nu încape). */
+    private fun drawNoPicture(c: Canvas, rect: RectF) {
+        val paint = textPaint(fonts.typeface(FontKind.SANS, false, false), 9f).apply { color = Color.DKGRAY }
+        val room = minOf((rect.width() - 6f) / (paint.measureText(noPicture) / UNIT).coerceAtLeast(1f), (rect.height() - 2f) / 11f)
+        c.drawRect(rect, framePaint)
+        if (room <= 0f) return
+        paint.textSize *= minOf(1f, room)
+        drawText(c, noPicture, rect.centerX() - paint.measureText(noPicture) / UNIT / 2, rect.centerY() + paint.textSize / UNIT * 0.35f, paint)
     }
 
     /** Așază un paragraf în lățimea [areaWidth]. */
@@ -374,7 +554,9 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
                         if (atom.kind == AtomKind.FOOTNOTE_REF && atom.noteId != null) notes.add(sb.length to atom.noteId)
                         appendStyled(sb, content.text.substring(i, j), info.style)
                     }
-                    else -> {}
+                    // Semnul arătat e ales de noi: „majuscule” nu îl schimbă.
+                    AtomKind.SYMBOL -> appendStyled(sb, content.text.substring(i, j), info.style.copy(caps = false))
+                    AtomKind.OBJECT -> {}
                 }
                 i = j
                 continue
@@ -389,7 +571,8 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
             appendStyled(sb, text, info.style)
             i = j
         }
-        pieces.add(sb to notes)
+        // O imagine singură în paragraf nu are și un rând gol sub ea.
+        if (images.isEmpty() || pieces.isNotEmpty() || sb.isNotBlank()) pieces.add(sb to notes)
 
         val empty = content.length == 0 || pieces.all { it.first.isEmpty() }
         val paintStyle = if (empty) p.mark else base
@@ -405,7 +588,7 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
             // Eticheta (1., •) stă la începutul primului rând; textul începe la retragerea stângă
             // sau, dacă eticheta e mai lată, la următorul tab (din 36 în 36 de puncte).
             labelX = leftInd - hanging + firstExtra
-            val labelEnd = labelX + labelPaint.measureText(label) + 3f
+            val labelEnd = labelX + labelPaint.measureText(label) / UNIT + 3f
             x = leftInd
             layoutWidth = width
             firstIndent = if (labelEnd <= leftInd) 0f else (Math.ceil(labelEnd / 36.0).toFloat() * 36f - leftInd).coerceAtMost(width / 2)
@@ -422,10 +605,12 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
             restIndent = 0f
         }
         val layouts = pieces.mapIndexed { idx, (text, noteList) ->
-            Piece(
-                buildLayout(text, paint, layoutWidth, f.align, f.line, f.lineRule, if (idx == 0) firstIndent else 0f, restIndent),
-                noteList,
-            )
+            val spacing = lineSpacing(paint, f.line, f.lineRule, text)
+            if (text.contains('\t')) for (stop in 1..(layoutWidth / TAB).toInt()) {
+                text.setSpan(TabStopSpan.Standard((stop * TAB * UNIT).toInt()), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            val pageText = PageText(text)
+            Piece(buildLayout(pageText, paint, layoutWidth, f.align, spacing, if (idx == 0) firstIndent else 0f, restIndent), pageText, noteList, spacing)
         }
 
         return LaidPara(
@@ -443,23 +628,23 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
             contextual = f.contextualSpacing,
             shading = f.shading?.let { parseColor(it) },
             keepNext = f.keepNext,
+            widowControl = f.widowControl,
             pageBreakBefore = f.pageBreakBefore,
             sectionEnd = p.sectionEnd,
         )
     }
 
     private fun buildLayout(
-        text: CharSequence,
+        text: PageText,
         paint: TextPaint,
         width: Float,
         align: String,
-        line: Int,
-        lineRule: String,
+        spacing: LineSpacing,
         firstIndent: Float,
         restIndent: Float,
     ): StaticLayout {
-        val w = width
-        val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, w.toInt().coerceAtLeast(1))
+        val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, Math.round(width * UNIT).coerceAtLeast(1))
+            .setLineSpacing(spacing.add, spacing.mult)
             .setAlignment(
                 when (align) {
                     "center" -> Layout.Alignment.ALIGN_CENTER
@@ -468,21 +653,31 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
                 }
             )
             .setIncludePad(false)
-            .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+            .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
         if (align == "both") builder.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
         // Retrageri: primul rând / restul rândurilor.
         if (firstIndent > 0f || restIndent > 0f) {
-            builder.setIndents(intArrayOf(firstIndent.toInt(), restIndent.toInt()), intArrayOf(0, 0))
+            builder.setIndents(intArrayOf(Math.round(firstIndent * UNIT), Math.round(restIndent * UNIT)), intArrayOf(0, 0))
         }
+        text.breaking = true
+        return builder.build().also { text.breaking = false }
+    }
+
+    private fun lineSpacing(paint: TextPaint, line: Int, rule: String, text: SpannableStringBuilder): LineSpacing {
         val fm = paint.fontMetrics
-        val natural = fm.descent - fm.ascent
-        when (lineRule) {
-            "exact" -> builder.setLineSpacing(line / 20f - natural, 1f)
-            "atLeast" -> builder.setLineSpacing(maxOf(0f, line / 20f - natural), 1f)
-            else -> builder.setLineSpacing(0f, (line / 240f).coerceIn(0.5f, 5f))
+        val drawn = fm.descent - fm.ascent
+        // Android lasă deoparte distanța dintre rânduri cerută de font („leading”); Word o adună la înălțimea rândului.
+        val natural = drawn + fm.leading
+        if (rule != "auto" && text.isNotEmpty()) {
+            text.setSpan(RowHeightSpan(line, rule == "atLeast", natural / drawn), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            return LineSpacing(1f, 0f)
         }
-        return builder.build()
+        return when (rule) {
+            "exact" -> LineSpacing(1f, line.toFloat() - drawn)
+            "atLeast" -> LineSpacing(1f, maxOf(natural, line.toFloat()) - drawn)
+            else -> LineSpacing((line / 240f).coerceIn(0.5f, 5f) * natural / drawn, 0f)
+        }
     }
 
     private fun appendStyled(sb: SpannableStringBuilder, raw: String, s: CharStyle) {
@@ -505,27 +700,26 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
         if (s.strike) sb.setSpan(StrikethroughSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
-    private fun paintFor(s: CharStyle): TextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-        typeface = fonts.typeface(FontKind.of(s.font), s.bold, s.italic)
-        textSize = s.sizeHalfPt / 2f
-        color = s.color?.let { parseColor(it) } ?: Color.BLACK
+    private fun paintFor(s: CharStyle): TextPaint =
+        textPaint(fonts.typeface(FontKind.of(s.font), s.bold, s.italic), s.sizeHalfPt / 2f).apply {
+            color = s.color?.let { parseColor(it) } ?: Color.BLACK
+        }
+
+    /** Fără litere legate („ti”, „fi” într-un singur semn): Word nu le leagă, iar la copierea din PDF se pierd. */
+    private fun textPaint(tf: Typeface, size: Float) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
+        typeface = tf
+        textSize = size * UNIT
+        color = Color.BLACK
+        hinting = Paint.HINTING_OFF
+        fontFeatureSettings = "'liga' 0, 'clig' 0"
     }
 
     private fun loadImage(rel: String?, cx: Long, cy: Long, maxWidth: Float, fromNote: Boolean, align: String): Img {
         val bytes = rel?.let { snap.images[DocSnapshot.imageKey(it, fromNote)] }
-        val bmp = bytes?.takeIf { sink != null || cx <= 0 || cy <= 0 }?.let {
-            try {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(it, 0, it.size, bounds)
-                var sample = 1
-                while (bounds.outWidth / sample > 2400) sample *= 2
-                BitmapFactory.decodeByteArray(it, 0, it.size, BitmapFactory.Options().apply { inSampleSize = sample })
-            } catch (_: Throwable) {
-                null
-            }
-        }
-        var w = if (cx > 0) cx / 12700f else (bmp?.width?.toFloat() ?: 0f) * 0.75f
-        var h = if (cy > 0) cy / 12700f else (bmp?.height?.toFloat() ?: 0f) * 0.75f
+        val sized = cx > 0 && cy > 0
+        val bmp = bytes?.takeIf { sink != null || !sized }?.let { Pictures.decode(it, 2400) }
+        var w = if (cx > 0) cx / 12700f else bmp?.let { it.width * 0.75f } ?: 200f
+        var h = if (cy > 0) cy / 12700f else bmp?.let { it.height * 0.75f } ?: 60f
         if (w > maxWidth && w > 0f) {
             h *= maxWidth / w
             w = maxWidth
@@ -542,17 +736,21 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
 
     private fun layoutContainer(blocks: List<Any>, width: Float): List<Any> = blocks.mapIndexedNotNull { i, b ->
         when (b) {
-            is PSnap -> layoutParagraph(b, width).also { applyContextual(it, blocks.getOrNull(i - 1), blocks.getOrNull(i + 1)) }
+            is PSnap -> layoutParagraph(b, width).also { applyNeighbours(it, blocks.getOrNull(i - 1), blocks.getOrNull(i + 1)) }
             is TSnap -> layoutTable(b, width)
             else -> null
         }
     }
 
-    /** „Fără spațiu între paragrafe de același stil” (contextualSpacing). */
-    private fun applyContextual(lp: LaidPara, prev: Any?, next: Any?) {
-        if (!lp.contextual) return
-        if (prev is PSnap && prev.f.styleId == lp.styleId) lp.spaceBefore = 0f
-        if (next is PSnap && next.f.styleId == lp.styleId) lp.spaceAfter = 0f
+    /** Spațiile față de vecini: „fără spațiu între paragrafe de același stil” și cel mai mare dintre „după” și „înainte”. */
+    private fun applyNeighbours(lp: LaidPara, prev: Any?, next: Any?) {
+        if (prev is PSnap) {
+            val sameStyle = prev.f.styleId == lp.styleId
+            val prevAfter = if (sameStyle && prev.f.contextualSpacing) 0f else prev.f.spaceAfter / 20f
+            if (sameStyle && lp.contextual) lp.spaceBefore = 0f
+            else if (!snap.addsParagraphSpacing) lp.spaceBefore = (lp.spaceBefore - prevAfter).coerceAtLeast(0f)
+        }
+        if (lp.contextual && next is PSnap && next.f.styleId == lp.styleId) lp.spaceAfter = 0f
     }
 
     private fun flowHeight(item: Any): Float = when (item) {
@@ -571,19 +769,18 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
                     yy += img.h
                 }
                 item.pieces.forEachIndexed { pi, piece ->
-                    val l = piece.layout
                     if (item.shading != null) {
                         fillPaint.color = item.shading
-                        c.drawRect(x0, yy, x0 + item.width + item.x, yy + l.height, fillPaint)
+                        c.drawRect(x0, yy, x0 + item.width + item.x, yy + piece.height, fillPaint)
                     }
                     c.save()
                     c.translate(x0 + item.x, yy)
-                    l.draw(c)
+                    piece.draw(c)
                     c.restore()
                     if (pi == 0 && item.label != null && item.labelPaint != null) {
-                        c.drawText(item.label, x0 + item.labelX, yy + l.getLineBaseline(0), item.labelPaint)
+                        drawText(c, item.label, x0 + item.labelX, yy + piece.firstBaseline, item.labelPaint)
                     }
-                    yy += l.height
+                    yy += piece.height
                 }
                 return item.height
             }
@@ -634,7 +831,7 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
     }
 
     private fun placeTable(id: Long, t: LaidTable) {
-        y += 2f
+        y += TABLE_GAP
         for (row in t.rows) {
             val notes = row.notes.filter { it !in placedNotes }
             val notesH = notes.sumOf { noteHeight(it).toDouble() }.toFloat() +
@@ -668,6 +865,10 @@ private class Exporter(val fonts: PageFonts, val snap: DocSnapshot, val sink: Pa
 
     companion object {
         const val NOTE_SEPARATOR = 12f
+        const val FOOTER_LINE = 13f
+        const val TABLE_GAP = 2f
+        /** Tabulatorii obișnuiți din Word: din 1,27 în 1,27 cm. */
+        const val TAB = 36f
         const val CELL_PAD = 5.4f
         const val CELL_PAD_V = 1f
 

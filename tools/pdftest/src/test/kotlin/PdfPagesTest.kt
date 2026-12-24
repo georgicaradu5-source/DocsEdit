@@ -51,7 +51,7 @@ class PdfPagesTest {
 
     /** Times New Roman 12 are rândul de 13,8 puncte (la 1 rând), deci 20,7 la 1,5. */
     @Test fun `ultimul rand al paragrafului pastreaza spatierea`() {
-        for ((spacing, step) in listOf(spacing(240) to 13.8f, spacing(360) to 20.7f, spacing(480) to 27.6f, spacing(500, "exact") to 25f)) {
+        for ((spacing, step) in listOf(spacing(240) to 13.8f, spacing(360) to 20.7f, spacing(480) to 27.6f, spacing(500, "exact") to 25f, spacing(500, "atLeast") to 25f, spacing(100, "atLeast") to 13.8f)) {
             val r = Bench.render(doc(List(6) { text("Rândul $it.", spacing) }.joinToString("")))
             val y = (0..5).map { r.pages[0].row("Rândul $it.").first }
             y.zipWithNext { a, b -> assertEquals("$spacing: între paragrafe", step, b - a, 0.15f) }
@@ -111,6 +111,51 @@ class PdfPagesTest {
         assertTrue(r.pages.size in 3..4)
     }
 
+    @Test fun `niciun rand de paragraf nu ramane singur la capatul paginii`() {
+        for (rows in 2..5) {
+            // Cuvinte lungi, câte unul pe rând, ca să știm câte rânduri are paragraful.
+            val p = (1..rows).joinToString(" ") { "$it" + "a".repeat(55) }
+            nearBottom(text(p, spacing(240))) { r, at ->
+                val perPage = r.pages.map { pg -> pg.rows.count { "aaa" in it.second } }.filter { it > 0 }
+                assertEquals("$at", rows, perPage.sum())
+                assertTrue("$at, $rows rânduri: $perPage", perPage.none { it == 1 })
+            }
+        }
+    }
+
+    @Test fun `paragraful impartit apare o singura data in textul copiat`() {
+        val words = (1..900).joinToString(" ") { "cuv$it" }
+        val r = Bench.render(doc(text(words, spacing(240) + """<w:jc w:val="both"/>""")))
+        assertTrue(r.pages.size > 1)
+        assertEquals(words, r.text.split(Regex("\\s+")).joinToString(" "))
+    }
+
+    // ---------- Spațiile dintre paragrafe ----------
+
+    private fun gap(before: Int, after: Int) = """<w:spacing w:before="$before" w:after="$after" w:line="240" w:lineRule="auto"/>"""
+
+    @Test fun `intre paragrafe conteaza spatiul cel mai mare, nu suma`() {
+        val body = text("Unu.", gap(0, 200)) + text("Doi.", gap(300, 100)) + text("Trei.", gap(40, 0))
+        fun gaps(settings: String?) = Bench.render(doc(body) { parts ->
+            if (settings != null) {
+                parts["word/settings.xml"] = """<w:settings xmlns:w="${Sample.W}"><w:compat>$settings</w:compat></w:settings>""".toByteArray()
+                parts.edit("word/_rels/document.xml.rels", "</Relationships>", """<Relationship Id="rIdSet" Type="${Sample.R}/settings" Target="settings.xml"/></Relationships>""")
+            }
+        }).pages[0].rows.map { it.first }.zipWithNext { a, b -> b - a - 13.8f }
+        for (s in listOf(null, "")) gaps(s).zip(listOf(15f, 5f)).forEach { (is_, want) -> assertEquals(want, is_, 0.15f) }
+        gaps("<w:doNotUseHTMLParagraphAutoSpacing/>").zip(listOf(25f, 7f)).forEach { (is_, want) -> assertEquals(want, is_, 0.15f) }
+    }
+
+    @Test fun `sus pe pagina spatiul de dinainte ramane doar dupa o trecere ceruta`() {
+        fun top(body: String) = Bench.render(doc(body)).pages[1].rows[0]
+        val normal = top(List(60) { text("Rând $it.", spacing(240)) }.joinToString("")).first
+        val title = "<w:keepNext/>" + gap(400, 0)
+        nearBottom(text("Titlu.", title) + text(long.repeat(6), spacing(240))) { r, at ->
+            if (r.pageOf("Titlu.") == 1 && "Titlu." in r.pages[1].rows[0].second) assertEquals(at, normal, r.pages[1].row("Titlu.").first, 0.15f)
+        }
+        assertEquals(normal + 20f, top(text("Prima.") + text("Titlu.", "<w:pageBreakBefore/>" + gap(400, 0))).first, 0.15f)
+    }
+
     // ---------- 3. Numărul paginii ----------
 
     @Test fun `numarul paginii nu se suprapune peste note sau text`() {
@@ -152,10 +197,22 @@ class PdfPagesTest {
     }
 
     @Test fun `literele sunt la distanta din font`() {
-        for (s in listOf("Capitolul III. Studiu de caz", "Motivele alegerii", "supravegherea lor pe parcurs")) {
+        for (s in listOf("Partea III. Seara pe deal", "Mierea albinelor", "plimbarea lor prin pădure")) {
             val ink = Bench.render(doc(Sample.p(Sample.run(s, calibri14), spacing(240)))).pages[0].ink.single { s in it.text }
             assertEquals(s, trueWidth(s, 14f), ink.width, 0.3f)
         }
+    }
+
+    @Test fun `tabulatorul lasa loc intre cuvinte`() {
+        val r = Bench.render(doc(Sample.p(Sample.run("Unu", times12) + "<w:r><w:tab/></w:r>" + Sample.run("Doi", times12))))
+        assertEquals(1701 / 20f + 36f, r.pages[0].ink.first { "Doi" in it.text }.x, 0.2f)
+    }
+
+    @Test fun `adresele web lungi se rup ca in Word, nu trec intregi pe randul urmator`() {
+        val r = Bench.render(doc(text("Vezi cartea despre păduri și livezi, pagina 12, https://exemplu.ro/carti/paduri-si-livezi/capitolul-doi.html", spacing(240))))
+        val rows = r.pages[0].rows.map { it.second }
+        assertTrue("$rows", rows.size == 2 && "https://exemplu.ro/" in rows[0])
+        assertTrue("adresa rămâne neschimbată", "https://exemplu.ro/carti/paduri-si-livezi/capitolul-doi.html" in rows.joinToString(""))
     }
 
     // ---------- 5. Simboluri ----------
@@ -196,6 +253,19 @@ class PdfPagesTest {
             assertEquals(name, 100f, p.pictures[0].height(), 0.1f)
             assertFalse(name, p.has(noPicture))
         }
+    }
+
+    @Test fun `imaginile care nu se vad sunt numarate pentru avertisment`() {
+        fun hidden(vararg media: Pair<String, ByteArray?>) = com.editordocs.app.pdf.DocPages.hiddenPictures(com.editordocs.app.pdf.DocSnapshot.of(
+            doc(media.indices.joinToString("") { """<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:90pt;height:45pt"><v:imagedata r:id="rIdPic$it"/></v:shape></w:pict></w:r></w:p>""" }) { parts ->
+                media.forEachIndexed { i, (name, bytes) ->
+                    parts.edit("word/_rels/document.xml.rels", "</Relationships>", """<Relationship Id="rIdPic$i" Type="${Sample.R}/image" Target="media/$name"/></Relationships>""")
+                    if (bytes != null) parts["word/media/$name"] = bytes
+                }
+            }
+        ))
+        assertEquals(0, hidden("a.emf" to Metafiles.emf(Metafiles.stretchDib(8, 4)), "b.wmf" to Metafiles.wmf(8 to 4)))
+        assertEquals(3, hidden("a.emf" to Metafiles.emf(Metafiles.line), "b.wmf" to Metafiles.wmf(8 to 4), "c.png" to null, "d.png" to ByteArray(9)))
     }
 
     @Test fun `un desen fara imagine devine chenar cu text`() {

@@ -18,6 +18,16 @@ class SymbolsTest {
         assertEquals("☑◻✔α≥☑A", d.body.allParagraphs()[0].content.text)
     }
 
+    /** Câte un cod din fiecare rând al tabelelor, ca un rând decalat să se vadă imediat. */
+    @Test fun `codurile sunt la locul lor`() {
+        val expected = mapOf(
+            "Wingdings" to "21✏ 28☎ 2A✉ 46☞ 4A☺ 51✈ 5D☸ 69♓ 6C● 6E■ 71❑ 76❖ 81① 8A⑩ 8C❶ 95❿ 9F• A7▪ A8◻ AB★ B6✰ D8➢ DC➲ E0→ E8➔ F0⇨ FB✗ FC✔ FD☒ FE☑",
+            "Wingdings 2" to "50✓ 52☑ A3□", "Webdings" to "61✔ 63□ 72✖",
+            "Symbol" to "28( 355 41Α 5AΖ 61α 70π 7Aζ A5∞ AE→ B3≥ B7• BC… CE∈ D6√ DE⇒ E5∑ F2∫",
+        )
+        for ((font, codes) in expected) for (c in codes.split(' ')) assertEquals(c.last(), Symbols.char(font, "F0" + c.take(2)), "$font $c")
+    }
+
     @Test fun `un simbol necunoscut nu dispare`() {
         assertEquals("a□b", doc(Sample.p(Sample.run("a") + sym("Wingdings 3", "F0FF") + Sample.run("b"))).body.allParagraphs()[0].content.text)
         assertEquals("□", doc(Sample.p(sym("Wingdings", "ceva"))).body.allParagraphs()[0].content.text)

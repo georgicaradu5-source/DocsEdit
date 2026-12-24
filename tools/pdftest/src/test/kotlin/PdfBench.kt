@@ -100,7 +100,7 @@ object Bench {
                 return RecordingCanvas(b).also { it.zoom(scale); pages.add(it) }
             }
             override fun finishPage() {}
-        })
+        }, "Imagine care nu poate fi afișată")
         return Pages(pages, map)
     }
 }

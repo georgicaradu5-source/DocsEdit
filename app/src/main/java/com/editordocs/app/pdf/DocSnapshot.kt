@@ -39,6 +39,8 @@ class DocSnapshot(
     val sections: List<Pair<PageSetup, FooterTemplate?>>,
     val images: Map<String, ByteArray>,
     val footerFont: String,
+    /** Vezi [DocxDocument.addsParagraphSpacing]. */
+    val addsParagraphSpacing: Boolean = false,
 ) {
     companion object {
         fun imageKey(rel: String, inNote: Boolean) = (if (inNote) "n:" else "d:") + rel
@@ -81,7 +83,7 @@ class DocSnapshot(
             val notes = doc.footnotes.mapNotNull { c -> c.noteId?.let { it to blocks(c.blocks) } }.toMap()
             val sections = doc.sectionSetups().map { (el, setup) -> setup to doc.footerTemplate(el) }
                 .ifEmpty { listOf(doc.pageSetup() to null) }
-            return DocSnapshot(body, notes, sections, images, doc.styles.paragraphRPr(null).resolve().font)
+            return DocSnapshot(body, notes, sections, images, doc.styles.paragraphRPr(null).resolve().font, doc.addsParagraphSpacing)
         }
     }
 }

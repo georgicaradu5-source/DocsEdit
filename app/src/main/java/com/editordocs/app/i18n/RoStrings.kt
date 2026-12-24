@@ -143,6 +143,13 @@ object RoStrings : Strings {
         override fun saveFailed(error: String) = "Nu am putut salva: $error"
         override fun pdfCreated(name: String) = "PDF creat: $name"
         override fun pdfFailed(error: String) = "Nu am putut crea PDF-ul: $error"
+        override val pictureNotShown = "Imagine care nu poate fi afișată"
+        override val hiddenPicturesTitle = "Lipsesc imagini din PDF"
+        override fun hiddenPicturesText(n: Int) =
+            (if (n == 1) "O imagine din document nu poate fi afișată." else "${if (n % 100 in 1..19) "$n imagini" else "$n de imagini"} din document nu pot fi afișate.") +
+                " În PDF, în locul ${if (n == 1) "ei" else "lor"} va fi un chenar cu un text." +
+                " Documentul Word rămâne neschimbat."
+        override val exportAnyway = "Exportă oricum"
         override fun tocFailed(error: String) = "Nu am putut actualiza cuprinsul: $error"
         override val saveTip = "Salvează documentul. Dacă e fișierul original, te întreb înainte să-l suprascriu (sau îl poți salva ca altă copie)."
         override val more = "Mai multe"
@@ -537,6 +544,7 @@ object RoStrings : Strings {
             "Export ca PDF",
             listOf(
                 "⋮ → „Exportă ca PDF” creează un PDF din document, cu pagini A4, margini, note de subsol și numere de pagină.",
+                "Dacă o imagine nu poate fi afișată (unele desene vechi, EMF sau WMF), afli înainte de export, iar în locul ei apare un chenar cu un text.",
                 "Documentul Word rămâne neschimbat.",
             ),
         ),

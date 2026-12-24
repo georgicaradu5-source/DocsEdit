@@ -259,6 +259,11 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
                         val number = noteId?.let { footnoteNumbers[it]?.toString() } ?: "*"
                         addAtom(number, Atom(listOf(runShell(r).appendChild(c.clone())), AtomKind.NOTE_MARK, noteId), eff, src, wraps)
                     }
+                    "w:sym" -> {
+                        flush()
+                        val shown = Symbols.char(c.attr("w:font"), c.attr("w:char")).toString()
+                        addAtom(shown, Atom(listOf(runShell(r).appendChild(c.clone())), AtomKind.SYMBOL), eff, src, wraps)
+                    }
                     "w:drawing", "w:pict", "w:object" -> {
                         flush()
                         val blip = c.getElementsByTag("a:blip").first()
@@ -271,14 +276,14 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
                                 listOf(runShell(r).appendChild(c.clone())),
                                 if (rel != null) AtomKind.IMAGE else AtomKind.OBJECT,
                                 imageRel = rel,
-                                imageCx = extent?.attr("cx")?.toLongOrNull() ?: 0,
-                                imageCy = extent?.attr("cy")?.toLongOrNull() ?: 0,
+                                imageCx = extent?.attr("cx")?.toLongOrNull() ?: shapeSize(c, "width"),
+                                imageCy = extent?.attr("cy")?.toLongOrNull() ?: shapeSize(c, "height"),
                             ),
                             eff, src, wraps,
                         )
                     }
                     else -> {
-                        // Câmpuri (fldChar, instrText), simboluri, comentarii etc.: păstrate ca atare.
+                        // Câmpuri (fldChar, instrText), comentarii etc.: păstrate ca atare.
                         flush()
                         val key = if (c.tagName() == "w:commentReference") Mark.commentKey(c.attr("w:id")) else null
                         addMark(fieldKind(c) ?: MarkKind.POINT, runShell(r).appendChild(c.clone()), wraps, key)
@@ -386,6 +391,23 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         return pkg.bytes(target)
     }
 
+    /** Mărimea unei imagini în stilul vechi (v:shape style="width:120pt;height:60pt"), în EMU; 0 dacă nu e scrisă. */
+    private fun shapeSize(pict: Element, side: String): Long {
+        val style = pict.getElementsByTag("v:imagedata").first()?.parent()?.attr("style") ?: return 0
+        val m = Regex("""(?:^|;)\s*$side:\s*([\d.]+)(pt|in|cm|mm|px)""").find(style) ?: return 0
+        val emu = when (m.groupValues[2]) { "in" -> 914400; "cm" -> 360000; "mm" -> 36000; "px" -> 9525; else -> 12700 }
+        return ((m.groupValues[1].toDoubleOrNull() ?: 0.0) * emu).toLong()
+    }
+
+    /**
+     * Între două paragrafe, Word folosește cel mai mare dintre spațiul „după” și spațiul „înainte”;
+     * le adună doar dacă documentul are bifată opțiunea „Don't use HTML paragraph auto spacing”.
+     */
+    val addsParagraphSpacing: Boolean by lazy {
+        val compat = pkg.relatedPart(documentPath, "/settings")?.let { pkg.text(it) }?.let { Xml.parse(it).getElementsByTag("w:compat").first() }
+        compat?.toggle("w:doNotUseHTMLParagraphAutoSpacing") ?: false
+    }
+
     /** Setările paginii din ultima secțiune: mărime și margini, în twips. */
     fun pageSetup(sectPr: Element? = document.getElementsByTag("w:body").first()?.child("w:sectPr")): PageSetup {
         val sz = sectPr?.child("w:pgSz")
@@ -430,7 +452,10 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
                     "w:fldChar" -> when (el.attr("w:fldCharType")) {
                         "begin" -> { inInstr = true; fieldIsPage = false }
                         "separate" -> { inInstr = false; if (fieldIsPage) sb.append("{PAGE}") }
-                        "end" -> { inInstr = false; fieldIsPage = false }
+                        "end" -> {
+                            if (inInstr && fieldIsPage) sb.append("{PAGE}") // câmp scris fără rezultat
+                            inInstr = false; fieldIsPage = false
+                        }
                     }
                     "w:instrText" -> if (el.wholeText().trim().startsWith("PAGE", ignoreCase = true)) fieldIsPage = true
                     "w:t" -> if (!inInstr && !fieldIsPage && el.parents().none { it.tagName() == "w:fldSimple" }) sb.append(el.wholeText())
@@ -867,8 +892,10 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     }
 
     /** Combină conținutul vechi cu textul nou, păstrând originea fiecărui caracter. */
-    private fun mergeContent(old: ParaContent, newText: String, newStyles: List<CharStyle>, base: CharStyle, caret: Int): ParaContent {
-        val map = mapChars(old.text, newText, caret)
+    private fun mergeContent(old: ParaContent, edited: String, newStyles: List<CharStyle>, base: CharStyle, caret: Int): ParaContent {
+        // Editorul arată semnele vechi din Windows ca semne obișnuite ([Chars.shown]); cele neatinse rămân cum erau.
+        val map = mapChars(Chars.shown(old.text), Chars.shown(edited), caret)
+        val newText = String(CharArray(edited.length) { if (map[it] >= 0) old.text[map[it]] else edited[it] })
         // Atomii supraviețuiesc doar dacă toate caracterele lor au rămas, în ordine.
         val inverse = IntArray(old.length) { -1 }
         for (j in map.indices) if (map[j] >= 0) inverse[map[j]] = j

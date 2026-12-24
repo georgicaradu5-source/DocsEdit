@@ -5,7 +5,7 @@ import org.jsoup.nodes.Element
 /** Run-ul original din care provine un caracter (îi păstrăm proprietățile la salvare). */
 class SrcRun(val run: Element, val rPr: Element?, val eff: CharStyle)
 
-enum class AtomKind { FOOTNOTE_REF, ENDNOTE_REF, NOTE_MARK, IMAGE, PAGE_BREAK, OBJECT }
+enum class AtomKind { FOOTNOTE_REF, ENDNOTE_REF, NOTE_MARK, IMAGE, PAGE_BREAK, SYMBOL, OBJECT }
 
 /**
  * Un element care se vede, dar nu e text simplu (trimitere la notă de subsol, imagine, formulă, trecere la pagină nouă).
@@ -72,6 +72,16 @@ object Chars {
     const val LINE_BREAK = ' '
     const val NB_HYPHEN = '‑'
     const val SOFT_HYPHEN = '­'
+
+    /** Semnele din Windows pentru codurile 80–9F, care în Unicode nu înseamnă nimic. */
+    private const val WINDOWS = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ"
+
+    /**
+     * Cum se arată un semn. Unele programe lasă în .docx codurile din .doc-ul vechi (ex. 85 pentru „…”): Word le arată
+     * ca în Windows, altfel apar ca pătrățele. În fișier rămân cum erau.
+     */
+    fun shown(ch: Char): Char = if (ch in '\u0080'..'\u009F') WINDOWS[ch - '\u0080'] else ch
+    fun shown(text: String): String = if (text.none { it in '\u0080'..'\u009F' }) text else String(CharArray(text.length) { shown(text[it]) })
 }
 
 // ---------- Blocuri ----------

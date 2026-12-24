@@ -161,7 +161,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A7 | **Documente speciale tratate cinstit** | S | ☐ |
 | A8 | **Limite pentru PDF** | S | ☐ |
 | A11 | **Semnele care nu se văd (comentarii, bookmark-uri, câmpuri) rămân la locul lor** la orice editare | M | ☑ v0.1.40 |
-| A12 | **Exportul PDF: fidelitate** (găsit pe lucrarea de licență, 23 dec. 2026) | M | ☐ |
+| A12 | **Exportul PDF: fidelitate** (găsit pe lucrarea de licență, 23 dec. 2026) | M | în probă (PR 2) |
 | A13 | **Compatibilitate: ce are Word și aplicația nu arată** | L (pe bucăți) | ☐ |
 | A9 | **Bibliotecile la zi** | S | ☐ |
 | A10 | **Performanță și memorie** | M | ☐ |
@@ -241,21 +241,23 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 - Avertismentul pentru comentarii și modificări urmărite: ☑ v0.1.40. Restul punctului rămâne de făcut.
 
 **A12 – exportul PDF.** Găsit pe o lucrare reală (52 de pagini). Ordinea stabilită (23 dec. 2026):
-1. Ultimul rând al fiecărui paragraf își pierde spațierea dintre rânduri: paragrafele se lipesc, iar lucrarea iese cu mai puține pagini.
-2. Titluri rămase singure la finalul paginii, despărțite de continuarea lor.
-3. Numărul paginii se suprapune pe ultima notă de subsol, pe unele pagini.
-4. Rândurile cuprinsului scris de mână se rup în două înaintea punctelor.
-5. Simbolurile introduse din Word (`w:sym`) nu se văd.
-6. În textul copiat din PDF lipsește „ti” din unele cuvinte scrise cu Calibri (litere legate).
-7. Imaginile EMF/WMF (ex. sigla de pe copertă): **fără motor de desenare**. Dacă au înăuntru o imagine obișnuită, se folosește aceea; altfel, un chenar cu „Imagine care nu poate fi afișată” și un avertisment înainte de export.
+1. Ultimul rând al fiecărui paragraf își pierdea spațierea: paragrafele se lipeau. În probă.
+2. Titluri rămase singure la finalul paginii: oricâte titluri la rând merg cu primele două rânduri de text sau cu primul rând de tabel. În probă.
+3. Numărul paginii peste ultima notă: un subsol mai înalt decât marginea împinge textul în sus. În probă.
+4. Rândurile cuprinsului scris de mână rupte înaintea punctelor: lățimea literelor era rotunjită (de aici și „S tudiu”). În probă.
+5. Simbolurile introduse din Word (`w:sym`) se văd, în editor și în PDF. În probă.
+6. „ti” lipsă din textul copiat: literele nu se mai leagă. În probă.
+7. Imaginile EMF/WMF, fără motor de desenare: se folosește imaginea obișnuită dinăuntru; altfel, un chenar cu „Imagine care nu poate fi afișată” și un avertisment înainte de export. În probă. Formele pline desenate peste imagine (la sigla de probă, emblema) se văd și ele: doar contur și culoare, `core/EmfShapes.kt`. La restul (linii, texte, rotiri, decupaje), aplicația spune că imaginea se vede doar în parte.
 
-- De decis (găsite pe un al doilea document, 23 dec. 2026): cuprinsul automat iese fără puncte și cu numerele nealiniate la dreapta; capul unui tabel rămâne singur jos pe pagină; „…” stricate la conversia din .doc (U+0085) apar ca pătrățele; distanța dintre litere e neuniformă („S tudiu”, „M otivele”).
-- Întâi teste care pică, pe documente de probă; documentele reale nu ajung pe GitHub.
-- La final, comparație pagină cu pagină cu un PDF de referință făcut în Word, nu doar cu LibreOffice.
-- Mai târziu: caractere fără desen în font (pătrățele); restul listei A13.
+- **Reguli găsite prin comparația cu Word** (tot în probă): rândurile se umplu pe rând, nu echilibrat; între paragrafe contează spațiul cel mai mare, nu suma; niciun rând de paragraf singur la capătul paginii; fără spațiu înainte sus pe o pagină începută pentru că nu mai era loc; adresele web lungi se rup; înălțimea rândului include distanța cerută de font; spațierea de sub ultimul rând al paginii poate ieși în margine; linia de deasupra notelor ocupă un rând.
+- **Comparația cu Word:** un document salvat de Word ține minte unde începea fiecare pagină (`w:lastRenderedPageBreak`). Pe capitolul de probă (15 pagini), toate cele 15 încep la fel ca în Word.
+- `tools/pdftest`: testele acestea rulează cu motorul de text din Android și opresc publicarea dacă pică.
+- **Adăugate la cererea utilizatorului (24 dec. 2026)**, tot în probă: tabulatorii aleși în document (stânga, centru, dreapta, zecimal, cu puncte), deci cuprinsul automat iese ca în Word; „…” stricate la trecerea din .doc (U+0085 și celelalte coduri Windows) se văd în editor și în PDF, dar rămân în fișier cum erau; capul de tabel (sau primul rând) nu rămâne singur jos pe pagină, chiar dacă Word l-ar lăsa.
+- De decis: capul de tabel marcat în Word cu „Repetare rânduri antet” nu se repetă pe pagina următoare; un titlu urmat de un rând gol rămâne singur jos (așa face și Word).
+- Mai târziu: caractere fără desen în font (pătrățele); textul din controale (`w:sdt`) și ecuațiile lipsesc din PDF; restul listei A13.
 
 **A13 – compatibilitate.** Inventar făcut din cod (23 dec. 2026). Toate se păstrează în fișier, dar nu se văd, în editor sau în PDF:
-1. **Lipsește conținut:** imagini EMF/WMF (când au o imagine obișnuită înăuntru, o putem scoate); simboluri introduse cu „Inserare simbol” (`w:sym`, ex. ☐ ☑ în formulare); casete de text, forme, grafice și SmartArt; ecuații; antetul paginii (din subsol se văd textul și numărul paginii, fără imagini); textul notelor de final.
+1. **Lipsește conținut:** desenele EMF/WMF fără o imagine obișnuită înăuntru; casete de text, forme, grafice și SmartArt; ecuații; antetul paginii (din subsol se văd textul și numărul paginii, fără imagini); textul notelor de final.
 2. **Arată altfel:** majuscule mici, chenare de paragraf, tabulatori cu puncte (cuprinsul automat), poziția imaginilor lângă text, imagini decupate, stilurile și chenarele tabelelor, coloane, fără număr pe prima pagină, secțiuni cu alt format (ex. o pagină culcată).
 3. **Fonturi:** orice alt font decât Times New Roman, Arial, Calibri și Courier New e înlocuit cu cel mai apropiat, deci rândurile și paginile pot diferi.
 

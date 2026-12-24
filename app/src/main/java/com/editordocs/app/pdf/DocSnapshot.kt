@@ -26,7 +26,7 @@ class PSnap(
 )
 
 class TSnap(val id: Long, val rows: List<RowSnap>, val gridWidths: List<Int>)
-class RowSnap(val cells: List<CellSnap>)
+class RowSnap(val cells: List<CellSnap>, val isHeader: Boolean)
 class CellSnap(val blocks: List<Any>, val gridSpan: Int, val vMerge: String?, val shading: String?)
 
 /**
@@ -38,7 +38,10 @@ class DocSnapshot(
     val notes: Map<String, List<Any>>,
     val sections: List<Pair<PageSetup, FooterTemplate?>>,
     val images: Map<String, ByteArray>,
-    val footerFont: String,
+    /** Stilul obișnuit al documentului („Normal”). */
+    val normal: CharStyle,
+    /** Vezi [DocxDocument.addsParagraphSpacing]. */
+    val addsParagraphSpacing: Boolean = false,
 ) {
     companion object {
         fun imageKey(rel: String, inNote: Boolean) = (if (inNote) "n:" else "d:") + rel
@@ -72,7 +75,7 @@ class DocSnapshot(
                     is ParagraphBlock -> para(b)
                     is TableBlock -> TSnap(
                         b.id,
-                        b.rows.map { r -> RowSnap(r.cells.map { c -> CellSnap(blocks(c.content.blocks), c.gridSpan, c.vMerge, c.shading) }) },
+                        b.rows.map { r -> RowSnap(r.cells.map { c -> CellSnap(blocks(c.content.blocks), c.gridSpan, c.vMerge, c.shading) }, r.isHeader) },
                         b.gridWidths,
                     )
                 }
@@ -81,7 +84,7 @@ class DocSnapshot(
             val notes = doc.footnotes.mapNotNull { c -> c.noteId?.let { it to blocks(c.blocks) } }.toMap()
             val sections = doc.sectionSetups().map { (el, setup) -> setup to doc.footerTemplate(el) }
                 .ifEmpty { listOf(doc.pageSetup() to null) }
-            return DocSnapshot(body, notes, sections, images, doc.styles.paragraphRPr(null).resolve().font)
+            return DocSnapshot(body, notes, sections, images, doc.styles.paragraphRPr(null).resolve(), doc.addsParagraphSpacing)
         }
     }
 }

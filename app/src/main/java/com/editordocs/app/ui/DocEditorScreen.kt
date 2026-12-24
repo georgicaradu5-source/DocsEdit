@@ -61,7 +61,9 @@ import com.editordocs.app.FileUtils
 import com.editordocs.app.SafeSave
 import com.editordocs.app.core.Toc
 import com.editordocs.app.core.DocxDocument
+import com.editordocs.app.pdf.DocPages
 import com.editordocs.app.pdf.DocPdfExporter
+import com.editordocs.app.pdf.PictureCheck
 import com.editordocs.app.ui.editor.DocumentView
 import com.editordocs.app.ui.editor.EditorController
 import com.editordocs.app.ui.editor.FormatToolbar
@@ -277,6 +279,8 @@ fun DocEditorScreen(
         if (target != null) writeTo(target, isSaveAs = true) else closeAfterSave = false
     }
 
+    // Imaginile care nu vor apărea întregi în PDF (întrebarea de dinainte de export); null = nicio întrebare pe ecran.
+    var pictureProblems by remember { mutableStateOf<PictureCheck?>(null) }
     val exportPdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF)
     ) { target ->
@@ -306,6 +310,17 @@ fun DocEditorScreen(
                     exporting = false
                 }
             }
+        }
+    }
+
+    /** Alege unde se salvează PDF-ul; întâi spune dacă documentul are imagini care nu vor apărea întregi. */
+    fun exportPdf() {
+        val ctl = controller ?: return
+        ctl.commit()
+        val snap = com.editordocs.app.pdf.DocSnapshot.of(ctl.doc)
+        scope.launch {
+            val check = withContext(Dispatchers.Default) { DocPages.checkPictures(snap) }
+            if (!check.ok) pictureProblems = check else exportPdfLauncher.launch(FileUtils.baseName(name) + ".pdf")
         }
     }
 
@@ -459,7 +474,7 @@ fun DocEditorScreen(
                                 enabled = c != null && !exporting,
                                 onClick = {
                                     menuOpen = false
-                                    exportPdfLauncher.launch(FileUtils.baseName(name) + ".pdf")
+                                    exportPdf()
                                 },
                             )
                         }
@@ -560,6 +575,27 @@ fun DocEditorScreen(
                     }) { Text(S.common.cancel) }
                 }
             },
+        )
+    }
+
+    pictureProblems?.let { check ->
+        AlertDialog(
+            onDismissRequest = { pictureProblems = null },
+            title = { Text(S.editor.pictureProblemsTitle) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (check.hidden > 0) Text(S.editor.hiddenPictures(check.hidden))
+                    if (check.partial > 0) Text(S.editor.partialPictures(check.partial))
+                    Text(S.editor.pictureProblemsHint, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pictureProblems = null
+                    exportPdfLauncher.launch(FileUtils.baseName(name) + ".pdf")
+                }) { Text(S.editor.exportAnyway) }
+            },
+            dismissButton = { TextButton(onClick = { pictureProblems = null }) { Text(S.common.cancel) } },
         )
     }
 

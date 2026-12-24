@@ -140,6 +140,16 @@ object EnStrings : Strings {
         override fun saveFailed(error: String) = "Couldn't save: $error"
         override fun pdfCreated(name: String) = "PDF created: $name"
         override fun pdfFailed(error: String) = "Couldn't create the PDF: $error"
+        override val pictureNotShown = "This picture can't be shown"
+        override val pictureProblemsTitle = "Incomplete pictures in the PDF"
+        override fun hiddenPictures(n: Int) =
+            if (n == 1) "One picture can't be shown. A box with a short text takes its place."
+            else "$n pictures can't be shown. Boxes with a short text take their place."
+        override fun partialPictures(n: Int) =
+            if (n == 1) "One picture is shown only in part: some lines or text drawn on top of it are missing."
+            else "$n pictures are shown only in part: some lines or text drawn on top of them are missing."
+        override val pictureProblemsHint = "If you replace the drawing in Word with a PNG or JPG picture, it shows completely. The document stays unchanged."
+        override val exportAnyway = "Export anyway"
         override fun tocFailed(error: String) = "Couldn't update the table of contents: $error"
         override val saveTip = "Save the document. If it's the original file, I'll ask before overwriting it (or you can save it as a copy)."
         override val more = "More"
@@ -530,6 +540,8 @@ object EnStrings : Strings {
             "Export as PDF",
             listOf(
                 "⋮ → “Export as PDF” creates a PDF from the document, with A4 pages, margins, footnotes and page numbers.",
+                "The table of contents gets its dots and right-aligned numbers, like in Word, and a table's heading row is never left alone at the bottom of a page.",
+                "If a picture can't be shown or shows only in part (some EMF or WMF drawings), you find out before exporting. A box with a short text takes the place of missing ones.",
                 "The Word document stays unchanged.",
             ),
         ),

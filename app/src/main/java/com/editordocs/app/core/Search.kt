@@ -55,14 +55,14 @@ object TextSearch {
 
     /** Forma „comparabilă” a unui caracter (un caracter rămâne un caracter, ca pozițiile să corespundă). */
     private fun norm(ch: Char, opt: SearchOptions): Char {
-        var c = when (ch) {
+        var c = when (val seen = Chars.shown(ch)) {
             // Variantele cu sedilă și cu virgulă ale lui ș/ț sunt aceeași literă.
             'ş' -> 'ș'; 'Ş' -> 'Ș'; 'ţ' -> 'ț'; 'Ţ' -> 'Ț'
             ' ', ' ', ' ', '\t' -> ' '
             '‘', '’', '‚' -> '\''
             '“', '”', '„' -> '"'
             '–', '—' -> '-'
-            else -> ch
+            else -> seen
         }
         if (!opt.matchCase) c = c.lowercaseChar()
         if (opt.ignoreDiacritics && c.code > 127) {

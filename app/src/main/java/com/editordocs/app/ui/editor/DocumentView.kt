@@ -17,7 +17,6 @@ import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,6 +73,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import com.editordocs.app.pdf.PageMap
 import com.editordocs.app.pdf.DocSnapshot
 import com.editordocs.app.pdf.DocPdfExporter
+import com.editordocs.app.pdf.Pictures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -435,7 +435,7 @@ private fun displayText(p: ParagraphBlock, zoom: Float): AnnotatedString = build
                     when (val ch = c.text[k]) {
                         Chars.OBJECT -> Chars.INVISIBLE
                         Chars.LINE_BREAK -> '\n'
-                        else -> ch
+                        else -> Chars.shown(ch)
                     }
                 )
             }
@@ -642,15 +642,10 @@ private fun ImageAtomView(
     val doc = controller.doc
     val zoom = controller.zoom
     val fromNote = p.container.kind == ContainerKind.FOOTNOTE
+    var failed by remember(atom) { mutableStateOf(false) }
     val bitmap by produceState<Bitmap?>(null, atom) {
-        value = withContext(Dispatchers.IO) {
-            val bytes = atom.imageRel?.let { doc.imageBytes(it, fromNote) } ?: return@withContext null
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            var sample = 1
-            while (bounds.outWidth / sample > 1600) sample *= 2
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-        }
+        value = withContext(Dispatchers.IO) { atom.imageRel?.let { doc.imageBytes(it, fromNote) }?.let { Pictures.decode(it, 1600) } }
+        failed = value == null
     }
     val wDp = if (atom.imageCx > 0) (atom.imageCx / 12700f * zoom).dp else maxWidth
     val hDp = if (atom.imageCx > 0 && atom.imageCy > 0) wDp * (atom.imageCy.toFloat() / atom.imageCx) else 0.dp
@@ -676,12 +671,23 @@ private fun ImageAtomView(
                     .clickable(onClick = onClick),
             )
         } else {
+            // Cât se încarcă, un loc gri; dacă nu poate fi afișată, un chenar care spune asta (la fel și în PDF).
             Box(
                 Modifier
-                    .size(minOf(wDp * scale, maxWidth), 40.dp)
+                    .size(minOf(wDp * scale, maxWidth), if (failed && hDp > 0.dp) (hDp * scale).coerceAtLeast(40.dp) else 40.dp)
                     .background(Color(0xFFF0F0F0))
-                    .clickable(onClick = onClick)
-            )
+                    .then(if (failed) Modifier.border(1.dp, Color.Gray) else Modifier)
+                    .clickable(onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (failed) Text(
+                    S.editor.pictureNotShown,
+                    color = Color.DarkGray,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
         }
     }
 }

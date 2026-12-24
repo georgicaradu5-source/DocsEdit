@@ -157,6 +157,14 @@ interface EditorStrings {
     fun saveFailed(error: String): String
     fun pdfCreated(name: String): String
     fun pdfFailed(error: String): String
+    /** În chenarul din locul unei imagini (în editor și în PDF). */
+    val pictureNotShown: String
+    /** Înainte de export: imagini care nu vor apărea în PDF sau vor apărea doar în parte. */
+    val pictureProblemsTitle: String
+    fun hiddenPictures(n: Int): String
+    fun partialPictures(n: Int): String
+    val pictureProblemsHint: String
+    val exportAnyway: String
     fun tocFailed(error: String): String
     val saveTip: String
     val more: String

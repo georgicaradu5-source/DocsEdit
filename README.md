@@ -36,7 +36,9 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - la salvare se rescriu doar paragrafele modificate; restul documentului rămâne exact ca în original;
 - comentariile, bookmark-urile și câmpurile din Word rămân la locul lor orice ai edita; la deschidere
   afli dacă documentul are comentarii sau modificări urmărite (nu se văd încă în aplicație);
-- export ca PDF, cu pagini A4, margini, note de subsol jos pe pagină și numere de pagină.
+- export ca PDF, cu pagini A4, margini, note de subsol jos pe pagină și numere de pagină;
+  rândurile și paginile se împart după regulile din Word, iar cuprinsul iese cu puncte și numere aliniate; dacă o imagine nu poate fi afișată întreagă, afli înainte de export;
+- simbolurile puse din Word („Inserare simbol”) se văd în editor și în PDF;
 - ține apăsat pe orice buton sau opțiune dintr-un meniu ca să vezi o explicație scurtă a ce face.
 - aplicația e în română și în engleză; butonul de limbă de pe ecranul principal o schimbă pe loc;
 - atingi logo-ul de pe ecranul principal și sub el se deschide rândul „Urmărește-ne”, cu iconițele de Instagram, Facebook, TikTok, YouTube și site (încă nelegate);
@@ -91,6 +93,7 @@ Pentru programatori: proiectul e scris în Kotlin, cu Jetpack Compose.
 - `app/src/main/java/com/editordocs/app/pdf/`: afișarea, adnotarea și salvarea PDF-urilor, exportul documentelor ca PDF.
 - `SafeSave.kt` (salvarea verificată), `Backups.kt` (copiile de siguranță);
 - `tools/coretest/`: testele automate pentru `core/` și pentru texte (`./gradlew -p tools/coretest test`). Rulează pe GitHub înaintea fiecărei versiuni; dacă pică unul, versiunea nu se publică. Tot aici: verificări de mână pe un document adevărat (`stats`, `search`, `toc`).
+- `tools/pdftest/`: testele pentru paginile exportate (`./gradlew -p tools/pdftest test`), cu motorul de text din Android rulat pe calculator. Tot aici: paginile unui document, ca imagini (vezi `build.gradle.kts`).
 
 Fonturile incluse (Liberation, Carlito, Inter) sunt libere, sub licența SIL Open Font License; textele licențelor sunt în `app/src/main/assets/licente/`.
 

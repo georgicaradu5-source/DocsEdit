@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
 import com.editordocs.app.core.CharStyle
+import com.editordocs.app.core.Chars
 import com.editordocs.app.core.Container
 import com.editordocs.app.core.ContainerKind
 import com.editordocs.app.core.DocxDocument

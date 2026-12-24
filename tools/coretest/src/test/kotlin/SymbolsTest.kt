@@ -72,6 +72,14 @@ class SymbolsTest {
         assertEquals("Capitol\u0085\u0085..… 9", p.content.text)
     }
 
+    @Test fun `cautarea gaseste semnele stricate asa cum se vad`() {
+        val d = doc(Sample.p(Sample.run("Capitol\u0085 \u0084citat\u0094")))
+        fun found(q: String) = TextSearch.find(d, q, SearchOptions()).map { it.start to it.end }
+        assertEquals(listOf(7 to 8), found("…"))
+        assertEquals(listOf(9 to 16), found("„citat”"))
+        assertEquals(listOf(9 to 16), found("\"citat\""))
+    }
+
     @Test fun `celelalte semne vechi din Windows`() {
         assertEquals("„a” – ‘b’ € ™ š", Chars.shown("\u0084a\u0094 \u0096 \u0091b\u0092 \u0080 \u0099 \u009A"))
         assertEquals("text obișnuit, ăîșț", Chars.shown("text obișnuit, ăîșț"))

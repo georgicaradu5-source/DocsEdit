@@ -20,10 +20,17 @@ object Pictures {
         null // și când nu ajunge memoria
     }
 
-    fun canShow(bytes: ByteArray): Boolean = try {
-        readable(bytes)?.let { bounds(it) } != null
+    enum class Shown { YES, PARTLY, NO }
+
+    /** Cum se vede imaginea: întreagă, doar în parte (un desen EMF/WMF cu lucruri desenate peste imagine) sau deloc. */
+    fun check(bytes: ByteArray): Shown = try {
+        when {
+            readable(bytes)?.let { bounds(it) } == null -> Shown.NO
+            Metafile.isPartial(bytes) -> Shown.PARTLY
+            else -> Shown.YES
+        }
     } catch (_: Throwable) {
-        false
+        Shown.NO
     }
 
     /** Din EMF/WMF luăm imaginea dinăuntru; restul rămân cum sunt. */

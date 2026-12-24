@@ -37,7 +37,7 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - comentariile, bookmark-urile și câmpurile din Word rămân la locul lor orice ai edita; la deschidere
   afli dacă documentul are comentarii sau modificări urmărite (nu se văd încă în aplicație);
 - export ca PDF, cu pagini A4, margini, note de subsol jos pe pagină și numere de pagină;
-  rândurile și paginile se împart după regulile din Word; dacă o imagine nu poate fi afișată, afli înainte de export;
+  rândurile și paginile se împart după regulile din Word; dacă o imagine nu poate fi afișată întreagă, afli înainte de export;
 - simbolurile puse din Word („Inserare simbol”) se văd în editor și în PDF;
 - ține apăsat pe orice buton sau opțiune dintr-un meniu ca să vezi o explicație scurtă a ce face.
 - aplicația e în română și în engleză; butonul de limbă de pe ecranul principal o schimbă pe loc;

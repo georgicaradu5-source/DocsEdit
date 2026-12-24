@@ -12,10 +12,18 @@ object Metafile {
     private const val MIN_COVER = 0.6
 
     /** O imagine găsită; [cover] e cât din desen acoperă, sau null dacă nu se știe. */
-    private class Found(val bytes: ByteArray, val area: Long, val cover: Double?)
+    private class Found(val bytes: ByteArray, val area: Long, val cover: Double?) {
+        /** Peste imagine mai sunt desenate lucruri (linii, forme, text). */
+        var drawnOver = false
+    }
 
     /** Imaginea dinăuntru, gata de citit cu orice program, sau null dacă nu e niciuna potrivită. */
-    fun picture(b: ByteArray): ByteArray? {
+    fun picture(b: ByteArray): ByteArray? = find(b)?.bytes
+
+    /** Imaginea dinăuntru e doar o parte: peste ea mai e desenat ceva, care nu se va vedea (ex. emblema unei sigle). */
+    fun isPartial(b: ByteArray): Boolean = find(b)?.drawnOver == true
+
+    private fun find(b: ByteArray): Found? {
         val found = try {
             when {
                 isEmf(b) -> emf(b)
@@ -25,13 +33,17 @@ object Metafile {
         } catch (_: IndexOutOfBoundsException) {
             return null // fișier tăiat sau stricat
         }
-        return found.filter { it.cover == null || it.cover >= MIN_COVER }.maxByOrNull { it.area }?.bytes
+        return found.filter { it.cover == null || it.cover >= MIN_COVER }.maxByOrNull { it.area }
     }
 
     fun isMetafile(b: ByteArray) = isEmf(b) || isWmf(b)
 
     private fun isEmf(b: ByteArray) = b.size >= 88 && b.i32(0) == 1 && b.i32(40) == EMF_SIGNATURE
     private fun isWmf(b: ByteArray) = b.size >= 40 && (b.i32(0) == WMF_PLACEABLE || (b.u16(0) in 1..2 && b.u16(2) == 9 && b.u16(4) in setOf(0x100, 0x300)))
+
+    /** Înregistrările care desenează linii, forme sau text (nu imagini). */
+    private val EMF_DRAWING = (2..8).toSet() + (42..47) + setOf(54, 55, 62, 63, 64, 71, 74, 83, 84, 96, 97, 108, 118) + (85..92)
+    private val WMF_DRAWING = setOf(0x0213, 0x0228, 0x0324, 0x0325, 0x0418, 0x041B, 0x0521, 0x0538, 0x061C, 0x0817, 0x081A, 0x0830, 0x0A32)
 
     // ---------- EMF ----------
 
@@ -40,10 +52,14 @@ object Metafile {
         val width = b.i32(16) - b.i32(8)
         val height = b.i32(20) - b.i32(12)
         var o = 0
+        var inPath = false
         while (o + 8 <= b.size) {
             val size = b.i32(o + 4)
             if (size < 8 || size > b.size - o) break
-            when (b.i32(o)) {
+            val type = b.i32(o)
+            if (type == 59) inPath = true else if (type == 60 || type == 68) inPath = false // BeginPath, EndPath, AbortPath
+            if (!inPath && type in EMF_DRAWING) out.forEach { it.drawnOver = true }
+            when (type) {
                 14 -> break
                 80, 81 -> emfDib(b, o, size, 48, width, height)?.let { out.add(it) }       // SetDIBitsToDevice, StretchDIBits
                 76, 77, 114 -> emfDib(b, o, size, 84, width, height)?.let { out.add(it) }  // BitBlt, StretchBlt, AlphaBlend
@@ -96,6 +112,7 @@ object Metafile {
             fun dib(at: Int, hAt: Int, wAt: Int) {
                 if (o + at + 40 <= end) packedDib(b, o + at, end, cover(b.i16(o + wAt), b.i16(o + hAt), width, height))?.let { out.add(it) }
             }
+            if (b.u16(o + 4) in WMF_DRAWING) out.forEach { it.drawnOver = true }
             when (b.u16(o + 4)) {
                 0 -> break
                 0x020C -> { height = b.i16(o + 6); width = b.i16(o + 8) } // SetWindowExt

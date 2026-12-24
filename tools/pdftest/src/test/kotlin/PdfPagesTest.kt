@@ -1,6 +1,7 @@
 import android.graphics.Paint
 import android.graphics.text.TextRunShaper
 import com.editordocs.app.core.DocxDocument
+import com.editordocs.app.pdf.PictureCheck
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -256,7 +257,7 @@ class PdfPagesTest {
     }
 
     @Test fun `imaginile care nu se vad sunt numarate pentru avertisment`() {
-        fun hidden(vararg media: Pair<String, ByteArray?>) = com.editordocs.app.pdf.DocPages.hiddenPictures(com.editordocs.app.pdf.DocSnapshot.of(
+        fun check(vararg media: Pair<String, ByteArray?>) = com.editordocs.app.pdf.DocPages.checkPictures(com.editordocs.app.pdf.DocSnapshot.of(
             doc(media.indices.joinToString("") { """<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:90pt;height:45pt"><v:imagedata r:id="rIdPic$it"/></v:shape></w:pict></w:r></w:p>""" }) { parts ->
                 media.forEachIndexed { i, (name, bytes) ->
                     parts.edit("word/_rels/document.xml.rels", "</Relationships>", """<Relationship Id="rIdPic$i" Type="${Sample.R}/image" Target="media/$name"/></Relationships>""")
@@ -264,8 +265,8 @@ class PdfPagesTest {
                 }
             }
         ))
-        assertEquals(0, hidden("a.emf" to Metafiles.emf(Metafiles.stretchDib(8, 4)), "b.wmf" to Metafiles.wmf(8 to 4)))
-        assertEquals(3, hidden("a.emf" to Metafiles.emf(Metafiles.line), "b.wmf" to Metafiles.wmf(8 to 4), "c.png" to null, "d.png" to ByteArray(9)))
+        assertEquals(PictureCheck(0, 0), check("a.emf" to Metafiles.emf(Metafiles.stretchDib(8, 4)), "b.wmf" to Metafiles.wmf(8 to 4)))
+        assertEquals(PictureCheck(3, 1), check("e.emf" to Metafiles.emf(Metafiles.stretchDib(8, 4), Metafiles.line), "a.emf" to Metafiles.emf(Metafiles.line), "b.wmf" to Metafiles.wmf(8 to 4), "c.png" to null, "d.png" to ByteArray(9)))
     }
 
     @Test fun `un desen fara imagine devine chenar cu text`() {

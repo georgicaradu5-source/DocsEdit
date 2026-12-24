@@ -18,6 +18,19 @@ class MetafileTest {
     @Test fun `o iconita dintr-un desen nu tine loc de tot desenul`() =
         assertNull(Metafile.picture(Metafiles.emf(Metafiles.line, Metafiles.stretchDib(8, 8, right = 10, bottom = 10))))
 
+    @Test fun `stie daca peste imagine mai e ceva desenat`() {
+        val dib = Metafiles.stretchDib(8, 4)
+        val empty = ByteArray(0)
+        val path = arrayOf(Metafiles.record(59, empty), Metafiles.line, Metafiles.record(60, empty))
+        assertFalse(Metafile.isPartial(Metafiles.emf(dib)))
+        assertFalse(Metafile.isPartial(Metafiles.emf(Metafiles.line, dib)), "desenat dedesubt: imaginea îl acoperă")
+        assertFalse(Metafile.isPartial(Metafiles.emf(dib, *path)), "o cale nedesenată nu se vede")
+        assertTrue(Metafile.isPartial(Metafiles.emf(dib, *path, Metafiles.record(62, ByteArray(16)))))
+        assertTrue(Metafile.isPartial(Metafiles.emf(dib, Metafiles.line)))
+        assertFalse(Metafile.isPartial(Metafiles.wmf(8 to 4)))
+        assertFalse(Metafile.isPartial(ByteArray(100)))
+    }
+
     @Test fun `desenele si fisierele obisnuite nu au ce scoate`() {
         assertNull(Metafile.picture(Metafiles.emf(Metafiles.line)))
         assertNull(Metafile.picture(Metafiles.wmf(null)))

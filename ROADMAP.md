@@ -247,7 +247,7 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 4. Rândurile cuprinsului scris de mână rupte înaintea punctelor: lățimea literelor era rotunjită (de aici și „S tudiu”). În probă.
 5. Simbolurile introduse din Word (`w:sym`) se văd, în editor și în PDF. În probă.
 6. „ti” lipsă din textul copiat: literele nu se mai leagă. În probă.
-7. Imaginile EMF/WMF, fără motor de desenare: se folosește imaginea obișnuită dinăuntru; altfel, un chenar cu „Imagine care nu poate fi afișată” și un avertisment înainte de export. În probă.
+7. Imaginile EMF/WMF, fără motor de desenare: se folosește imaginea obișnuită dinăuntru; altfel, un chenar cu „Imagine care nu poate fi afișată” și un avertisment înainte de export. În probă. Dacă peste imagine mai e desenat ceva (la sigla de probă, emblema), aplicația spune că se vede doar în parte. De decis: desenarea formelor pline, câteva comenzi simple, ca astfel de sigle să iasă întregi.
 
 - **Reguli găsite prin comparația cu Word** (tot în probă): rândurile se umplu pe rând, nu echilibrat; între paragrafe contează spațiul cel mai mare, nu suma; niciun rând de paragraf singur la capătul paginii; fără spațiu înainte sus pe o pagină începută pentru că nu mai era loc; adresele web lungi se rup; înălțimea rândului include distanța cerută de font.
 - **Comparația cu Word:** un document salvat de Word ține minte unde începea fiecare pagină (`w:lastRenderedPageBreak`). Pe capitolul de probă (15 pagini), toate paginile încep la fel ca în Word.

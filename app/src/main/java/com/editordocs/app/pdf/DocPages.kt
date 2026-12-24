@@ -53,22 +53,28 @@ object DocPages {
     fun layout(fonts: PageFonts, snap: DocSnapshot, sink: PageSink?, noPicture: String = ""): PageMap =
         Exporter(fonts, snap, sink, noPicture).run()
 
-    /** Câte imagini din document nu pot fi afișate (desene EMF/WMF, fișiere lipsă sau stricate). */
-    fun hiddenPictures(snap: DocSnapshot): Int {
-        val seen = HashMap<String?, Boolean>()
-        fun count(blocks: List<Any>): Int = blocks.sumOf { b ->
-            when (b) {
-                is PSnap -> b.content.info.mapNotNull { it.atom }.distinct().count { a ->
-                    if (a.kind != AtomKind.IMAGE) return@count false
+    /** Imaginile din document care nu vor apărea în PDF sau vor apărea incomplet. */
+    fun checkPictures(snap: DocSnapshot): PictureCheck {
+        val seen = HashMap<String?, Pictures.Shown>()
+        val all = ArrayList<Pictures.Shown>()
+        fun check(blocks: List<Any>) {
+            for (b in blocks) when (b) {
+                is PSnap -> b.content.info.mapNotNull { it.atom }.distinct().filter { it.kind == AtomKind.IMAGE }.forEach { a ->
                     val key = a.imageRel?.let { DocSnapshot.imageKey(it, b.inNote) }
-                    !seen.getOrPut(key) { snap.images[key]?.let { Pictures.canShow(it) } ?: false }
+                    all += seen.getOrPut(key) { snap.images[key]?.let { Pictures.check(it) } ?: Pictures.Shown.NO }
                 }
-                is TSnap -> b.rows.sumOf { r -> r.cells.sumOf { count(it.blocks) } }
-                else -> 0
+                is TSnap -> b.rows.forEach { r -> r.cells.forEach { check(it.blocks) } }
             }
         }
-        return count(snap.body) + snap.notes.values.sumOf { count(it) }
+        check(snap.body)
+        snap.notes.values.forEach { check(it) }
+        return PictureCheck(all.count { it == Pictures.Shown.NO }, all.count { it == Pictures.Shown.PARTLY })
     }
+}
+
+/** Câte imagini nu pot fi afișate deloc ([hidden]) și câte se văd doar în parte ([partial]). */
+data class PictureCheck(val hidden: Int, val partial: Int) {
+    val ok get() = hidden == 0 && partial == 0
 }
 
 /**

@@ -51,7 +51,15 @@ object EnStrings : Strings {
         override val open = "Open"
         override val recents = "Recent"
         override val recentsEmpty = "Files you open will appear here."
-        override fun cannotOpenAnymore(name: String) = "“$name” can no longer be opened (it was moved or deleted)."
+        override val opening = "Opening…"
+        override val cannotOpenTitle = "Can't open the file"
+        override fun cannotOpenGone(name: String) =
+            "I can't find “$name” right now. It may have been moved, renamed or deleted or, if it's in Google Drive or a similar app, it may need internet.\n\nIt stays in the list until you remove it."
+        override fun cannotOpenNoAccess(name: String) =
+            "The phone no longer lets the app open “$name”. It may have been moved or deleted, or you received it from another app (such as WhatsApp). If you still have it, find it with the “Open” button.\n\nIt stays in the list until you remove it."
+        override val tryAgain = "Try again"
+        override val remove = "Remove"
+        override val removed = "Removed from the list. The file wasn't deleted."
         override val logoDescription = "Documénté: show social media"
         override val logoTip = "Tap the logo to see, below it, the app's pages on Instagram, Facebook, TikTok, YouTube and its website. Tap it again to hide them."
         override val guide = "User guide"
@@ -82,8 +90,6 @@ object EnStrings : Strings {
     override val social = object : SocialStrings {
         override val website = "Website"
         override val followUs = "Follow us"
-        override fun comingSoonTip(name: String) = "$name (coming soon)"
-        override fun comingSoonToast(name: String) = "The $name page is coming soon."
     }
 
     override val about = object : AboutStrings {
@@ -448,13 +454,13 @@ object EnStrings : Strings {
             "Home screen",
             listOf(
                 "• Tap a file under Recent to open it again.",
-                "• ⋮ next to a file → “Remove from list” (the file isn't deleted from your phone).",
+                "• Next to each file you see where it is, when you last opened it and its size. A very long name is cut in the middle, so you can see how it ends.",
+                "• ⋮ next to a file → “Remove from list” (the file isn't deleted from your phone). If you tapped it by mistake, tap “Undo” in the message at the bottom.",
                 "• “Backups” (right of the Recent heading): the previous versions of documents you overwrote.",
                 "• Below the Recent heading: ⇅ picks the order (last opened, name A–Z or Z–A, type, location), and “All / Word / PDF” shows only one kind of file. Your choice is remembered.",
-                "• If a file was moved or deleted, the app tells you and removes it from the list.",
+                "• If a file can't be opened (moved, deleted or, for Google Drive, no internet), the app tells you, and you can try again or remove it from the list.",
                 "• ⓘ → About: version, contact and support. ? → this guide.",
                 "• The language button (文A) changes the app's language: Romanian or English. The change shows right away and is remembered next time.",
-                "• Tap the logo: a “Follow us” row opens below it, with the app's pages on Instagram, Facebook, TikTok, YouTube and its website (coming soon). Tap it again to hide it.",
                 "• “Back” asks whether you want to exit; if you do, the app closes completely.",
                 "You can also open files from other apps (WhatsApp, Gmail, a file manager): “Open with” → Documénté.",
             ),

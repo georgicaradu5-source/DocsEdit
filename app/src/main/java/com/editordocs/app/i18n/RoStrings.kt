@@ -51,7 +51,15 @@ object RoStrings : Strings {
         override val open = "Deschide"
         override val recents = "Recente"
         override val recentsEmpty = "Fișierele pe care le deschizi vor apărea aici."
-        override fun cannotOpenAnymore(name: String) = "„$name” nu mai poate fi deschis (a fost mutat sau șters)."
+        override val opening = "Se deschide…"
+        override val cannotOpenTitle = "Nu pot deschide fișierul"
+        override fun cannotOpenGone(name: String) =
+            "Nu găsesc acum „$name”. Poate a fost mutat, redenumit sau șters ori, dacă e în Google Drive sau în altă aplicație de acest fel, îi trebuie internet.\n\nRămâne în listă până îl scoți tu."
+        override fun cannotOpenNoAccess(name: String) =
+            "Telefonul nu mai lasă aplicația să deschidă „$name”. Poate a fost mutat sau șters ori l-ai primit din altă aplicație (de exemplu WhatsApp). Dacă îl mai ai, caută-l cu butonul „Deschide”.\n\nRămâne în listă până îl scoți tu."
+        override val tryAgain = "Încearcă din nou"
+        override val remove = "Scoate"
+        override val removed = "Scos din listă. Fișierul nu a fost șters."
         override val logoDescription = "Documénté: arată rețelele sociale"
         override val logoTip = "Atinge logo-ul ca să vezi, sub el, paginile aplicației pe Instagram, Facebook, TikTok, YouTube și site-ul. Atinge-l din nou ca să le ascunzi."
         override val guide = "Ghid de utilizare"
@@ -82,8 +90,6 @@ object RoStrings : Strings {
     override val social = object : SocialStrings {
         override val website = "Site"
         override val followUs = "Urmărește-ne"
-        override fun comingSoonTip(name: String) = "$name (în curând)"
-        override fun comingSoonToast(name: String) = "Pagina de $name apare în curând."
     }
 
     override val about = object : AboutStrings {
@@ -456,13 +462,13 @@ object RoStrings : Strings {
             "Ecranul principal",
             listOf(
                 "• Atinge un fișier din Recente ca să-l deschizi din nou.",
-                "• ⋮ de lângă fișier → „Scoate din listă” (fișierul nu se șterge din telefon).",
+                "• Lângă fiecare fișier vezi locul, data ultimei deschideri și mărimea. Un nume foarte lung e tăiat la mijloc, ca să se vadă și finalul.",
+                "• ⋮ de lângă fișier → „Scoate din listă” (fișierul nu se șterge din telefon). Dacă ai apăsat din greșeală, atinge „Anulează” în mesajul de jos.",
                 "• „Copii de siguranță” (în dreapta titlului Recente): versiunile de dinainte ale documentelor pe care le-ai suprascris.",
                 "• Sub titlul Recente: ⇅ alegi ordinea (ultima deschidere, nume A–Z sau Z–A, tip, locație), iar „Toate / Word / PDF” arată doar un tip de fișier. Alegerea rămâne și data viitoare.",
-                "• Dacă un fișier a fost mutat sau șters, aplicația îți spune și îl scoate din listă.",
+                "• Dacă un fișier nu se poate deschide (mutat, șters sau fără internet, dacă e în Google Drive), aplicația îți spune și poți încerca din nou sau îl poți scoate din listă.",
                 "• ⓘ → Despre: versiunea, contact și susținere. ? → acest ghid.",
                 "• Butonul de limbă (文A) schimbă limba aplicației: română sau engleză. Schimbarea se vede imediat și rămâne și data viitoare.",
-                "• Atinge logo-ul: sub el se deschide rândul „Urmărește-ne”, cu paginile aplicației pe Instagram, Facebook, TikTok, YouTube și site-ul (vor fi active în curând). Atinge-l din nou ca să-l ascunzi.",
                 "• „Înapoi” te întreabă dacă vrei să ieși; dacă da, aplicația se închide complet.",
                 "Poți deschide fișiere și din alte aplicații (WhatsApp, Gmail, manager de fișiere): „Deschide cu” → Documénté.",
             ),

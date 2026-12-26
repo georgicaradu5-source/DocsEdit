@@ -10,7 +10,21 @@ import com.editordocs.app.i18n.S
 import com.editordocs.app.i18n.Lang
 import com.editordocs.app.i18n.I18n
 import android.net.Uri
-import android.widget.Toast
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.editordocs.app.Reach
+import com.editordocs.app.core.FileSize
+import kotlinx.coroutines.Job
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -90,10 +104,11 @@ import java.util.Locale
 private val WordBlue = Color(0xFF2B579A)
 private val PdfRed = Color(0xFFC62828)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     onNewDocument: () -> Unit,
-    onOpenFile: (Uri) -> Unit,
+    onOpenFile: (uri: Uri, done: () -> Unit) -> Unit,
     onAbout: () -> Unit,
     onGuide: () -> Unit,
     onBackups: () -> Unit,
@@ -107,26 +122,54 @@ fun HomeScreen(
         ListOrder.arrange(recents, sort, filter) { FileLocation.localize(it.location) }
     }
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) onOpenFile(uri)
+        if (uri != null) onOpenFile(uri) {}
     }
 
     val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    // Aici ajungi și după ce ai plecat cu „Anulează” încă la vedere: fișierele scoase atunci rămân scoase.
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Recents.releasePending(context) } }
+
+    /** Fișierul atins, cât se deschide. */
+    var opening by remember { mutableStateOf<Uri?>(null) }
+    var openJob by remember { mutableStateOf<Job?>(null) }
+    var unreachable by remember { mutableStateOf<Pair<RecentFile, Reach>?>(null) }
 
     fun openRecent(r: RecentFile) {
+        if (opening == r.uri) return
+        openJob?.cancel()
+        opening = r.uri
         // Verificarea poate dura (ex. fișiere din Google Drive), așa că o facem în fundal.
-        scope.launch {
-            val ok = withContext(Dispatchers.IO) { Recents.isReachable(context, r.uri) }
-            if (ok) {
-                onOpenFile(r.uri)
+        openJob = scope.launch {
+            val reach = withContext(Dispatchers.IO) { Recents.reach(context, r.uri) }
+            if (reach == Reach.OK) {
+                onOpenFile(r.uri) { if (opening == r.uri) opening = null }
             } else {
-                Toast.makeText(context, S.home.cannotOpenAnymore(r.name), Toast.LENGTH_LONG).show()
-                Recents.remove(context, r.uri)
-                recents = Recents.list(context)
+                opening = null
+                unreachable = r to reach
             }
         }
     }
 
-    Scaffold { padding ->
+    fun remove(r: RecentFile) {
+        if (opening == r.uri) {
+            openJob?.cancel()
+            opening = null
+        }
+        Recents.remove(context, r.uri)
+        recents = Recents.list(context)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val answer = snackbar.showSnackbar(S.home.removed, actionLabel = S.common.undo, duration = SnackbarDuration.Long)
+            if (answer == SnackbarResult.ActionPerformed) {
+                Recents.putBack(context, r)
+                recents = Recents.list(context)
+            }
+            withContext(Dispatchers.IO) { Recents.release(context, r.uri) }
+        }
+    }
+
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         // Pe tabletă (sau telefon întors) conținutul nu se întinde pe toată lățimea: rămâne o coloană centrată.
         Box(
             Modifier
@@ -143,19 +186,23 @@ fun HomeScreen(
         ) {
             item {
                 // Rândul de sus: logo-ul și numele, apoi limba, ghidul și Despre.
-                // Iconițele sociale se deschid sub el, pe rândul lor (nu se mai înghesuie aici).
+                // Când aplicația are pagini pe rețelele sociale, logo-ul le deschide sub el, pe rândul lor.
+                val hasSocial = remember { SocialLinks.isNotEmpty() }
                 var socialOpen by rememberSaveable { mutableStateOf(false) }
                 Column(Modifier.padding(top = 12.dp, bottom = 20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Tip(S.home.logoTip) {
-                            Image(
-                                painterResource(R.drawable.logo),
-                                contentDescription = S.home.logoDescription,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { socialOpen = !socialOpen },
-                            )
+                        val logo = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+                        if (hasSocial) {
+                            Tip(S.home.logoTip) {
+                                Image(
+                                    painterResource(R.drawable.logo),
+                                    contentDescription = S.home.logoDescription,
+                                    modifier = logo.clickable { socialOpen = !socialOpen },
+                                )
+                            }
+                        } else {
+                            // Numele aplicației e scris alături.
+                            Image(painterResource(R.drawable.logo), contentDescription = null, modifier = logo)
                         }
                         Text(
                             stringResource(R.string.app_name),
@@ -165,49 +212,51 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 12.dp),
+                                .padding(start = 12.dp, end = 4.dp),
                         )
                         LanguageButton()
                         Tip(S.home.guideTip) {
-                            IconButton(onClick = onGuide, modifier = Modifier.size(40.dp)) {
+                            IconButton(onClick = onGuide) {
                                 Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = S.home.guide)
                             }
                         }
                         Tip(S.home.aboutTip) {
-                            IconButton(onClick = onAbout, modifier = Modifier.size(40.dp)) {
+                            IconButton(onClick = onAbout) {
                                 Icon(Icons.Outlined.Info, contentDescription = S.home.about)
                             }
                         }
                     }
-                    SocialPanel(visible = socialOpen)
+                    if (hasSocial) SocialPanel(visible = socialOpen)
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ActionTile(
-                        icon = Icons.AutoMirrored.Filled.NoteAdd,
-                        title = S.home.newDocument,
-                        modifier = Modifier.weight(1f),
-                        onClick = onNewDocument,
-                    )
-                    ActionTile(
-                        icon = Icons.Filled.FolderOpen,
-                        title = S.home.open,
-                        modifier = Modifier.weight(1f),
-                        onClick = { openLauncher.launch(arrayOf(FileUtils.MIME_DOCX, FileUtils.MIME_PDF)) },
-                    )
+                val tiles: @Composable (Modifier) -> Unit = { tile ->
+                    ActionTile(Icons.AutoMirrored.Filled.NoteAdd, S.home.newDocument, tile, onNewDocument)
+                    ActionTile(Icons.Filled.FolderOpen, S.home.open, tile) {
+                        openLauncher.launch(arrayOf(FileUtils.MIME_DOCX, FileUtils.MIME_PDF))
+                    }
+                }
+                if (LocalDensity.current.fontScale > 1.5f) {
+                    // Text foarte mare: una sub alta, altfel cuvintele s-ar rupe în două.
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { tiles(Modifier.fillMaxWidth()) }
+                } else {
+                    // Una lângă alta și la fel de înalte, chiar dacă un singur titlu trece pe rândul doi.
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        tiles(Modifier.weight(1f).fillMaxHeight())
+                    }
                 }
             }
             item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 20.dp, bottom = 0.dp),
+                // Cu text foarte mare, „Copii de siguranță” trece pe rândul următor.
+                FlowRow(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
                 ) {
                     Text(
                         S.home.recents,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
                     Tip(S.home.backupsTip) {
                         TextButton(onClick = onBackups) {
@@ -260,15 +309,33 @@ fun HomeScreen(
             items(shown, key = { it.uri.toString() }) { r ->
                 RecentRow(
                     r,
+                    opening = opening == r.uri,
                     onClick = { openRecent(r) },
-                    onRemove = {
-                        Recents.remove(context, r.uri)
-                        recents = Recents.list(context)
-                    },
+                    onRemove = { remove(r) },
                 )
             }
         }
         }
+    }
+
+    unreachable?.let { (r, reach) ->
+        AlertDialog(
+            onDismissRequest = { unreachable = null },
+            title = { Text(S.home.cannotOpenTitle) },
+            text = { Text(if (reach == Reach.NO_ACCESS) S.home.cannotOpenNoAccess(r.name) else S.home.cannotOpenGone(r.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    unreachable = null
+                    openRecent(r)
+                }) { Text(S.home.tryAgain) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    unreachable = null
+                    remove(r)
+                }) { Text(S.home.remove) }
+            },
+        )
     }
 }
 
@@ -332,40 +399,45 @@ private fun RecentsControls(
 
 @Composable
 private fun ActionTile(icon: ImageVector, title: String, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
     Card(
         onClick = onClick,
-        modifier = modifier.height(104.dp),
-        shape = RoundedCornerShape(20.dp),
+        // Cel puțin 104 dp; cu textul telefonului mărit, dala crește cât îi trebuie.
+        modifier = modifier.heightIn(min = 104.dp).background(BrandGradient, shape),
+        shape = shape,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(BrandGradient)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
-        }
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.padding(start = 16.dp, top = 16.dp).size(30.dp))
+        Spacer(Modifier.weight(1f))
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
+        )
     }
 }
 
 @Composable
-private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun RecentRow(r: RecentFile, opening: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
     val isPdf = r.kind == FileKind.PDF
     val context = LocalContext.current
-    // Aflăm locația din nou la fiecare afișare (fișierul poate fi mutat; intrările vechi n-o au).
-    val location by produceState(initialValue = r.location, r) {
-        val fresh = withContext(Dispatchers.IO) {
-            FileLocation.describe(context, r.uri).also { if (it.isNotEmpty()) Recents.updateLocation(context, r.uri, it) }
+    // Aflăm locația și mărimea din nou la fiecare afișare (fișierul poate fi mutat sau schimbat; intrările vechi nu le au).
+    val details by produceState(initialValue = r.location to r.size, r) {
+        value = withContext(Dispatchers.IO) {
+            val location = FileLocation.describe(context, r.uri)
+            val size = Recents.sizeOf(context, r.uri)
+            Recents.updateDetails(context, r.uri, location, size)
+            location.ifEmpty { r.location } to (if (size > 0) size else r.size)
         }
-        if (fresh.isNotEmpty()) value = fresh
     }
+    val (location, size) = details
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .semantics { if (opening) stateDescription = S.home.opening }
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -375,15 +447,19 @@ private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) 
                 .background(if (isPdf) PdfRed else WordBlue, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                if (isPdf) Icons.Filled.PictureAsPdf else Icons.Filled.Description,
-                contentDescription = if (isPdf) "PDF" else "Word",
-                tint = Color.White,
-            )
+            if (opening) {
+                CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.5.dp)
+            } else {
+                Icon(
+                    if (isPdf) Icons.Filled.PictureAsPdf else Icons.Filled.Description,
+                    contentDescription = if (isPdf) "PDF" else "Word",
+                    tint = Color.White,
+                )
+            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(r.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FileName(r.name)
             if (location.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     Icon(
@@ -403,7 +479,7 @@ private fun RecentRow(r: RecentFile, onClick: () -> Unit, onRemove: () -> Unit) 
                 }
             }
             Text(
-                friendlyTime(r.time),
+                friendlyTime(r.time) + if (size > 0) " · " + FileSize.text(size, I18n.locale) else "",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
             )
@@ -436,7 +512,7 @@ private fun LanguageButton() {
     Box {
         var open by remember { mutableStateOf(false) }
         Tip(S.home.languageTip) {
-            IconButton(onClick = { open = true }, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = { open = true }) {
                 Icon(Icons.Outlined.Translate, contentDescription = S.home.languageTip)
             }
         }

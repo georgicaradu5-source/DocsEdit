@@ -1,5 +1,6 @@
 // Teste pentru așezarea în pagini și exportul PDF (pdf/), cu motorul de text adevărat din Android,
 // rulat pe calculator prin Robolectric. Nu cer telefon și nici Android SDK.
+// Tot aici stau testele altor bucăți mici care au nevoie de Android (lista Recente).
 //
 //   ./gradlew -p tools/pdftest test          (din rădăcina proiectului)
 //
@@ -21,9 +22,9 @@ sourceSets {
     main {
         // Restul din pdf/ are nevoie de aplicația întreagă sau citește PDF-uri gata făcute.
         kotlin.srcDir(app)
-        kotlin.include("core/**", "pdf/DocPages.kt", "pdf/DocSnapshot.kt", "pdf/Pictures.kt")
+        kotlin.include("core/**", "pdf/DocPages.kt", "pdf/DocSnapshot.kt", "pdf/Pictures.kt", "Recents.kt")
     }
-    test { kotlin.srcDir("../coretest/src/test/kotlin"); kotlin.include("Sample.kt", "Metafiles.kt", "Pdf*.kt", "Render*.kt") }
+    test { kotlin.srcDir("../coretest/src/test/kotlin"); kotlin.include("Sample.kt", "Metafiles.kt", "Pdf*.kt", "Render*.kt", "Recents*.kt") }
 }
 tasks.test {
     useJUnit()

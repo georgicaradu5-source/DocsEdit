@@ -73,7 +73,13 @@ interface HomeStrings {
     val open: String
     val recents: String
     val recentsEmpty: String
-    fun cannotOpenAnymore(name: String): String
+    val opening: String
+    val cannotOpenTitle: String
+    fun cannotOpenGone(name: String): String
+    fun cannotOpenNoAccess(name: String): String
+    val tryAgain: String
+    val remove: String
+    val removed: String
     val logoDescription: String
     val logoTip: String
     val guide: String
@@ -106,8 +112,6 @@ interface HomeStrings {
 interface SocialStrings {
     val website: String
     val followUs: String
-    fun comingSoonTip(name: String): String
-    fun comingSoonToast(name: String): String
 }
 
 interface AboutStrings {

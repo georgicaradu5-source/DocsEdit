@@ -1,5 +1,6 @@
 package com.editordocs.app.ui
 
+import androidx.compose.ui.text.style.TextOverflow
 import com.editordocs.app.i18n.S
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -45,7 +46,7 @@ fun GuideScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(S.guideTitle) },
+                title = { Text(S.guideTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     Tip(S.common.backTip) {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = S.common.back) }

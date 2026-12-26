@@ -30,7 +30,8 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
   lângă Recente) le arată și le poți deschide, salva ca fișier nou, restaura sau șterge;
   le poți ordona pe documente, după dată sau după mărime;
 - Recente: ordonate după ultima deschidere, nume (A–Z / Z–A), tip sau locație, cu filtru
-  Word / PDF; alegerile se țin minte;
+  Word / PDF; alegerile se țin minte; la fiecare fișier se văd locul, data și mărimea, iar numele lungi se taie
+  la mijloc; un fișier care nu se poate deschide rămâne în listă, cu „Încearcă din nou”; ce scoți din listă poți pune la loc;
 - protecție la deschidere: fișierele uriașe sau „bombele” de arhivă (făcute să umple memoria)
   nu se deschid, cu un mesaj clar în loc de blocare;
 - la salvare se rescriu doar paragrafele modificate; restul documentului rămâne exact ca în original;
@@ -41,7 +42,6 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - simbolurile puse din Word („Inserare simbol”) se văd în editor și în PDF;
 - ține apăsat pe orice buton sau opțiune dintr-un meniu ca să vezi o explicație scurtă a ce face.
 - aplicația e în română și în engleză; butonul de limbă de pe ecranul principal o schimbă pe loc;
-- atingi logo-ul de pe ecranul principal și sub el se deschide rândul „Urmărește-ne”, cu iconițele de Instagram, Facebook, TikTok, YouTube și site (încă nelegate);
 - ecranul principal arată bine și pe telefoane înguste, cu text mărit și pe tabletă (conținut centrat).
 
 **PDF**

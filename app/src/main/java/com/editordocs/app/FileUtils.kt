@@ -8,8 +8,6 @@ import com.editordocs.app.core.FileLimitException
 import com.editordocs.app.core.InvalidDocxException
 import com.editordocs.app.i18n.S
 
-enum class FileKind { PDF, DOCX, OTHER }
-
 object FileUtils {
     const val MIME_PDF = "application/pdf"
     const val MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

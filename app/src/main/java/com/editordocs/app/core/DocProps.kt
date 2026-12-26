@@ -98,12 +98,12 @@ object DocProps {
 
     /** Toate detaliile, în ordinea în care le arătăm; cele necunoscute, la sfârșit, cu numele din fișier. */
     fun read(pkg: DocxPackage): List<DocProp> = PropPart.entries.flatMap { part ->
-        val root = path(pkg, part)?.let { root(pkg, it) }
+        val root = root(pkg, linked(pkg, part) ?: part.path)
         if (part == PropPart.CUSTOM) return@flatMap custom(root).map { (e, v) -> DocProp(part, e.attr("name"), customKind(v), v.wholeText()) }
         val left = root?.children().orEmpty().toMutableList()
         val out = ArrayList<DocProp>()
         for (k in known(part)) {
-            val e = left.firstOrNull { it.local == k.name && it.ns() == k.ns }
+            val e = left.firstOrNull { it.isIt(part, k) }
             if (e != null) {
                 left.remove(e)
                 out.add(prop(part, k.name, k.kind, e))
@@ -146,16 +146,15 @@ object DocProps {
             val mine = changes.mapNotNull { (key, v) -> now[key]?.takeIf { it.part == part && it.kind != PropKind.READ_ONLY }?.to(clean(v)) }
                 .filter { (p, v) -> p.value != v }
             if (mine.isEmpty()) continue
-            val old = path(pkg, part)
-            val target = old ?: part.path
+            val linked = linked(pkg, part)
+            val target = linked ?: part.path
+            val isNew = target !in pkg.names
             before[target] = pkg.bytes(target) ?: (HEAD + part.empty).toByteArray()
-            val root = old?.let { root(pkg, it) } ?: Xml.parse(HEAD + part.empty).children().first()!!
+            val root = root(pkg, target) ?: Xml.parse(HEAD + part.empty).children().first()!!
             for ((p, v) in mine) set(root, p, v)
             pkg.putText(target, Xml.serialize(root.ownerDocument()!!))
-            if (old == null) {
-                pkg.addRelationship("", part.relType, target)
-                pkg.addContentTypeOverride(target, part.contentType)
-            }
+            if (linked == null) pkg.addRelationship("", part.relType, target)
+            if (linked == null || isNew) pkg.addContentTypeOverride(target, part.contentType)
         }
         return before
     }
@@ -168,13 +167,14 @@ object DocProps {
             return
         }
         val k = known(p.part).firstOrNull { it.name == p.name }
-        val e = root.children().firstOrNull { it.local == p.name && (k == null || it.ns() == k.ns) }
+        val e = root.children().firstOrNull { if (k == null) it.local == p.name else it.isIt(p.part, k) }
         when {
             // O dată sau un număr nu pot fi goale: elementul dispare.
             e != null && value.isEmpty() && p.kind != PropKind.TEXT -> e.remove()
             e != null -> e.put(value)
             value.isNotEmpty() && k != null -> {
-                val new = Xml.el(prefix(root, k.ns, if (p.part == PropPart.APP) "ap" else PREFIXES.getValue(k.ns), forAttr = false) + k.name)
+                val prefix = if (p.part == PropPart.APP) root.tagName().removeSuffix("Properties") else prefix(root, k.ns, PREFIXES.getValue(k.ns), forAttr = false)
+                val new = Xml.el(prefix + k.name)
                 if (k.ns == NS_TERMS) new.attr(prefix(root, NS_XSI, "xsi", forAttr = true) + "type", prefix(root, NS_TERMS, "dcterms", forAttr = false) + "W3CDTF")
                 new.put(value)
                 root.appendChild(new)
@@ -205,17 +205,16 @@ object DocProps {
     /** Fără semnele pe care XML nu le permite (rămân rândurile noi). */
     private fun clean(s: String) = s.filter { it == '\n' || it == '\t' || it == '\r' || it >= ' ' && it != '\uFFFE' && it != '\uFFFF' }
 
-    /** Unde e partea în arhivă, sau null dacă lipsește. */
-    private fun path(pkg: DocxPackage, part: PropPart): String? {
+    /** Unde spune arhiva că e partea, sau null dacă nu spune (atunci o căutăm la locul ei obișnuit). */
+    private fun linked(pkg: DocxPackage, part: PropPart): String? {
         val type = part.relType.substringAfterLast('/')
         // „extended-properties” sau, în varianta strictă a formatului, „extendedProperties”.
         val strict = type.replace("-p", "P")
-        val linked = try {
+        return try {
             pkg.relationships("").values.firstOrNull { (t, _) -> t.endsWith("/$type") || t.endsWith("/$strict") }?.second
         } catch (_: Exception) {
             null
         }
-        return linked?.takeIf { it in pkg.names }
     }
 
     /** Rădăcina părții, sau null dacă e stricată (atunci pornim de la una goală). */
@@ -225,6 +224,9 @@ object DocProps {
     } catch (_: Exception) {
         null
     }
+
+    /** E detaliul [k]? În app.xml toate au spațiul de nume al rădăcinii, altul în varianta strictă a formatului. */
+    private fun Element.isIt(part: PropPart, k: Known) = local == k.name && (part == PropPart.APP || ns() == k.ns)
 
     private val Element.local get() = tagName().substringAfter(':')
 

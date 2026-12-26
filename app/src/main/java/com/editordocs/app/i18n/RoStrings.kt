@@ -466,7 +466,7 @@ object RoStrings : Strings {
         override val title = "Copii de siguranță"
         override val cannotKeepTitle = "Nu pot face copia de siguranță"
         override fun cannotKeepText(name: String, noSpace: Boolean) =
-            if (noSpace) "Nu mai e loc pe telefon pentru copia de siguranță a fișierului „$name”. M-am oprit înainte să scriu peste el: fișierul e neatins, iar modificările tale sunt încă aici.\n\n" +
+            if (noSpace) "Nu mai e loc pe telefon pentru copia de siguranță a fișierului „$name”. M-am oprit înainte să scriu peste el, deci e neatins: nu ai pierdut nimic.\n\n" +
                 "Cel mai sigur: renunță acum, eliberează puțin spațiu și salvează din nou. Dacă salvezi oricum și locul nu ajunge, versiunea de acum a fișierului se poate pierde."
             else "Nu pot citi fișierul „$name”, deci nu-i pot păstra versiunea de acum. M-am oprit înainte să scriu peste el. Poate a fost mutat sau șters ori, dacă e în Google Drive, îi trebuie internet.\n\n" +
                 "Dacă salvezi oricum și ceva nu merge, versiunea de acum se poate pierde. Dacă fișierul e nou, nu ai ce pierde."

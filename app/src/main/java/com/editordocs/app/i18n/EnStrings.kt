@@ -462,7 +462,7 @@ object EnStrings : Strings {
         override val title = "Backups"
         override val cannotKeepTitle = "Can't make the backup"
         override fun cannotKeepText(name: String, noSpace: Boolean) =
-            if (noSpace) "There is no space left on the phone for a backup of the file “$name”. The app stopped before writing over it: the file wasn't touched, and your changes are still here.\n\n" +
+            if (noSpace) "There is no space left on the phone for a backup of the file “$name”. The app stopped before writing over it, so it wasn't touched: nothing is lost.\n\n" +
                 "The safest way: discard for now, free up a little space and save again. If you save anyway and there isn't enough space, the file's current version may be lost."
             else "The app can't read the file “$name”, so it can't keep its current version. It stopped before writing over it. Maybe the file was moved or deleted or, if it's in Google Drive, it needs internet.\n\n" +
                 "If you save anyway and something goes wrong, the current version may be lost. If the file is new, there is nothing to lose."

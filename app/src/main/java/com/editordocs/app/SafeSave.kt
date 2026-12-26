@@ -31,6 +31,8 @@ object SafeSave {
         NOT_RESTORED,
         /** Fișierul nou n-a ieșit corect (nu exista o versiune de dinainte). */
         NEW_FILE_BAD,
+        /** Ai ales să scriem și fără copie de siguranță, iar destinația n-a ieșit corect. */
+        NO_BACKUP,
     }
 
     class SaveException(val failure: Failure, cause: Throwable? = null) :
@@ -50,10 +52,25 @@ object SafeSave {
      * Scrie [src] în fișierul ales de om. Pe aici trec toate scrierile în afara aplicației: dacă în [target] era ceva,
      * versiunea aceea devine întâi copie de siguranță, abia apoi se scrie peste ea. [name] = numele lui [target];
      * [known] = ultima lui versiune știută, folosită dacă nu se poate citi.
+     * Dacă nu se poate face copia, nu scrie nimic și aruncă [NoBackupException]; cu [anyway] (omul a ales „Salvează oricum”) scrie.
      */
-    fun overwrite(context: Context, src: File, target: Uri, name: String, known: File? = null) {
-        val previous = Backups.beforeOverwrite(context, target, name, known)
+    fun overwrite(context: Context, src: File, target: Uri, name: String, known: File? = null, anyway: Boolean = false) {
+        val previous = try {
+            Backups.beforeOverwrite(context, target, name, known)
+        } catch (e: NoBackupException) {
+            if (!anyway) throw e
+            return withoutBackup(context, src, target, known?.takeIf { it.exists() })
+        }
         Backups.using(previous) { replace(context, src, target, previous) }
+    }
+
+    /** Scrie fără copie de siguranță. Dacă nu iese, tot încearcă să pună la loc ultima versiune știută. */
+    private fun withoutBackup(context: Context, src: File, target: Uri, known: File?) {
+        try {
+            replace(context, src, target, known)
+        } catch (e: SaveException) {
+            throw if (e.failure == Failure.RESTORED) e else SaveException(Failure.NO_BACKUP, e.cause)
+        }
     }
 
     /**

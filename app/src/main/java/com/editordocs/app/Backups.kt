@@ -6,9 +6,13 @@ import com.editordocs.app.core.FileSniffer
 import com.editordocs.app.core.FileSort
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/** Versiunea de acum a fișierului [name] nu se poate păstra, deci nu scriem peste el până nu hotărăște omul. */
+class NoBackupException(val name: String, cause: Throwable?) : IOException("Fără copie de siguranță", cause)
 
 /**
  * Copiile de siguranță: înainte să scriem peste un fișier, păstrăm în aplicație
@@ -91,52 +95,89 @@ object Backups {
      * Păstrează versiunea de acum a documentului [target], chiar înainte să fie suprascris.
      * O citim din fișier (poate s-a schimbat între timp în altă aplicație); dacă nu se poate citi,
      * folosim [fallback] (copia făcută la deschidere). Întoarce fișierul copiei, ca salvarea
-     * să-l poată pune la loc dacă scrierea nu iese bine, sau null dacă n-a fost nimic de păstrat.
+     * să-l poată pune la loc dacă scrierea nu iese bine, sau null dacă fișierul e nou și n-are ce păstra.
+     * Dacă are ce și nu se poate, aruncă [NoBackupException]: atunci nu se scrie nimic fără să întrebăm.
      */
     fun beforeOverwrite(context: Context, target: Uri, name: String, fallback: File?): File? {
         val folder = dir(context)
         val tmp = File(folder, "in_lucru.tmp")
-        val ok = try {
-            context.contentResolver.openInputStream(target)?.use { input ->
-                tmp.outputStream().use { input.copyTo(it) }
-                true
-            } ?: false
-        } catch (_: Exception) {
-            false
-        }
-        if (!ok || tmp.length() == 0L) {
-            if (fallback == null || !fallback.exists()) {
-                tmp.delete()
-                return null
+        try {
+            val now = take(context, target, tmp)
+            if (now != Taken.ALL) {
+                if (fallback != null && fallback.exists()) SafeSave.writeLocal(tmp) { out -> fallback.inputStream().use { it.copyTo(out) } }
+                else if (now == Taken.NOTHING) return null
+                else throw NoBackupException(name, null)
             }
-            fallback.copyTo(tmp, overwrite = true)
-        }
-        val digest = SafeSave.digest(tmp)
-        // Dacă ultima copie a acestui document e identică, n-are rost s-o mai păstrăm o dată.
-        val same = list(context).firstOrNull { it.uri == target }?.takeIf { it.sha256 == digest.sha256 }
-        if (same != null) {
+            val sha256 = SafeSave.digest(tmp).sha256
+            val location = Recents.list(context).firstOrNull { it.uri == target }?.location.orEmpty()
+            return synchronized(inUse) {
+                // Dacă ultima copie a acestui document e identică, n-are rost s-o mai păstrăm o dată.
+                list(context).firstOrNull { it.uri == target }?.takeIf { it.sha256 == sha256 }?.file
+                    ?: keep(context, tmp, name, target, location, sha256)
+            }
+        } catch (e: NoBackupException) {
+            throw e
+        } catch (e: Exception) {
+            throw NoBackupException(name, e)
+        } finally {
             tmp.delete()
-            return same.file
         }
+    }
+
+    /** Face din [tmp] o copie de siguranță și lasă loc doar câte trebuie. */
+    private fun keep(context: Context, tmp: File, name: String, target: Uri, location: String, sha256: String): File {
         val now = System.currentTimeMillis()
         val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss-SSS", Locale.ROOT).format(Date(now))
-        val file = File(folder, "copie_$stamp." + (if (isWord(tmp, name)) Drawer.WORD else Drawer.PDF).ext)
-        if (!tmp.renameTo(file)) {
-            tmp.copyTo(file, overwrite = true)
-            tmp.delete()
+        val ext = (if (isWord(tmp, name)) Drawer.WORD else Drawer.PDF).ext
+        val file = generateSequence(0) { it + 1 }.map { File(dir(context), "copie_$stamp${if (it == 0) "" else "-$it"}.$ext") }.first { !it.exists() }
+        try {
+            // Întâi numele și data, apoi copia: așa nu poate rămâne o copie despre care nu știm a cui e.
+            metaOf(file).writeText(
+                JSONObject()
+                    .put("name", name)
+                    .put("uri", target.toString())
+                    .put("location", location)
+                    .put("time", now)
+                    .put("sha256", sha256)
+                    .toString()
+            )
+            if (!tmp.renameTo(file)) throw IOException("copia nu s-a putut muta la locul ei")
+        } catch (e: Exception) {
+            metaOf(file).delete()
+            throw e
         }
-        val location = Recents.list(context).firstOrNull { it.uri == target }?.location.orEmpty()
-        metaOf(file).writeText(
-            JSONObject()
-                .put("name", name)
-                .put("uri", target.toString())
-                .put("location", location)
-                .put("time", now)
-                .put("sha256", digest.sha256)
-                .toString()
-        )
         prune(context, keep = file)
         return file
+    }
+
+    private enum class Taken { ALL, NOTHING, UNREADABLE }
+
+    /** Copiază în [tmp] ce e acum în [target]. O eroare la scrierea copiei (nu la citirea fișierului) trece mai departe. */
+    private fun take(context: Context, target: Uri, tmp: File): Taken {
+        val input = try {
+            context.contentResolver.openInputStream(target)
+        } catch (_: Exception) {
+            null
+        }
+        var readable = input != null
+        if (input != null) SafeSave.writeLocal(tmp) { out ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = try {
+                    input.read(buffer)
+                } catch (_: Exception) {
+                    readable = false
+                    break
+                }
+                if (n < 0) break
+                out.write(buffer, 0, n)
+            }
+            runCatching { input.close() }
+        }
+        if (readable && tmp.length() > 0) return Taken.ALL
+        // N-am citit nimic. Fișierul tocmai creat e chiar gol; altfel are ceva în el și nu ajungem la el.
+        val size = Recents.knownSize(context, target)
+        return if (size == 0L || readable && size == null) Taken.NOTHING else Taken.UNREADABLE
     }
 
     /** În sertarul Word intră numai documente; orice altceva nu are voie să le ia locul. */

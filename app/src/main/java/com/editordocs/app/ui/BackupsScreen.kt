@@ -67,6 +67,7 @@ import com.editordocs.app.BackupSort
 import com.editordocs.app.ListOrder
 import com.editordocs.app.FileLocation
 import com.editordocs.app.FileUtils
+import com.editordocs.app.NoBackupException
 import com.editordocs.app.SafeSave
 import com.editordocs.app.core.FileSize
 import com.editordocs.app.i18n.I18n
@@ -76,6 +77,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
+
+/** Copia [info] n-a fost scrisă în [target], pentru că ce e acolo nu se poate păstra. [restoring]: se restaura, nu se salva ca fișier nou. */
+private class StoppedCopy(val info: Backups.Info, val target: Uri, val why: NoBackupException, val restoring: Boolean)
 
 /**
  * Copiile de siguranță (Word și PDF) făcute înainte de fiecare suprascriere, grupate pe documente.
@@ -101,17 +105,19 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: Str
     var askDeleteAll by remember { mutableStateOf(false) }
     var toSave by remember { mutableStateOf<Backups.Info?>(null) }
 
-    fun saveCopy(target: Uri?) {
-        val info = toSave
-        toSave = null
-        if (target == null || info == null) return
+    var stopped by remember { mutableStateOf<StoppedCopy?>(null) }
+
+    /** [anyway], aici și la restaurare: ai ales să scriem și dacă nu se poate păstra ce e acum în fișier. */
+    fun saveCopy(info: Backups.Info, target: Uri, anyway: Boolean = false) {
         busy = true
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    Backups.using(info.file) { SafeSave.overwrite(context, info.file, target, FileUtils.displayName(context, target)) }
+                    Backups.using(info.file) { SafeSave.overwrite(context, info.file, target, FileUtils.displayName(context, target), anyway = anyway) }
                 }
                 snackbar.showSnackbar(S.backups.saved(FileUtils.displayName(context, target)))
+            } catch (e: NoBackupException) {
+                stopped = StoppedCopy(info, target, e, restoring = false)
             } catch (e: Throwable) {
                 snackbar.showSnackbar(S.backups.saveFailed(FileUtils.friendlyError(e)))
             } finally {
@@ -120,14 +126,24 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: Str
         }
     }
 
-    val saveDocxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FileUtils.MIME_DOCX), ::saveCopy)
-    val savePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF), ::saveCopy)
+    fun chosen(target: Uri?) {
+        val info = toSave
+        toSave = null
+        if (target != null && info != null) saveCopy(info, target)
+    }
+    val saveDocxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FileUtils.MIME_DOCX), ::chosen)
+    val savePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF), ::chosen)
 
     /** Numele propus pentru o copie deschisă sau salvată ca fișier nou. */
     fun nameOf(info: Backups.Info) =
         S.backups.copyBaseName(FileUtils.baseName(info.name), shortTime(info.time)) + (if (info.isPdf) ".pdf" else ".docx")
 
-    fun restore(info: Backups.Info) {
+    fun saveAs(info: Backups.Info) {
+        toSave = info
+        (if (info.isPdf) savePdfLauncher else saveDocxLauncher).launch(nameOf(info))
+    }
+
+    fun restore(info: Backups.Info, anyway: Boolean = false) {
         val uri = info.uri ?: return
         busy = true
         scope.launch {
@@ -135,9 +151,11 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: Str
                 withContext(Dispatchers.IO) {
                     // Versiunea de acum a documentului devine și ea o copie, ca restaurarea să poată fi anulată.
                     // Dacă lista e plină, ea n-are voie s-o scoată tocmai pe cea pe care o restaurăm.
-                    Backups.using(info.file) { SafeSave.overwrite(context, info.file, uri, info.name) }
+                    Backups.using(info.file) { SafeSave.overwrite(context, info.file, uri, info.name, anyway = anyway) }
                 }
                 snackbar.showSnackbar(S.backups.restored(info.name))
+            } catch (e: NoBackupException) {
+                stopped = StoppedCopy(info, uri, e, restoring = true)
             } catch (e: Throwable) {
                 val access = e is SecurityException || e is java.io.FileNotFoundException
                 snackbar.showSnackbar(if (access) S.backups.restoreNoAccess else S.backups.restoreFailed(FileUtils.friendlyError(e)))
@@ -157,10 +175,7 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: Str
             enabled = !busy,
             onOpen = { onOpenCopy(info, nameOf(info)) },
             onRestore = { toRestore = info },
-            onSaveAs = {
-                toSave = info
-                (if (info.isPdf) savePdfLauncher else saveDocxLauncher).launch(nameOf(info))
-            },
+            onSaveAs = { saveAs(info) },
             onDelete = { toDelete = info },
         )
     }
@@ -287,6 +302,20 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: Str
                 }) { Text(S.backups.restore) }
             },
             dismissButton = { TextButton(onClick = { toRestore = null }) { Text(S.common.cancel) } },
+        )
+    }
+    stopped?.let { s ->
+        NoBackupDialog(
+            s.why,
+            onSaveAs = {
+                stopped = null
+                saveAs(s.info)
+            },
+            onAnyway = {
+                stopped = null
+                if (s.restoring) restore(s.info, anyway = true) else saveCopy(s.info, s.target, anyway = true)
+            },
+            onCancel = { stopped = null },
         )
     }
     toDelete?.let { info ->

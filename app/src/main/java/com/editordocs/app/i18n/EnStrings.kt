@@ -460,6 +460,11 @@ object EnStrings : Strings {
 
     override val backups = object : BackupStrings {
         override val title = "Backups"
+        override val cannotKeepTitle = "Can't make the backup"
+        override fun cannotKeepText(name: String) =
+            "The app can't read the file “$name”, so it can't keep its current version. It stopped before writing over it. Maybe the file was moved or deleted or, if it's in Google Drive, it needs internet.\n\n" +
+                "If you save anyway and something goes wrong, the current version may be lost. If the file is new, there is nothing to lose."
+        override val saveAnyway = "Save anyway"
         override val sortTip = "Backup order: by document, by date (newest or oldest first) or by size. Your choice is remembered."
         override val sortByDocument = "By document"
         override val sortNewest = "Newest first"
@@ -544,6 +549,8 @@ object EnStrings : Strings {
                 "the file didn't come out identical and the previous version couldn't be put back. You'll find it in Backups (on the home screen). Your changes are still here: use “Save as…”."
             SafeSave.Failure.NEW_FILE_BAD ->
                 "the new file didn't come out identical. Your changes are still here: try again or choose another location."
+            SafeSave.Failure.NO_BACKUP ->
+                "the file didn't come out identical, and its previous version has no backup. Your changes are still here: use “Save as…” and choose another location."
         }
     }
 

@@ -464,6 +464,11 @@ object RoStrings : Strings {
 
     override val backups = object : BackupStrings {
         override val title = "Copii de siguranță"
+        override val cannotKeepTitle = "Nu pot face copia de siguranță"
+        override fun cannotKeepText(name: String) =
+            "Nu pot citi fișierul „$name”, deci nu-i pot păstra versiunea de acum. M-am oprit înainte să scriu peste el. Poate a fost mutat sau șters ori, dacă e în Google Drive, îi trebuie internet.\n\n" +
+                "Dacă salvezi oricum și ceva nu merge, versiunea de acum se poate pierde. Dacă fișierul e nou, nu ai ce pierde."
+        override val saveAnyway = "Salvează oricum"
         override val sortTip = "Ordinea copiilor: pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime. Alegerea se ține minte."
         override val sortByDocument = "Pe documente"
         override val sortNewest = "Cele mai noi"
@@ -552,6 +557,8 @@ object RoStrings : Strings {
                 "fișierul nu a ieșit identic și nu am putut pune la loc versiunea de dinainte. O găsești în Copii de siguranță (pe ecranul principal). Modificările tale sunt încă aici: folosește „Salvează ca…”."
             SafeSave.Failure.NEW_FILE_BAD ->
                 "fișierul nou nu a ieșit identic. Modificările tale sunt încă aici: încearcă din nou sau alege alt loc."
+            SafeSave.Failure.NO_BACKUP ->
+                "fișierul nu a ieșit identic, iar versiunea lui de dinainte nu are copie de siguranță. Modificările tale sunt încă aici: folosește „Salvează ca…” și alege alt loc."
         }
     }
 

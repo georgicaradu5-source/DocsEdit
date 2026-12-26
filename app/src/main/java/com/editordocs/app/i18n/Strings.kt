@@ -428,6 +428,10 @@ interface ErrorStrings {
 /** Ecranul „Copii de siguranță”. */
 interface BackupStrings {
     val title: String
+    /** Întrebarea de dinainte de a scrie peste un fișier a cărui versiune de acum nu se poate păstra. */
+    val cannotKeepTitle: String
+    fun cannotKeepText(name: String): String
+    val saveAnyway: String
     val sortTip: String
     val sortByDocument: String
     val sortNewest: String

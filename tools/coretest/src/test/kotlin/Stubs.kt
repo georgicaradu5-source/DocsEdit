@@ -3,7 +3,7 @@
 package com.editordocs.app
 
 object SafeSave {
-    enum class Failure { NOT_TOUCHED, RESTORED, NOT_RESTORED, NEW_FILE_BAD }
+    enum class Failure { NOT_TOUCHED, RESTORED, NOT_RESTORED, NEW_FILE_BAD, NO_BACKUP }
 }
 
 object Backups {

@@ -66,6 +66,7 @@ import com.editordocs.app.DraftKeeper
 import com.editordocs.app.DraftPace
 import com.editordocs.app.Drafts
 import com.editordocs.app.FileUtils
+import com.editordocs.app.NoBackupException
 import com.editordocs.app.SafeSave
 import com.editordocs.app.core.Toc
 import com.editordocs.app.core.DocxDocument
@@ -90,6 +91,9 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 private enum class SaveState { IDLE, SAVING, SAVED }
+
+/** O scriere în [target] oprită pentru că nu se poate face copia de siguranță. [pdf] = PDF-ul gata făcut, dacă pe el îl scriam. */
+private class Stopped(val target: Uri, val why: NoBackupException, val isSaveAs: Boolean = false, val pdf: ByteArray? = null)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,6 +126,8 @@ fun DocEditorScreen(
     var saveState by remember { mutableStateOf(SaveState.IDLE) }
     /** Fișierul ales la „Salvează ca…” cât se scria altă salvare. */
     var saveAsNext by remember { mutableStateOf<Uri?>(null) }
+    /** Scrierea oprită pentru că nu se poate face copia de siguranță; întrebăm ce facem. */
+    var stopped by remember { mutableStateOf<Stopped?>(null) }
     /** Câte salvări s-au terminat, reușite sau nu. */
     var savesEnded by remember { mutableIntStateOf(0) }
     /** Câte salvări au reușit de la deschidere. */
@@ -289,7 +295,8 @@ fun DocEditorScreen(
         next()
     }
 
-    fun writeTo(target: Uri, isSaveAs: Boolean) {
+    /** [anyway]: ai ales să scriem și dacă nu se poate face copia de siguranță. */
+    fun writeTo(target: Uri, isSaveAs: Boolean, anyway: Boolean = false) {
         val ctl = controller ?: return
         if (saveState == SaveState.SAVING) {
             if (isSaveAs) saveAsNext = target // locul ales de tine nu se pierde: scriem acolo imediat după salvarea în curs
@@ -319,6 +326,7 @@ fun DocEditorScreen(
                             context, tmp, target,
                             name = if (isSaveAs) FileUtils.displayName(context, target) else name,
                             known = originalCopy.takeIf { target == uri && !savedOverOriginal },
+                            anyway = anyway,
                         )
                     } finally {
                         tmp.delete()
@@ -347,6 +355,11 @@ fun DocEditorScreen(
             } catch (e: Throwable) {
                 saveState = SaveState.IDLE
                 savesEnded++
+                if (e is NoBackupException) {
+                    // N-am scris nimic. Dacă ai ales între timp „Salvează ca…”, asta e deja răspunsul.
+                    if (saveAsNext == null) stopped = Stopped(target, e, isSaveAs)
+                    return@launch
+                }
                 afterSave = null
                 if (!isSaveAs && target == saveUri && e !is SafeSave.SaveException) {
                     // Nu avem voie să scriem în fișierul deschis: cerem alt loc.
@@ -367,29 +380,37 @@ fun DocEditorScreen(
 
     // Imaginile care nu vor apărea întregi în PDF (întrebarea de dinainte de export); null = nicio întrebare pe ecran.
     var pictureProblems by remember { mutableStateOf<PictureCheck?>(null) }
-    val exportPdfLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF)
-    ) { target ->
+    /** PDF-ul gata făcut, cât alegi alt loc pentru el. */
+    var readyPdf by remember { mutableStateOf<ByteArray?>(null) }
+
+    /** Face PDF-ul (sau îl ia pe cel gata făcut, [ready]) și îl scrie în [target]. */
+    fun writePdf(target: Uri, ready: ByteArray?, anyway: Boolean = false) {
         val ctl = controller
-        if (target != null && ctl != null) {
+        if (ctl != null) {
             ctl.commit()
             // Copia documentului se face aici; așezarea în pagini rulează în fundal.
-            val snap = com.editordocs.app.pdf.DocSnapshot.of(ctl.doc)
+            val snap = if (ready == null) com.editordocs.app.pdf.DocSnapshot.of(ctl.doc) else null
             exporting = true
             scope.launch {
                 try {
                     // Așezarea în pagini și desenul rulează în fundal, pe copia făcută mai sus.
-                    val bytes = withContext(Dispatchers.Default) { DocPdfExporter.export(context, snap) }
-                    withContext(Dispatchers.IO) {
+                    val bytes = ready ?: withContext(Dispatchers.Default) { DocPdfExporter.export(context, snap!!) }
+                    val question = withContext(Dispatchers.IO) {
                         val tmp = File(context.cacheDir, "export.pdf")
                         try {
                             SafeSave.writeLocal(tmp) { it.write(bytes) }
-                            SafeSave.overwrite(context, tmp, target, FileUtils.displayName(context, target))
+                            try {
+                                SafeSave.overwrite(context, tmp, target, FileUtils.displayName(context, target), anyway = anyway)
+                                null
+                            } catch (e: NoBackupException) {
+                                Stopped(target, e, pdf = bytes)
+                            }
                         } finally {
                             tmp.delete()
                         }
                     }
-                    snackbar.showSnackbar(S.editor.pdfCreated(FileUtils.displayName(context, target)))
+                    if (question != null) stopped = question
+                    else snackbar.showSnackbar(S.editor.pdfCreated(FileUtils.displayName(context, target)))
                 } catch (e: Throwable) {
                     snackbar.showSnackbar(S.editor.pdfFailed(FileUtils.friendlyError(e)))
                 } finally {
@@ -397,6 +418,14 @@ fun DocEditorScreen(
                 }
             }
         }
+    }
+
+    val exportPdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF)
+    ) { target ->
+        val ready = readyPdf
+        readyPdf = null
+        if (target != null) writePdf(target, ready)
     }
 
     /** Alege unde se salvează PDF-ul; întâi spune dacă documentul are imagini care nu vor apărea întregi. */
@@ -474,6 +503,7 @@ fun DocEditorScreen(
     guard.Hold(uri = { saveUri }, unsaved = { controller?.hasUnsavedChanges == true }) {
         showExitDialog = false
         askOverwrite = false
+        stopped = null
         afterSave = null
         nextFile = it
     }
@@ -491,6 +521,29 @@ fun DocEditorScreen(
                 leave(next.open)
             },
             onStay = { nextFile = null },
+        )
+    }
+
+    stopped?.let { s ->
+        NoBackupDialog(
+            s.why,
+            onSaveAs = {
+                stopped = null
+                val copy = FileUtils.baseName(s.why.name) + S.editor.copySuffix
+                if (s.pdf == null) saveAsLauncher.launch("$copy.docx")
+                else {
+                    readyPdf = s.pdf
+                    exportPdfLauncher.launch("$copy.pdf")
+                }
+            },
+            onAnyway = {
+                stopped = null
+                if (s.pdf == null) writeTo(s.target, s.isSaveAs, anyway = true) else writePdf(s.target, s.pdf, anyway = true)
+            },
+            onCancel = {
+                stopped = null
+                if (s.pdf == null) afterSave = null
+            },
         )
     }
 

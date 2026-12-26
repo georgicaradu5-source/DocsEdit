@@ -239,6 +239,7 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 - **Formatul .dotx/.docm:** comportament clar.
 
 - Avertismentul pentru comentarii și modificări urmărite: ☑ v0.1.40. Restul punctului rămâne de făcut.
+- **Comentariile, doar de citit** (cerere): textul comentat e colorat, iar la atingere se deschide jos un panou cu autorul, data, textul și răspunsurile. În fișier nu se schimbă nimic. În probă. Scrisul comentariilor rămâne pentru după lansare.
 
 **A12 – exportul PDF.** Găsit pe o lucrare reală (52 de pagini). Ordinea stabilită (23 dec. 2026):
 1. Ultimul rând al fiecărui paragraf își pierdea spațierea: paragrafele se lipeau. În probă.

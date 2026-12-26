@@ -266,6 +266,21 @@ def main():
         time.sleep(2)
         shot("document")
 
+    @step("citește un comentariu")
+    def _():
+        n = wait("Pentru pomi s-au cheltuit", exact=False)
+        spot = n.box[0] + (n.box[2] - n.box[0]) * 63 // 100, n.box[1] + 30  # pe „două mii de lei”
+        sh("input tap %d %d" % spot)
+        wait("Ana Exemplu")
+        wait("1 dec. 2026, 10:30", exact=False)
+        shot("comentariu")
+        tap(t("editor.editCommentedText"))
+        time.sleep(2)
+        assert not find("Ana Exemplu"), "panoul nu s-a închis"
+        back()  # închide tastatura
+        back()  # închide editarea
+        assert find("Primul paragraf", exact=False), "am ieșit din document"
+
     @step("scrie într-un paragraf")
     def _():
         n = wait("Primul paragraf", exact=False)

@@ -75,6 +75,9 @@ import com.editordocs.app.pdf.DocSnapshot
 import com.editordocs.app.pdf.DocPdfExporter
 import com.editordocs.app.pdf.Pictures
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -489,6 +492,9 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
                     controller.activate(p, content.length)
                 }
             }
+            // Comentariile puse pe o imagine: nu e text de colorat, deci un buton sub ea.
+            val onPicture = controller.commentSpots[p].orEmpty().filter { it.hasNoText(content) }
+            if (onPicture.isNotEmpty()) CommentButton { controller.openComments = OpenComments(p, onPicture.first().end, onPicture) }
             if (!imageOnly || isActive) {
                 Row(Modifier.padding(start = left - hanging, end = right)) {
                     if (label != null && labelStyle != null) {
@@ -588,6 +594,7 @@ private fun DisplayText(
             margin = 160f,
         )
     }
+    val comments = controller.commentSpots[p].orEmpty()
     val empty = text.isEmpty()
     val markStyle = remember(version) { controller.doc.markStyle(p) }
     Text(
@@ -597,12 +604,25 @@ private fun DisplayText(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { coordsHolder[0] = it }
-            .pointerInput(p.id, version) {
+            .commentMarks(comments) { layout }
+            .semantics {
+                if (comments.isNotEmpty()) customActions = listOf(
+                    CustomAccessibilityAction(S.editor.readComments) {
+                        controller.openComments = OpenComments(p, comments.first().end, comments)
+                        true
+                    }
+                )
+            }
+            .pointerInput(p.id, version, comments) {
                 detectTapGestures { pos ->
                     val l = layout
                     val offset = if (empty || l == null) 0 else l.getOffsetForPosition(pos).coerceIn(0, p.content.length)
                     val atom = p.content.info.getOrNull(offset)?.atom ?: p.content.info.getOrNull(offset - 1)?.atom
-                    if (!openNote(controller, atom)) controller.activate(p, offset)
+                    if (openNote(controller, atom)) return@detectTapGestures
+                    // Textul comentat: întâi comentariul; din panou poți trece la editare.
+                    val touched = commentsAt(l, comments, pos, 8.dp.toPx())
+                    if (touched.isEmpty()) controller.activate(p, offset)
+                    else controller.openComments = OpenComments(p, offset, touched)
                 }
             },
     )

@@ -219,7 +219,7 @@ Fiecare problemă are un test care o reproduce. Cele nereparate sunt oprite cu `
 
 | Nr. | Ce se întâmplă | Gravitate | Unde se repară | Stare |
 |---|---|---|---|---|
-| 1 | Deschizi alt fișier (din WhatsApp, Fișiere) peste unul nesalvat: aplicația nu întreabă. Ciorna e una singură, deci al doilea document o înlocuiește pe a primului | foarte gravă | PR A | ☐ |
+| 1 | Deschizi alt fișier (din WhatsApp, Fișiere) peste unul nesalvat: aplicația nu întreabă. Ciorna e una singură, deci al doilea document o înlocuiește pe a primului | foarte gravă | PR A | reparată, în probă (PR A) |
 | 2 | Textul notei de subsol dispare după ștergere + ciornă sau salvare + „Anulează” (și la „Refă” pe o notă nouă) | foarte gravă | PR B | ☐ |
 | 3 | Restaurarea celei mai vechi copii, când lista e plină (10), șterge chiar copia cerută | gravă | PR C | ☐ |
 | 4 | „Salvează ca”, PDF-ul și „Salvează copia” peste un fișier care există: nicio copie de siguranță a celui vechi | gravă | PR C | ☐ |

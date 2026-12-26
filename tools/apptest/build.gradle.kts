@@ -29,7 +29,8 @@ android {
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {
-            it.maxHeapSize = "3g"
+            it.maxHeapSize = "2g"
+            it.maxParallelForks = 2
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             System.getProperty("robolectric.dependency.repo.url")?.let { url -> it.systemProperty("robolectric.dependency.repo.url", url) }
             it.testLogging {

@@ -35,13 +35,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.editordocs.app.ui.DocEditorScreen
 import com.editordocs.app.ui.HomeScreen
+import com.editordocs.app.ui.LeaveGuard
+import com.editordocs.app.ui.NextFile
 import com.editordocs.app.ui.PdfEditorScreen
 
 /** Ecranele aplicației. */
 sealed interface Screen {
     data object Home : Screen
-    /** [asCopy]: o copie (ex. de siguranță) deschisă doar pentru citit sau „Salvează ca…”. */
-    data class Doc(val uri: Uri?, val name: String, val recover: Boolean = false, val asCopy: Boolean = false) : Screen
+    /** [recover]: ciorna din care continuăm. [asCopy]: o copie (ex. de siguranță) deschisă doar pentru citit sau „Salvează ca…”. */
+    data class Doc(
+        val uri: Uri?,
+        val name: String,
+        val recover: Drafts.Info? = null,
+        val asCopy: Boolean = false,
+        /** Același document deschis din nou e alt ecran, luat de la capăt. */
+        private val opening: Any = Any(),
+    ) : Screen
     data object About : Screen
     data object Guide : Screen
     data object Backups : Screen
@@ -84,8 +93,11 @@ private fun App(incoming: MutableState<Uri?>) {
     val scope = rememberCoroutineScope()
     var showSplash by remember { mutableStateOf(true) }
     var askExit by remember { mutableStateOf(false) }
-    // O ciornă rămasă de data trecută (aplicația a fost închisă cu modificări nesalvate)?
-    var draft by remember { mutableStateOf(Drafts.read(context)) }
+    // Ciornele rămase (aplicația a fost închisă cu modificări nesalvate), recitite la fiecare venire pe ecranul principal.
+    var drafts by remember(screen == Screen.Home) { mutableStateOf(if (screen == Screen.Home) Drafts.list(context) else emptyList()) }
+    /** Fișierul cerut are o ciornă: întâi întrebăm de ea, apoi, dacă renunți la ea, îl deschidem. */
+    var afterDraft by remember { mutableStateOf<Screen.Doc?>(null) }
+    val guard = remember { LeaveGuard() }
 
     var opening by remember { mutableStateOf<Job?>(null) }
     /** Numele fișierului pe care nu-l putem deschide și de ce. */
@@ -118,8 +130,15 @@ private fun App(incoming: MutableState<Uri?>) {
             // Între timp ai trecut la altceva (ex. „Document nou”)? Nu-ți luăm ecranul din față.
             if (screen !== from) return@launch
             when (kind) {
-                FileKind.PDF -> screen = Screen.Pdf(uri, name)
-                FileKind.DOCX -> screen = Screen.Doc(uri, name)
+                FileKind.PDF -> guard.leaveFor(NextFile(uri, name) { screen = Screen.Pdf(uri, name) })
+                FileKind.DOCX -> guard.leaveFor(NextFile(uri, name) {
+                    val target = Screen.Doc(uri, name)
+                    if (Drafts.list(context).none { it.uri == uri }) screen = target
+                    else {
+                        afterDraft = target
+                        screen = Screen.Home
+                    }
+                })
                 FileKind.OTHER -> cannotOpen = name to problem.orEmpty()
             }
         }.also { it.invokeOnCompletion { done() } }
@@ -128,8 +147,8 @@ private fun App(incoming: MutableState<Uri?>) {
     val pending = incoming.value
     LaunchedEffect(pending) {
         if (pending != null) {
-            // Și când deschizi un fișier cu Documénté arătăm animația de pornire.
-            showSplash = true
+            // Și când deschizi un fișier cu Documénté arătăm animația de pornire (dar nu peste întrebarea despre modificări).
+            if (!guard.unsaved) showSplash = true
             open(pending)
             incoming.value = null
         }
@@ -154,13 +173,15 @@ private fun App(incoming: MutableState<Uri?>) {
                 uri = s.uri,
                 initialName = s.name,
                 onClose = { screen = Screen.Home },
-                recoverDraft = s.recover,
+                guard = guard,
+                recover = s.recover,
                 asCopy = s.asCopy,
             )
             is Screen.Pdf -> PdfEditorScreen(
                 uri = s.uri,
                 name = s.name,
                 onClose = { screen = Screen.Home },
+                guard = guard,
             )
         }
     }
@@ -174,7 +195,7 @@ private fun App(incoming: MutableState<Uri?>) {
         )
     }
 
-    val d = draft
+    val d = drafts.firstOrNull { it.uri != null && it.uri == afterDraft?.uri } ?: drafts.firstOrNull()
     if (d != null && screen == Screen.Home && !showSplash) {
         AlertDialog(
             onDismissRequest = {},
@@ -189,15 +210,18 @@ private fun App(incoming: MutableState<Uri?>) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    draft = null
-                    // Recitim ciorna: între timp poate s-a schimbat.
-                    Drafts.read(context)?.let { screen = Screen.Doc(it.uri, it.name, recover = true) }
+                    afterDraft = null
+                    screen = Screen.Doc(d.uri, d.name, recover = d)
                 }) { Text(S.main.recover) }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    Drafts.clear(context)
-                    draft = null
+                    Drafts.delete(context, d.key)
+                    drafts = drafts - d
+                    afterDraft?.takeIf { target -> drafts.none { it.uri == target.uri } }?.let {
+                        afterDraft = null
+                        screen = it
+                    }
                 }) { Text(S.main.discardChanges) }
             },
         )

@@ -1,28 +1,30 @@
-import android.net.Uri
 import androidx.lifecycle.Lifecycle
-import com.editordocs.app.Drafts
-import com.editordocs.app.core.DocxDocument
 import com.editordocs.app.i18n.S
 import org.junit.Assert.*
 import org.junit.Ignore
 import org.junit.Test
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.CountDownLatch
+
+private const val DONT_SAVE = "Nu salva"
+private const val STAY = "Rămâi aici"
 
 /** Ce ai scris sau ai desenat și n-ai salvat încă. Numerele problemelor sunt cele din ROADMAP.md, „A14”. */
 class UnsavedWorkTest : AppTest() {
     /** Ciornele de pe disc, oricum s-ar numi: textul documentului din fiecare. */
     private fun drafts(): List<String> = File(context.filesDir, "ciorna").listFiles { f -> f.name.endsWith(".docx") }.orEmpty().mapNotNull { runCatching { documentXml(it.readBytes()) }.getOrNull() }
     private fun inDraft(text: String) = drafts().any { text in it }
-    /** O ciornă rămasă de data trecută: aplicația a fost închisă cu [text] nesalvat în [of]. */
+    /** O ciornă rămasă de data trecută, exact cum o scria v0.1.40: aplicația a fost închisă cu [text] nesalvat în [of]. */
     private fun oldDraft(of: Remote, name: String, text: String) {
-        docx("ciorna veche.docx", text)
-        Drafts.write(context, DocxDocument.open(File(dir.root, "ciorna veche.docx")).prepareSave(), of.uri, name)
+        val folder = File(context.filesDir, "ciorna").apply { mkdirs() }
+        docx("ciorna veche.docx", text); File(dir.root, "ciorna veche.docx").copyTo(File(folder, "ciorna.docx"), overwrite = true)
+        File(folder, "ciorna.json").writeText(JSONObject().put("uri", of.uri.toString()).put("name", name).put("time", System.currentTimeMillis() - 60_000).toString())
     }
+    private fun waitQuestion() = waitFor("întrebarea") { shown(DONT_SAVE) }
 
     // ---------- Problema 1: alt fișier deschis peste unul nesalvat ----------
 
-    @Ignore("problema 1")
     @Test fun `alt fisier la cateva clipe dupa ce am scris`() {
         val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B")
         start(a, "Documentul A"); type("Documentul A", "MUNCA ")
@@ -31,7 +33,6 @@ class UnsavedWorkTest : AppTest() {
         assertTrue("documentul A trebuie să fie încă deschis", shown("MUNCA"))
     }
 
-    @Ignore("problema 1")
     @Test fun `alt fisier dupa ce am desenat pe un PDF`() {
         val p = pdf("P.pdf"); val b = docx("B.docx", "Documentul B")
         start(p, "Pagina 1"); tapIcon(S.pdf.pen); draw(.4f); assertTrue(enabled(S.pdf.undoLast))
@@ -39,7 +40,6 @@ class UnsavedWorkTest : AppTest() {
         assertTrue("n-a întrebat nimic", shown(S.common.unsavedTitle))
     }
 
-    @Ignore("problema 1")
     @Test fun `ciorna unui document nu o inlocuieste pe a altuia`() {
         val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B")
         oldDraft(a, "A.docx", "MUNCA din A")
@@ -53,6 +53,82 @@ class UnsavedWorkTest : AppTest() {
         oldDraft(a, "A.docx", "MUNCA din A")
         start(b, "Documentul B"); back(); settle(3000)
         waitText(S.main.recover); assertTrue(shown("A.docx"))
+    }
+
+    @Test fun `alt fisier - Salveaza`() {
+        val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B")
+        start(a, "Documentul A"); type("Documentul A", "MUNCA "); openFromOutside(b); waitQuestion()
+        assertTrue(shown("A.docx") && shown("B.docx"))
+        tap(S.common.save); tap(S.editor.overwrite); waitText("Documentul B"); settle(3000)
+        assertTrue("MUNCA" in a.text); assertEquals("a rămas o ciornă după salvare", 0, drafts().size)
+    }
+
+    @Test fun `alt fisier - Salveaza, dar renunt la suprascriere`() {
+        val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B")
+        start(a, "Documentul A"); type("Documentul A", "MUNCA "); openFromOutside(b); waitQuestion()
+        tap(S.common.save); tap(S.common.cancel); settle(3000)
+        assertTrue("trebuie să rămână în A", shown("MUNCA") && !shown("Documentul B"))
+    }
+
+    @Test fun `alt fisier - Nu salva`() {
+        val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B"); val before = a.data
+        start(a, "Documentul A"); type("Documentul A", "MUNCA "); settle(4000); assertTrue(inDraft("MUNCA"))
+        openFromOutside(b); waitQuestion(); tap(DONT_SAVE); waitText("Documentul B"); settle(3000)
+        assertArrayEquals(before, a.data); assertEquals("am renunțat la modificări, deci și la ciornă", 0, drafts().size)
+    }
+
+    @Test fun `alt fisier - Ramai aici`() {
+        val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B")
+        start(a, "Documentul A"); type("Documentul A", "MUNCA "); openFromOutside(b); waitQuestion(); tap(STAY); settle(4000)
+        assertTrue(shown("MUNCA") && !shown("Documentul B") && !shown(DONT_SAVE)); assertTrue(inDraft("MUNCA"))
+        openFromOutside(b); waitQuestion() // a doua oară întreabă iar
+    }
+
+    @Test fun `alt fisier cu ecranul de detalii deschis`() {
+        val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B")
+        start(a, "Documentul A"); type("Documentul A", "MUNCA "); tapIcon(S.editor.more); tap(S.details.title); waitText(S.details.fileSection)
+        openFromOutside(b); waitQuestion(); tap(S.common.save); tap(S.editor.overwrite); waitText("Documentul B"); assertTrue("MUNCA" in a.text)
+    }
+
+    @Test fun `alt fisier peste un PDF desenat - Salveaza si Nu salva`() {
+        val p = pdf("P.pdf"); val b = docx("B.docx", "Documentul B"); val out = remote("P - editat.pdf")
+        start(p, "Pagina 1"); tapIcon(S.pdf.pen); draw(.4f); openFromOutside(b); waitQuestion(); tap(STAY); settle(500); assertTrue(enabled(S.pdf.undoLast))
+        openFromOutside(b); waitQuestion(); tap(S.common.save); choose(out); waitText("Documentul B"); assertEquals(1, out.lines)
+        openFromOutside(p); waitText("Pagina 1"); settle(6000); tapIcon(S.pdf.pen); draw(.4f)
+        openFromOutside(b); waitQuestion(); tap(DONT_SAVE); waitText("Documentul B")
+    }
+
+    @Test fun `martor - alt fisier peste unul fara modificari se deschide direct`() {
+        start(docx("A.docx", "Documentul A"), "Documentul A"); openFromOutside(docx("B.docx", "Documentul B")); waitText("Documentul B")
+        assertFalse(shown(DONT_SAVE))
+    }
+
+    @Test fun `deschid din nou chiar documentul la care lucrez - raman in el, fara intrebare`() {
+        val a = docx("A.docx", "Documentul A"); start(a, "Documentul A"); type("Documentul A", "MUNCA ")
+        openFromOutside(a); settle(3000)
+        assertTrue(shown("MUNCA") && !shown(DONT_SAVE))
+        val p = pdf("P.pdf"); openFromOutside(p); waitQuestion(); tap(DONT_SAVE); waitText("Pagina 1"); settle(6000); tapIcon(S.pdf.pen); draw(.4f)
+        openFromOutside(p); settle(3000); assertTrue(enabled(S.pdf.undoLast) && !shown(DONT_SAVE))
+    }
+
+    @Test fun `salvez ca alt fisier, apoi deschid iar originalul`() {
+        val a = docx("A.docx", "Documentul A"); val c = remote("C.docx"); start(a, "Documentul A"); type("Documentul A", "MUNCA ")
+        tapIcon(S.editor.more); tap(S.editor.saveAs); choose(c); waitText("C.docx"); settle(4000); assertTrue("MUNCA" in c.text)
+        openFromOutside(a); waitFor("documentul A, așa cum era") { shown("A.docx") && !shown("MUNCA") }
+    }
+
+    @Test fun `deschid din nou documentul care are o ciorna - ma intreaba`() {
+        val a = docx("A.docx", "Documentul A"); oldDraft(a, "A.docx", "MUNCA din A")
+        app = androidx.test.core.app.ActivityScenario.launch(android.content.Intent(android.content.Intent.ACTION_VIEW, a.uri).setClass(context, com.editordocs.app.MainActivity::class.java)); settle(6000)
+        waitText(S.main.recover); tap(S.main.recover); waitText("MUNCA din A")
+    }
+
+    @Test fun `doua ciorne - le ofera pe rand`() {
+        val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B"); oldDraft(a, "A.docx", "MUNCA din A")
+        start(b, "Documentul B"); type("Documentul B", "ALTCEVA "); settle(4000); waitFor("ciorna lui B") { inDraft("ALTCEVA") }; app!!.close()
+        start(); waitText(S.main.recover); assertTrue("întâi cea mai nouă", shown("B.docx"))
+        tap(S.main.discardChanges); waitText("A.docx"); tap(S.main.recover); waitText("MUNCA din A")
+        assertFalse(inDraft("ALTCEVA"))
     }
 
     // ---------- Problema 6: scris în timpul salvării ----------

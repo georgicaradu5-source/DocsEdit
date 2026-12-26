@@ -121,7 +121,7 @@ private const val TEXT_SIZE = 0.025f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
+fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGuard) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -145,7 +145,10 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
     var dirty by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
-    var closeAfterSave by remember { mutableStateOf(false) }
+    /** Ce urmează după o salvare cerută la plecare: ieșirea sau alt fișier (null = rămânem). */
+    var afterSave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    /** Alt fișier cere locul acestuia; întrebăm ce facem cu modificările. */
+    var nextFile by remember { mutableStateOf<NextFile?>(null) }
     var pageToDelete by remember { mutableStateOf<PageEdits?>(null) }
     var textTarget by remember { mutableStateOf<Pair<PageEdits, Offset>?>(null) }
 
@@ -201,24 +204,24 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                 }
                 dirty = false
                 busy = false
-                if (closeAfterSave) onClose() else snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
+                afterSave?.let { it() } ?: snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
             } catch (e: Throwable) {
                 // Și când nu ajunge memoria: desenele rămân pe ecran, iar originalul nu e atins.
                 if (e is CancellationException) throw e
-                closeAfterSave = false
+                afterSave = null
                 busy = false
                 Log.w("Documente", "Salvarea PDF-ului", e)
                 snackbar.showSnackbar(S.pdf.saveFailed(FileUtils.friendlyError(e)))
             } finally {
                 busy = false
-                closeAfterSave = false
+                afterSave = null
             }
         }
     }
 
     val saveLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF)
-    ) { target -> if (target != null) save(target) else closeAfterSave = false }
+    ) { target -> if (target != null) save(target) else afterSave = null }
 
     fun askSave() = saveLauncher.launch(FileUtils.baseName(name) + S.pdf.editedSuffix + ".pdf")
 
@@ -230,6 +233,27 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
 
     BackHandler {
         if (dirty) showExitDialog = true else onClose()
+    }
+
+    guard.Hold(uri = { uri }, unsaved = { dirty }) {
+        showExitDialog = false
+        afterSave = null
+        nextFile = it
+    }
+    nextFile?.let { next ->
+        NextFileDialog(
+            name, next,
+            onSave = {
+                nextFile = null
+                afterSave = next.open
+                if (!busy) askSave() // altfel așteptăm salvarea în curs
+            },
+            onDontSave = {
+                nextFile = null
+                next.open()
+            },
+            onStay = { nextFile = null },
+        )
     }
 
     Scaffold(
@@ -431,7 +455,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
-                    closeAfterSave = true
+                    afterSave = onClose
                     askSave()
                 }) { Text(S.common.save) }
             },

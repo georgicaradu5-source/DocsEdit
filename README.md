@@ -35,8 +35,10 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - protecție la deschidere: fișierele uriașe sau „bombele” de arhivă (făcute să umple memoria)
   nu se deschid, cu un mesaj clar în loc de blocare;
 - la salvare se rescriu doar paragrafele modificate; restul documentului rămâne exact ca în original;
+- comentariile din Word se pot citi: textul comentat e colorat, iar la atingere se deschide jos un panou cu
+  autorul, data, comentariul și răspunsurile; în fișier rămân neschimbate;
 - comentariile, bookmark-urile și câmpurile din Word rămân la locul lor orice ai edita; la deschidere
-  afli dacă documentul are comentarii sau modificări urmărite (nu se văd încă în aplicație);
+  afli dacă documentul are comentarii sau modificări urmărite (acestea nu se văd încă în aplicație);
 - export ca PDF, cu pagini A4, margini, note de subsol jos pe pagină și numere de pagină;
   rândurile și paginile se împart după regulile din Word, iar cuprinsul iese cu puncte și numere aliniate; dacă o imagine nu poate fi afișată întreagă, afli înainte de export;
 - simbolurile puse din Word („Inserare simbol”) se văd în editor și în PDF;

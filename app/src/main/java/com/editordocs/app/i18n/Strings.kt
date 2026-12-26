@@ -153,6 +153,15 @@ interface EditorStrings {
     val draftRecovered: String
     /** La deschidere: ce are documentul și nu se vede în aplicație. */
     fun hasComments(n: Int): String
+    /** Documentul are semne de comentarii, dar comentariile lipsesc din fișier sau nu se pot citi. */
+    fun hasLostComments(n: Int): String
+    val comment: String
+    val readComments: String
+    fun commentOn(text: String): String
+    val commentNoAuthor: String
+    val commentNoText: String
+    val commentResolved: String
+    val editCommentedText: String
     val hasTrackedChanges: String
     /** După o ștergere (cu butonul „Anulează”). */
     fun commentLostText(n: Int): String

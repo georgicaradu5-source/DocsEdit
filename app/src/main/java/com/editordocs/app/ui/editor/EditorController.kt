@@ -1,5 +1,7 @@
 package com.editordocs.app.ui.editor
 
+import com.editordocs.app.core.CommentSpot
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +55,12 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
 
     /** Cerere de derulare până la un paragraf (de ex. o notă de subsol). */
     var scrollTarget by mutableStateOf<ParagraphBlock?>(null)
+
+    /** Pe ce text stau comentariile din Word; se reface la fiecare schimbare a documentului. */
+    val commentSpots: Map<ParagraphBlock, List<CommentSpot>> by derivedStateOf<Map<ParagraphBlock, List<CommentSpot>>> { if (revision < 0) emptyMap() else doc.commentSpots() }
+
+    /** Comentariile atinse, arătate în panoul de jos (null = panoul e închis). */
+    var openComments by mutableStateOf<OpenComments?>(null)
 
     val focusRequester = FocusRequester()
 

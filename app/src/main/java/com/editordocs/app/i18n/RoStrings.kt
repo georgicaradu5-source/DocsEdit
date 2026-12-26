@@ -135,8 +135,18 @@ object RoStrings : Strings {
     override val editor = object : EditorStrings {
         override val draftRecovered = "Modificările nesalvate au fost recuperate. Apasă Salvează ca să le păstrezi."
         override fun hasComments(n: Int) =
-            if (n == 1) "Documentul are un comentariu. Rămâne în fișier, dar deocamdată nu se vede aici."
-            else "Documentul are ${comments(n)}. Rămân în fișier, dar deocamdată nu se văd aici."
+            if (n == 1) "Documentul are un comentariu. Atinge textul colorat ca să-l citești."
+            else "Documentul are ${comments(n)}. Atinge textul colorat ca să le citești."
+        override fun hasLostComments(n: Int) =
+            if (n == 1) "Documentul are un comentariu care nu poate fi citit. Rămâne în fișier așa cum e."
+            else "Documentul are ${comments(n)} care nu pot fi citite. Rămân în fișier așa cum sunt."
+        override val comment = "Comentariu"
+        override val readComments = "Citește comentariile"
+        override fun commentOn(text: String) = "La textul: „$text”"
+        override val commentNoAuthor = "Autor necunoscut"
+        override val commentNoText = "(comentariu fără text)"
+        override val commentResolved = "Rezolvat"
+        override val editCommentedText = "Editează textul"
         override val hasTrackedChanges =
             "Documentul are modificări urmărite. Rămân în fișier, dar aici nu sunt marcate, iar ce scrii tu nu se notează ca modificare."
         override fun commentLostText(n: Int) =
@@ -482,7 +492,8 @@ object RoStrings : Strings {
                 "• ✓ (Gata), în dreapta barei, termină editarea și ascunde tastatura. La fel și „Înapoi”.",
                 "• Se editează un paragraf pe rând; selecția nu poate trece dintr-un paragraf în altul.",
                 "• ↶ Anulează și ↷ Refă sunt sus, în bara documentului.",
-                "• Comentariile din Word nu se văd încă aici, dar rămân în fișier, la locul lor. Dacă ștergi textul unui comentariu, un mesaj îți spune și poți anula.",
+                "• Comentariile din Word: textul comentat e colorat. Atinge-l și jos se deschide un panou cu autorul, data, comentariul și răspunsurile. De acolo, „Editează textul” te duce la scris.",
+                "• Comentariile doar se citesc: în fișier rămân exact cum erau, la locul lor. Dacă ștergi textul unui comentariu, un mesaj îți spune și poți anula.",
                 "• Cu două degete mărești sau micșorezi documentul. ⋮ → „Zoom normal” te readuce la mărimea obișnuită.",
             ),
         ),

@@ -64,6 +64,7 @@ import com.editordocs.app.core.DocxDocument
 import com.editordocs.app.pdf.DocPages
 import com.editordocs.app.pdf.DocPdfExporter
 import com.editordocs.app.pdf.PictureCheck
+import com.editordocs.app.ui.editor.CommentsSheet
 import com.editordocs.app.ui.editor.DocumentView
 import com.editordocs.app.ui.editor.EditorController
 import com.editordocs.app.ui.editor.FormatToolbar
@@ -145,14 +146,15 @@ fun DocEditorScreen(
                 } else {
                     FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, originalCopy) }
                     DocxDocument.open(originalCopy, FileUtils.docxLimits())
-                }
+                }.also { it.comments } // citite aici, în fundal
             }
             controller = EditorController(doc, scope)
             if (recoverDraft) snackbar.showSnackbar(S.editor.draftRecovered)
             // Spunem din capul locului ce are documentul și nu se vede aici.
             val hidden = withContext(Dispatchers.Default) { doc.commentCount() to doc.hasTrackedChanges() }
+            val readable = doc.comments.isNotEmpty()
             val warning = listOfNotNull(
-                hidden.first.takeIf { it > 0 }?.let { S.editor.hasComments(it) },
+                hidden.first.takeIf { it > 0 }?.let { if (readable) S.editor.hasComments(it) else S.editor.hasLostComments(it) },
                 S.editor.hasTrackedChanges.takeIf { hidden.second },
             ).joinToString(" ")
             if (warning.isNotEmpty()) openingWarning = scope.launch {
@@ -536,6 +538,8 @@ fun DocEditorScreen(
     }
 
     tocResult?.let { r -> TocResultDialog(r, onDismiss = { tocResult = null }) }
+
+    c?.openComments?.let { CommentsSheet(c, it) }
 
     if (statsOpen && c != null) StatsDialog(c, onDismiss = { statsOpen = false })
 

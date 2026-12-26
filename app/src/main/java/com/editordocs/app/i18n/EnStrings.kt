@@ -132,8 +132,18 @@ object EnStrings : Strings {
     override val editor = object : EditorStrings {
         override val draftRecovered = "Your unsaved changes were recovered. Tap Save to keep them."
         override fun hasComments(n: Int) =
-            if (n == 1) "This document has a comment. It stays in the file, but you can't see it here yet."
-            else "This document has $n comments. They stay in the file, but you can't see them here yet."
+            if (n == 1) "This document has a comment. Tap the coloured text to read it."
+            else "This document has $n comments. Tap the coloured text to read them."
+        override fun hasLostComments(n: Int) =
+            if (n == 1) "This document has a comment that can't be read. It stays in the file as it is."
+            else "This document has $n comments that can't be read. They stay in the file as they are."
+        override val comment = "Comment"
+        override val readComments = "Read the comments"
+        override fun commentOn(text: String) = "On the text: “$text”"
+        override val commentNoAuthor = "Unknown author"
+        override val commentNoText = "(comment without text)"
+        override val commentResolved = "Resolved"
+        override val editCommentedText = "Edit the text"
         override val hasTrackedChanges =
             "This document has tracked changes. They stay in the file, but they aren't marked here, and what you type isn't tracked."
         override fun commentLostText(n: Int) =
@@ -474,7 +484,8 @@ object EnStrings : Strings {
                 "• ✓ (Done), on the right of the bar, finishes editing and hides the keyboard. So does “Back”.",
                 "• You edit one paragraph at a time; a selection can't span two paragraphs.",
                 "• ↶ Undo and ↷ Redo are at the top, in the document bar.",
-                "• Word comments can't be seen here yet, but they stay in the file, in their place. If you delete a comment's text, a message tells you and you can undo.",
+                "• Word comments: the commented text is coloured. Tap it and a panel opens at the bottom with the author, the date, the comment and the replies. From there, “Edit the text” takes you to typing.",
+                "• Comments can only be read: in the file they stay exactly as they were, in their place. If you delete the text of a comment, a message tells you and you can undo.",
                 "• Pinch with two fingers to zoom the document in or out. ⋮ → “Normal zoom” brings it back to its usual size.",
             ),
         ),

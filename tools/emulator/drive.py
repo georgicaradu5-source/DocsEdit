@@ -146,7 +146,7 @@ def step(name):
             print(f"   A PICAT: {e}", flush=True)
             if not isinstance(e, AssertionError):
                 traceback.print_exc()
-            shot("PICAT-" + re.sub(r"\W+", "-", name))
+            shot("PICAT-" + re.sub(r"[^a-z]+", "-", name.lower()))
         return fn
     return wrap
 
@@ -202,7 +202,14 @@ def open_file(name):
 
 
 def pull(name):
-    return adb("exec-out", "cat", f"'{DOWNLOADS}/{name}'", binary=True)
+    """Fișierul de pe telefon, cum e acum."""
+    tmp = f"/tmp/{os.getpid()}-luat"
+    r = subprocess.run(["adb", "pull", f"{DOWNLOADS}/{name}", tmp], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, f"nu pot lua {name}: {r.stdout}{r.stderr}; sunt: {sh('ls -l ' + DOWNLOADS)}"
+    with open(tmp, "rb") as f:
+        data = f.read()
+    os.remove(tmp)
+    return data
 
 
 def push(name, data):

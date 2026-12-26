@@ -49,7 +49,7 @@ object PdfSaver {
             if (doc.pages.count() != doc.numberOfPages) throw PdfProblem(PdfProblem.Reason.CANNOT_REWRITE)
 
             // Doar când chiar scriem text: fonturile obișnuite din pdfbox caută, prima dată, prin toate
-            // fonturile telefonului, iar salvarea unui desen ar ține zeci de secunde.
+            // fonturile telefonului, muncă degeaba pentru un desen.
             val font by lazy(LazyThreadSafetyMode.NONE) { loadFont(doc) }
 
             for (edits in pages) {

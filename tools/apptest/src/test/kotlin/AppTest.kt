@@ -85,6 +85,8 @@ class Remote(context: Context, val uri: Uri, @Volatile var data: ByteArray) {
     /** Scrierea pare reușită, dar în fișier ajung doar atâția octeți. */
     var silentCut: (Int) -> Int? = { null }
     var openError: (Int) -> Exception? = { null }
+    /** Totul s-a scris, dar închiderea dă eroare (ex. Drive n-a putut trimite fișierul). */
+    var closeError: (Int) -> Exception? = { null }
     /** Imediat ce fișierul s-a deschis pentru scriere (și s-a golit). */
     var onWrite: (Int) -> Unit = {}
 
@@ -108,7 +110,7 @@ class Remote(context: Context, val uri: Uri, @Volatile var data: ByteArray) {
                     data = got.toByteArray()
                     if (got.size() == max && failAfter(n) != null) throw IOException("write failed: ENOSPC (No space left on device)")
                 }
-                override fun close() { writing = true; slowWrite?.await(); writing = false }
+                override fun close() { writing = true; slowWrite?.await(); writing = false; closeError(n)?.let { throw it } }
             }
         }
     }

@@ -46,7 +46,10 @@ object FileUtils {
     }
 
     /** Un mesaj pe înțeles pentru o eroare la citirea sau scrierea unui fișier. */
-    fun friendlyError(e: Throwable): String = when (e) {
+    fun friendlyError(e: Throwable): String = if (Storage.isFull(e)) {
+        // Întâi asta: altfel lipsa de loc ar arăta ca un fișier dispărut sau scris greșit.
+        if (e is SafeSave.SaveException) S.errors.saveNoSpace(e.failure) else S.errors.noSpace
+    } else when (e) {
         is FileLimitException -> S.errors.limit(e.reason, e.limit)
         is PdfProblem -> S.pdf.problem(e.reason, e.pages)
         is SafeSave.SaveException -> S.errors.saveCheck(e.failure)
@@ -54,7 +57,7 @@ object FileUtils {
         is SecurityException -> S.errors.noPermission
         is java.util.zip.ZipException, is InvalidDocxException -> S.errors.notDocx
         is OutOfMemoryError -> S.errors.tooLarge
-        is java.io.IOException -> if (Storage.isFull(e)) S.errors.noSpace else e.message?.takeIf { it.isNotBlank() } ?: S.errors.readWrite
+        is java.io.IOException -> e.message?.takeIf { it.isNotBlank() } ?: S.errors.readWrite
         else -> S.errors.unexpected(e.javaClass.simpleName + (e.message?.let { ": $it" } ?: ""))
     }
 

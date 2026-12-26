@@ -165,7 +165,10 @@ private fun App(incoming: MutableState<Uri?>) {
             )
             Screen.Backups -> BackupsScreen(
                 onBack = { screen = Screen.Home },
-                onOpenCopy = { file, name -> screen = Screen.Doc(Uri.fromFile(file), name, asCopy = true) },
+                onOpenCopy = { copy, name ->
+                    val uri = Uri.fromFile(copy.file)
+                    screen = if (copy.isPdf) Screen.Pdf(uri, name) else Screen.Doc(uri, name, asCopy = true) // un PDF se salvează oricum ca fișier nou
+                },
             )
             Screen.About -> AboutScreen(onBack = { screen = Screen.Home }, onGuide = { screen = Screen.Guide })
             Screen.Guide -> GuideScreen(onBack = { screen = Screen.Home })

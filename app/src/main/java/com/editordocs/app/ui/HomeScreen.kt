@@ -101,8 +101,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val WordBlue = Color(0xFF2B579A)
-private val PdfRed = Color(0xFFC62828)
+internal val WordBlue = Color(0xFF2B579A)
+internal val PdfRed = Color(0xFFC62828)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

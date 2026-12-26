@@ -85,12 +85,15 @@ object Recents {
     }
 
     /** Mărimea fișierului, în octeți, sau 0 dacă aplicația de unde vine nu o spune. */
-    fun sizeOf(context: Context, uri: Uri): Long = try {
+    fun sizeOf(context: Context, uri: Uri): Long = knownSize(context, uri) ?: 0
+
+    /** La fel, dar null dacă nu se știe: 0 înseamnă aici că fișierul e gol. */
+    fun knownSize(context: Context, uri: Uri): Long? = try {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
-            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0).coerceAtLeast(0) else 0
-        } ?: 0
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0).coerceAtLeast(0) else null
+        }
     } catch (_: Exception) {
-        0
+        null
     }
 
     /**

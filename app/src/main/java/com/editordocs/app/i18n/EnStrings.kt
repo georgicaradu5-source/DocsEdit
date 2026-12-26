@@ -460,14 +460,21 @@ object EnStrings : Strings {
 
     override val backups = object : BackupStrings {
         override val title = "Backups"
+        override val cannotKeepTitle = "Can't make the backup"
+        override fun cannotKeepText(name: String, noSpace: Boolean) =
+            if (noSpace) "There is no space left on the phone for a backup of the file “$name”. The app stopped before writing over it, so it wasn't touched: nothing is lost.\n\n" +
+                "The safest way: discard for now, free up a little space and save again. If you save anyway and there isn't enough space, the file's current version may be lost."
+            else "The app can't read the file “$name”, so it can't keep its current version. It stopped before writing over it. Maybe the file was moved or deleted or, if it's in Google Drive, it needs internet.\n\n" +
+                "If you save anyway and something goes wrong, the current version may be lost. If the file is new, there is nothing to lose."
+        override val saveAnyway = "Save anyway"
         override val sortTip = "Backup order: by document, by date (newest or oldest first) or by size. Your choice is remembered."
         override val sortByDocument = "By document"
         override val sortNewest = "Newest first"
         override val sortOldest = "Oldest first"
         override val sortLargest = "Largest first"
-        override val intro = "Before each overwrite of a document, Documénté keeps its previous version here: " +
-            "the last ${com.editordocs.app.Backups.PER_DOCUMENT} for each document. Backups stay inside the app and are deleted along with it."
-        override val empty = "No backups yet. They appear here after you overwrite a document with “Save”."
+        override val intro = "Before writing over a file, Documénté keeps its previous version here: " +
+            "the last ${com.editordocs.app.Backups.PER_DOCUMENT} for each Word document and the last ${com.editordocs.app.Backups.PER_PDF} for each PDF. Backups stay inside the app and are deleted along with it."
+        override val empty = "No backups yet. They appear here after you save over an existing file."
         override fun count(n: Int) = if (n == 1) "1 backup" else "$n backups"
         override val open = "Open"
         override val openTip = "Opens the backup in the editor so you can see what it contains. The original document isn't touched; to keep it, “Save” asks for a new location."
@@ -535,6 +542,15 @@ object EnStrings : Strings {
             FileLimitException.Reason.SUSPICIOUS_COMPRESSION ->
                 "The document looks built to fill the phone's memory (a “zip bomb”: it unpacks to hundreds of times its size). It wasn't opened, for safety."
         }
+        override fun saveNoSpace(failure: SafeSave.Failure) = "there is no space left on the phone. " + when (failure) {
+            SafeSave.Failure.NOT_TOUCHED -> "The file wasn't touched, and your changes are still here: free up a little space and save again."
+            SafeSave.Failure.RESTORED -> "The previous version was put back, and your changes are still here: free up a little space and save again."
+            SafeSave.Failure.NOT_RESTORED ->
+                "The file was left half written; you'll find its previous version in Backups (on the home screen). Your changes are still here: free up a little space and save again."
+            SafeSave.Failure.NEW_FILE_BAD -> "The new file was left half written. Your changes are still here: free up a little space and save again."
+            SafeSave.Failure.NO_BACKUP ->
+                "The file was left half written, and its previous version has no backup. Your changes are still here: free up a little space and save again."
+        }
         override fun saveCheck(failure: SafeSave.Failure) = when (failure) {
             SafeSave.Failure.NOT_TOUCHED ->
                 "the file couldn't be prepared correctly. The file on your phone wasn't touched, and your changes are still here."
@@ -544,6 +560,8 @@ object EnStrings : Strings {
                 "the file didn't come out identical and the previous version couldn't be put back. You'll find it in Backups (on the home screen). Your changes are still here: use “Save as…”."
             SafeSave.Failure.NEW_FILE_BAD ->
                 "the new file didn't come out identical. Your changes are still here: try again or choose another location."
+            SafeSave.Failure.NO_BACKUP ->
+                "the file didn't come out identical, and its previous version has no backup. Your changes are still here: use “Save as…” and choose another location."
         }
     }
 
@@ -656,7 +674,7 @@ object EnStrings : Strings {
                 "• 💾 Save writes over the open file. First it asks whether to overwrite the original or save it as a copy.",
                 "• The “Don't ask again for this document” checkbox stops the question until you close the document.",
                 "• ⋮ → “Save as…” creates a new file, with the name and location you choose.",
-                "• Backups: before each overwrite, the app keeps the document's previous version (the last 10 for each document). Find them on the home screen under “Backups”, where you can open, save as a new file, restore or delete them. With ⇅ you sort them by document, by date (newest or oldest first) or by size.",
+                "• Backups: before writing over a file (also with “Save as…” or a PDF, if you choose an existing file), the app keeps its previous version: the last 10 for each Word document and the last 3 for each PDF. PDFs have their own separate space, so they never push out the backups of Word documents. Find them on the home screen under “Backups”, where you can open, save as a new file, restore or delete them. With ⇅ you sort them by document, by date (newest or oldest first) or by size.",
                 "• Verified saving: the document is first written inside the app and checked, then copied over the file, which is read back to make sure it came out identical. If something goes wrong, the previous version is put back and your changes stay in the app.",
                 "• Automatic draft: every few seconds while you type (in large documents, at least once a minute) and when you leave the app, a draft is kept, one for each document. If the phone closes the app before you save, the next time it starts it asks whether you want to recover your changes.",
                 "• At the top, under the name, you see the status: “Unsaved changes”, “Saving…” or “Saved ✓”.",

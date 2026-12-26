@@ -1,5 +1,6 @@
 package com.editordocs.app.ui
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,24 +67,28 @@ import com.editordocs.app.BackupSort
 import com.editordocs.app.ListOrder
 import com.editordocs.app.FileLocation
 import com.editordocs.app.FileUtils
+import com.editordocs.app.NoBackupException
 import com.editordocs.app.SafeSave
+import com.editordocs.app.Storage
 import com.editordocs.app.core.FileSize
 import com.editordocs.app.i18n.I18n
 import com.editordocs.app.i18n.S
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 
+/** Copia [info] n-a fost scrisă în [target], pentru că ce e acolo nu se poate păstra. [restoring]: se restaura, nu se salva ca fișier nou. */
+private class StoppedCopy(val info: Backups.Info, val target: Uri, val why: NoBackupException, val restoring: Boolean)
+
 /**
- * Copiile de siguranță făcute înainte de fiecare suprascriere, grupate pe documente.
+ * Copiile de siguranță (Word și PDF) făcute înainte de fiecare suprascriere, grupate pe documente.
  * Fiecare copie se poate deschide, salva ca fișier nou, restaura peste original sau șterge.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> Unit) {
+fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: String) -> Unit) {
     BackHandler { onBack() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -101,48 +106,68 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
     var askDeleteAll by remember { mutableStateOf(false) }
     var toSave by remember { mutableStateOf<Backups.Info?>(null) }
 
-    val saveLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(FileUtils.MIME_DOCX)
-    ) { target ->
-        val info = toSave
-        toSave = null
-        if (target == null || info == null) return@rememberLauncherForActivityResult
+    var stopped by remember { mutableStateOf<StoppedCopy?>(null) }
+
+    /** [anyway], aici și la restaurare: ai ales să scriem și dacă nu se poate păstra ce e acum în fișier. */
+    fun saveCopy(info: Backups.Info, target: Uri, anyway: Boolean = false) {
+        snackbar.currentSnackbarData?.dismiss()
         busy = true
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { SafeSave.replace(context, info.file, target, previous = null) }
+                withContext(Dispatchers.IO) {
+                    Backups.using(info.file) { SafeSave.overwrite(context, info.file, target, FileUtils.displayName(context, target), anyway = anyway) }
+                }
                 snackbar.showSnackbar(S.backups.saved(FileUtils.displayName(context, target)))
+            } catch (e: NoBackupException) {
+                stopped = StoppedCopy(info, target, e, restoring = false)
             } catch (e: Throwable) {
-                snackbar.showSnackbar(S.backups.saveFailed(FileUtils.friendlyError(e)))
+                scope.launch { snackbar.showFailure(S.backups.saveFailed(FileUtils.friendlyError(e))) }
             } finally {
                 busy = false
             }
         }
     }
 
-    fun restore(info: Backups.Info) {
+    fun chosen(target: Uri?) {
+        val info = toSave
+        toSave = null
+        if (target != null && info != null) saveCopy(info, target)
+    }
+    val saveDocxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FileUtils.MIME_DOCX), ::chosen)
+    val savePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF), ::chosen)
+
+    /** Numele propus pentru o copie deschisă sau salvată ca fișier nou. */
+    fun nameOf(info: Backups.Info) =
+        S.backups.copyBaseName(FileUtils.baseName(info.name), shortTime(info.time)) + (if (info.isPdf) ".pdf" else ".docx")
+
+    fun saveAs(info: Backups.Info) {
+        toSave = info
+        (if (info.isPdf) savePdfLauncher else saveDocxLauncher).launch(nameOf(info))
+    }
+
+    fun restore(info: Backups.Info, anyway: Boolean = false) {
         val uri = info.uri ?: return
+        snackbar.currentSnackbarData?.dismiss()
         busy = true
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     // Versiunea de acum a documentului devine și ea o copie, ca restaurarea să poată fi anulată.
-                    val previous = Backups.beforeOverwrite(context, uri, info.name, fallback = null)
-                    SafeSave.replace(context, info.file, uri, previous)
+                    // Dacă lista e plină, ea n-are voie s-o scoată tocmai pe cea pe care o restaurăm.
+                    Backups.using(info.file) { SafeSave.overwrite(context, info.file, uri, info.name, anyway = anyway) }
                 }
                 snackbar.showSnackbar(S.backups.restored(info.name))
+            } catch (e: NoBackupException) {
+                stopped = StoppedCopy(info, uri, e, restoring = true)
             } catch (e: Throwable) {
-                val access = e is SecurityException || e is java.io.FileNotFoundException
-                snackbar.showSnackbar(if (access) S.backups.restoreNoAccess else S.backups.restoreFailed(FileUtils.friendlyError(e)))
+                val access = !Storage.isFull(e) && (e is SecurityException || e is java.io.FileNotFoundException)
+                scope.launch { snackbar.showFailure(if (access) S.backups.restoreNoAccess else S.backups.restoreFailed(FileUtils.friendlyError(e))) }
             } finally {
                 busy = false
                 reload++
             }
         }
     }
-
-    fun open(info: Backups.Info) =
-        onOpenCopy(info.file, S.backups.copyBaseName(FileUtils.baseName(info.name), shortTime(info.time)) + ".docx")
 
     var sort by remember { mutableStateOf(ListOrder.backupSort(context)) }
 
@@ -151,12 +176,9 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
             info,
             showName = showName,
             enabled = !busy,
-            onOpen = { open(info) },
+            onOpen = { onOpenCopy(info, nameOf(info)) },
             onRestore = { toRestore = info },
-            onSaveAs = {
-                toSave = info
-                saveLauncher.launch(S.backups.copyBaseName(FileUtils.baseName(info.name), shortTime(info.time)) + ".docx")
-            },
+            onSaveAs = { saveAs(info) },
             onDelete = { toDelete = info },
         )
     }
@@ -285,6 +307,20 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
             dismissButton = { TextButton(onClick = { toRestore = null }) { Text(S.common.cancel) } },
         )
     }
+    stopped?.let { s ->
+        NoBackupDialog(
+            s.why,
+            onSaveAs = {
+                stopped = null
+                saveAs(s.info)
+            },
+            onAnyway = {
+                stopped = null
+                if (s.restoring) restore(s.info, anyway = true) else saveCopy(s.info, s.target, anyway = true)
+            },
+            onCancel = { stopped = null },
+        )
+    }
     toDelete?.let { info ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
@@ -379,10 +415,10 @@ private fun BackupRow(
         Box(
             Modifier
                 .size(40.dp)
-                .background(Color(0xFF2B579A), RoundedCornerShape(10.dp)),
+                .background(if (info.isPdf) PdfRed else WordBlue, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.History, contentDescription = null, tint = Color.White)
+            Icon(Icons.Outlined.History, contentDescription = if (info.isPdf) "PDF" else "Word", tint = Color.White)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

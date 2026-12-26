@@ -87,7 +87,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.editordocs.app.FileUtils
+import com.editordocs.app.NoBackupException
 import com.editordocs.app.SafeSave
+import com.editordocs.app.ScreenFile
+import com.editordocs.app.Storage
 import com.editordocs.app.core.FileSniffer
 import com.editordocs.app.core.FileSort
 import com.editordocs.app.pdf.Mark
@@ -101,7 +104,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private enum class Tool { Hand, Pen, Highlighter, Text }
 
@@ -126,7 +128,8 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
-    var source by remember { mutableStateOf<File?>(null) }
+    // PDF-ul copiat în aplicație: din el se văd paginile și pe el se scriu modificările.
+    val source = remember { ScreenFile(Storage.temp(context.cacheDir, "editare", "pdf")) }
     var pdf by remember { mutableStateOf<PdfPages?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     /** La PDF-urile cu multe pagini: pagina pregătită, din câte. */
@@ -147,6 +150,8 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
     var showExitDialog by remember { mutableStateOf(false) }
     /** Ce urmează după o salvare cerută la plecare: ieșirea sau alt fișier (null = rămânem). */
     var afterSave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    /** Locul în care n-am scris, pentru că nu se poate face copia de siguranță; întrebăm ce facem. */
+    var stopped by remember { mutableStateOf<Pair<Uri, NoBackupException>?>(null) }
     /** Alt fișier cere locul acestuia; întrebăm ce facem cu modificările. */
     var nextFile by remember { mutableStateOf<NextFile?>(null) }
     var pageToDelete by remember { mutableStateOf<PageEdits?>(null) }
@@ -155,13 +160,8 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
     // Copiem PDF-ul într-un fișier temporar și îl deschidem.
     LaunchedEffect(uri) {
         try {
-            val file = withContext(Dispatchers.IO) {
-                // Ștergem copiile vechi, apoi facem o copie nouă.
-                context.cacheDir.listFiles { f -> f.name.startsWith("editare-") }?.forEach { it.delete() }
-                val copy = File(context.cacheDir, "editare-${System.currentTimeMillis()}.pdf")
-                FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, copy) }
-                copy
-            }
+            val file = source.file
+            withContext(Dispatchers.IO) { FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, file) } }
             val opened = try {
                 PdfPages.open(file) { page, of -> if (of >= 100) progress = page to of }
             } catch (e: PdfProblem) {
@@ -173,7 +173,6 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                 }
                 return@LaunchedEffect
             }
-            source = file
             pdf = opened
             pages.clear()
             opened.aspects.forEachIndexed { i, aspect -> pages.add(PageEdits(i, aspect)) }
@@ -183,21 +182,26 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
         }
     }
     DisposableEffect(Unit) {
-        onDispose { pdf?.close() }
+        onDispose {
+            pdf?.close()
+            source.release()
+        }
     }
 
-    fun save(target: Uri) {
-        val file = source ?: return
+    /** [anyway]: ai ales să scriem și dacă nu se poate face copia de siguranță. */
+    fun save(target: Uri, anyway: Boolean = false) {
+        if (pdf == null) return
         val snapshot = pages.toList()
+        snackbar.currentSnackbarData?.dismiss()
         busy = true
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     // Scriem întâi în aplicație, apoi copiem în locul ales și verificăm că a ieșit identic.
-                    val tmp = File(context.cacheDir, "salvare.pdf")
+                    val tmp = Storage.temp(context.cacheDir, "salvare", "pdf")
                     try {
-                        SafeSave.writeLocal(tmp) { PdfSaver.save(context, file, snapshot, it) }
-                        SafeSave.replace(context, tmp, target, previous = null)
+                        SafeSave.writeLocal(tmp) { out -> source.use { PdfSaver.save(context, source.file, snapshot, out) } }
+                        SafeSave.overwrite(context, tmp, target, FileUtils.displayName(context, target), anyway = anyway)
                     } finally {
                         tmp.delete()
                     }
@@ -208,13 +212,17 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                 val next = afterSave
                 afterSave = null
                 if (next != null) next() else snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
+            } catch (e: NoBackupException) {
+                // N-am scris nimic; desenele sunt pe ecran, iar plecarea cerută așteaptă răspunsul.
+                busy = false
+                stopped = target to e
             } catch (e: Throwable) {
                 // Și când nu ajunge memoria: desenele rămân pe ecran, iar originalul nu e atins.
                 if (e is CancellationException) throw e
                 afterSave = null
                 busy = false
                 Log.w("Documente", "Salvarea PDF-ului", e)
-                snackbar.showSnackbar(S.pdf.saveFailed(FileUtils.friendlyError(e)))
+                snackbar.showFailure(S.pdf.saveFailed(FileUtils.friendlyError(e)))
             }
         }
     }
@@ -248,8 +256,26 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
 
     guard.Hold(uri = { uri }, unsaved = { dirty }) {
         showExitDialog = false
+        stopped = null
         afterSave = null
         nextFile = it
+    }
+    stopped?.let { (target, why) ->
+        NoBackupDialog(
+            why,
+            onSaveAs = {
+                stopped = null
+                askSave()
+            },
+            onAnyway = {
+                stopped = null
+                save(target, anyway = true)
+            },
+            onCancel = {
+                stopped = null
+                afterSave = null
+            },
+        )
     }
     nextFile?.let { next ->
         NextFileDialog(

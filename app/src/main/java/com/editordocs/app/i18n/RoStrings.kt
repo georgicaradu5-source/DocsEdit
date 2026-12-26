@@ -464,14 +464,21 @@ object RoStrings : Strings {
 
     override val backups = object : BackupStrings {
         override val title = "Copii de siguranță"
+        override val cannotKeepTitle = "Nu pot face copia de siguranță"
+        override fun cannotKeepText(name: String, noSpace: Boolean) =
+            if (noSpace) "Nu mai e loc pe telefon pentru copia de siguranță a fișierului „$name”. M-am oprit înainte să scriu peste el, deci e neatins: nu ai pierdut nimic.\n\n" +
+                "Cel mai sigur: renunță acum, eliberează puțin spațiu și salvează din nou. Dacă salvezi oricum și locul nu ajunge, versiunea de acum a fișierului se poate pierde."
+            else "Nu pot citi fișierul „$name”, deci nu-i pot păstra versiunea de acum. M-am oprit înainte să scriu peste el. Poate a fost mutat sau șters ori, dacă e în Google Drive, îi trebuie internet.\n\n" +
+                "Dacă salvezi oricum și ceva nu merge, versiunea de acum se poate pierde. Dacă fișierul e nou, nu ai ce pierde."
+        override val saveAnyway = "Salvează oricum"
         override val sortTip = "Ordinea copiilor: pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime. Alegerea se ține minte."
         override val sortByDocument = "Pe documente"
         override val sortNewest = "Cele mai noi"
         override val sortOldest = "Cele mai vechi"
         override val sortLargest = "Cele mai mari"
-        override val intro = "Înainte de fiecare suprascriere a unui document, Documénté păstrează aici versiunea lui de dinainte: " +
-            "ultimele ${com.editordocs.app.Backups.PER_DOCUMENT} pentru fiecare document. Copiile stau doar în aplicație și se șterg odată cu ea."
-        override val empty = "Nu există încă nicio copie. Apar aici după ce suprascrii un document cu „Salvează”."
+        override val intro = "Înainte să scrie peste un fișier, Documénté păstrează aici versiunea lui de dinainte: " +
+            "ultimele ${com.editordocs.app.Backups.PER_DOCUMENT} pentru fiecare document Word și ultimele ${com.editordocs.app.Backups.PER_PDF} pentru fiecare PDF. Copiile stau doar în aplicație și se șterg odată cu ea."
+        override val empty = "Nu există încă nicio copie. Apar aici după ce salvezi peste un fișier care există."
         override fun count(n: Int) = when {
             n == 1 -> "o copie"
             n % 100 in 1..19 -> "$n copii"
@@ -543,6 +550,15 @@ object RoStrings : Strings {
             FileLimitException.Reason.SUSPICIOUS_COMPRESSION ->
                 "Documentul pare făcut ca să umple memoria telefonului (o „bombă” de arhivă: se despachetează de sute de ori mai mare). Nu l-am deschis, pentru siguranță."
         }
+        override fun saveNoSpace(failure: SafeSave.Failure) = "nu mai e loc pe telefon. " + when (failure) {
+            SafeSave.Failure.NOT_TOUCHED -> "Fișierul nu a fost atins, iar modificările tale sunt încă aici: eliberează puțin spațiu și salvează din nou."
+            SafeSave.Failure.RESTORED -> "Am pus la loc versiunea de dinainte, iar modificările tale sunt încă aici: eliberează puțin spațiu și salvează din nou."
+            SafeSave.Failure.NOT_RESTORED ->
+                "Fișierul a rămas scris pe jumătate; versiunea lui de dinainte o găsești în Copii de siguranță (pe ecranul principal). Modificările tale sunt încă aici: eliberează puțin spațiu și salvează din nou."
+            SafeSave.Failure.NEW_FILE_BAD -> "Fișierul nou a rămas scris pe jumătate. Modificările tale sunt încă aici: eliberează puțin spațiu și salvează din nou."
+            SafeSave.Failure.NO_BACKUP ->
+                "Fișierul a rămas scris pe jumătate, iar versiunea lui de dinainte nu are copie de siguranță. Modificările tale sunt încă aici: eliberează puțin spațiu și salvează din nou."
+        }
         override fun saveCheck(failure: SafeSave.Failure) = when (failure) {
             SafeSave.Failure.NOT_TOUCHED ->
                 "nu am putut pregăti fișierul corect. Fișierul de pe telefon nu a fost atins, iar modificările tale sunt încă aici."
@@ -552,6 +568,8 @@ object RoStrings : Strings {
                 "fișierul nu a ieșit identic și nu am putut pune la loc versiunea de dinainte. O găsești în Copii de siguranță (pe ecranul principal). Modificările tale sunt încă aici: folosește „Salvează ca…”."
             SafeSave.Failure.NEW_FILE_BAD ->
                 "fișierul nou nu a ieșit identic. Modificările tale sunt încă aici: încearcă din nou sau alege alt loc."
+            SafeSave.Failure.NO_BACKUP ->
+                "fișierul nu a ieșit identic, iar versiunea lui de dinainte nu are copie de siguranță. Modificările tale sunt încă aici: folosește „Salvează ca…” și alege alt loc."
         }
     }
 
@@ -664,7 +682,7 @@ object RoStrings : Strings {
                 "• 💾 Salvează scrie peste fișierul deschis. Înainte, te întreabă dacă suprascrii originalul sau îl salvezi ca altă copie.",
                 "• Bifa „Nu mai întreba pentru acest document” oprește întrebarea până închizi documentul.",
                 "• ⋮ → „Salvează ca…” creează un fișier nou, cu numele și locul alese de tine.",
-                "• Copii de siguranță: înainte de fiecare suprascriere, aplicația păstrează versiunea de dinainte a documentului (ultimele 10 pentru fiecare document). Le găsești pe ecranul principal, la „Copii de siguranță”, unde le poți deschide, salva ca fișier nou, restaura sau șterge. Cu ⇅ le ordonezi pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime.",
+                "• Copii de siguranță: înainte să scrie peste un fișier (și la „Salvează ca…” sau la un PDF, dacă alegi un fișier care există), aplicația păstrează versiunea lui de dinainte: ultimele 10 pentru fiecare document Word și ultimele 3 pentru fiecare PDF. PDF-urile au locul lor, separat, deci nu scot niciodată copiile documentelor Word. Le găsești pe ecranul principal, la „Copii de siguranță”, unde le poți deschide, salva ca fișier nou, restaura sau șterge. Cu ⇅ le ordonezi pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime.",
                 "• Salvare verificată: documentul se scrie întâi în aplicație și se verifică, abia apoi se copiază peste fișier, care e citit înapoi ca să fie sigur că a ieșit identic. Dacă ceva nu iese bine, versiunea de dinainte e pusă la loc, iar modificările tale rămân în aplicație.",
                 "• Ciornă automată: la câteva secunde cât scrii (la documentele mari, la cel mult un minut) și când pleci din aplicație, se păstrează o ciornă, câte una pentru fiecare document. Dacă telefonul închide aplicația înainte să salvezi, la următoarea pornire te întreabă dacă vrei să recuperezi modificările.",
                 "• Sus, sub nume, vezi starea: „Modificări nesalvate”, „Se salvează…” sau „Salvat ✓”.",

@@ -221,15 +221,15 @@ Fiecare problemă are un test care o reproduce. Cele nereparate sunt oprite cu `
 |---|---|---|---|---|
 | 1 | Deschizi alt fișier (din WhatsApp, Fișiere) peste unul nesalvat: aplicația nu întreabă. Ciorna e una singură, deci al doilea document o înlocuiește pe a primului | foarte gravă | PR A | reparată, în probă (PR A) |
 | 2 | Textul notei de subsol dispare după ștergere + ciornă sau salvare + „Anulează” (și la „Refă” pe o notă nouă; și ce scrii într-o notă a cărei trimitere e într-o casetă de text) | foarte gravă | PR B | reparată, în probă (PR B) |
-| 3 | Restaurarea celei mai vechi copii, când lista e plină (10), șterge chiar copia cerută | gravă | PR C | ☐ |
-| 4 | „Salvează ca”, PDF-ul și „Salvează copia” peste un fișier care există: nicio copie de siguranță a celui vechi | gravă | PR C | ☐ |
+| 3 | Restaurarea celei mai vechi copii, când lista e plină (10), șterge chiar copia cerută | gravă | PR C | reparată, în probă (PR C) |
+| 4 | „Salvează ca”, PDF-ul și „Salvează copia” peste un fișier care există: nicio copie de siguranță a celui vechi | gravă | PR C | reparată, în probă (PR C) |
 | 5 | Un PDF desenat nu se salvează | gravă | PR 7 | în probă (PR 7) |
 | 6 | Ce scrii cât se salvează se pierde la Înapoi → „Salvează” | gravă | PR A | reparată, în probă (PR A) |
 | 7 | Ce desenezi pe PDF cât se salvează nu ajunge în fișier, iar la ieșire nu ești întrebat | gravă | PR A | reparată, în probă (PR A) |
 | 8 | „Recuperează”, apoi Înapoi înainte să se încarce: ciorna se șterge | gravă | PR A | reparată, în probă (PR A) |
 | 9 | Ce schimbi într-un tabel aflat într-o notă de subsol nu se salvează, deși scrie „Salvat” | gravă, rară | PR B | reparată, în probă (PR B) |
-| 10 | Prima scriere iese tăiată, a doua nu se mai deschide: versiunea veche nu e pusă la loc | medie | PR C | ☐ |
-| 11 | Nu se poate face copia de siguranță, dar salvarea merge mai departe peste document | medie | PR C | ☐ |
+| 10 | Prima scriere iese tăiată, a doua nu se mai deschide: versiunea veche nu e pusă la loc | medie | PR C | reparată, în probă (PR C) |
+| 11 | Nu se poate face copia de siguranță, dar salvarea merge mai departe peste document | medie | PR C | reparată, în probă (PR C) |
 | 12 | Ciorna apare doar după o pauză de 3 secunde și nu când pleci din aplicație. La PDF nu există deloc ciornă | medie | PR A | la Word: reparată, în probă (PR A); la PDF: ☐, amânată, o hotărâm după PR C |
 
 Bănuite, din citirea codului (fără test încă; întâi se reproduc, apoi se repară):
@@ -238,18 +238,24 @@ Bănuite, din citirea codului (fără test încă; întâi se reproduc, apoi se 
 |---|---|---|---|
 | b1 | O ciornă veche poate fi oferită după salvare sau după „Ieși fără salvare” (reprodusă: dacă ieși cât se scrie ciorna) | `Drafts.kt`, `ui/DocEditorScreen.kt` | reparată, în probă (PR A) |
 | b2 | „Anulează” în PDF, după o salvare, nu arată că fișierul s-a schimbat | `ui/PdfEditorScreen.kt` | ☐ |
-| b3 | Două salvări în același timp folosesc același fișier temporar | `ui/DocEditorScreen.kt`, `ui/PdfEditorScreen.kt` | ☐ |
+| b3 | Două salvări în același timp folosesc același fișier temporar (reprodusă, mai grav decât bănuiam: în `A.docx` ajungea textul din `B.docx`) | `Storage.kt`, `SafeSave.kt` | reparată, în probă (PR C) |
 | b4 | Un PDF semnat își pierde semnătura la salvare, fără avertisment | `pdf/PdfSaver.kt` | ☐ |
 | b5 | Aplicația se poate închide când adaugi o notă sau detalii într-un fișier Word neobișnuit | `core/DocxPackage.kt` | ☐ |
-| b6 | Mesaj greșit când nu e loc pentru copia de siguranță | `ui/DocEditorScreen.kt` | ☐ |
+| b6 | Mesaj greșit când nu e loc pe telefon (reprodusă: „nu pot scrie în fișierul original”, „PDF-ul e deteriorat”, „fișierul nu a ieșit identic”) | `Storage.kt`, `FileUtils.kt`, `Backups.kt` | reparată, în probă (PR C) |
 | b7 | O notă de subsol nouă, pusă într-un tabel aflat într-o altă notă, închide aplicația (reprodusă la PR B; Word nu permite note în note, deci butonul trebuie oprit acolo) | `ui/editor/EditorController.kt` | reparată, în probă (PR „nu se închide cât scrii”) |
 | b8 | Același fișier poate veni cu două adrese (ex. din WhatsApp și din Fișiere): ciorna lui nu e găsită dacă îl deschizi din alt loc | `MainActivity.kt`, `Drafts.kt` | ☐ |
 | b9 | O notă nouă pusă înaintea uneia vechi: LibreOffice arată textele celor două note inversate, pentru că le ia după numărul lor intern, nu după trimitere (reprodusă la PR B; fișierul e corect după standard). De văzut în Word și în Google Docs | `core/DocxDocument.kt` | ☐ |
 | b10 | O literă venită exact când se așază lista documentului închide aplicația: după o pauză din scris (lista se reface la 0,9 secunde de la ultima literă), când lista urmărește cursorul sau când o tragi cu degetul. **Nu e rară**: în test, cu pauze țintite acolo, aplicația se închidea de fiecare dată, după 8–59 de litere. E mai veche decât PR-urile 2–9. Greșeala e în biblioteca de scris (`richeditor-compose` 1.0.0-rc13; reparată la ei din 1.0.0); am ocolit-o din aplicație. Tot aici: literele venite imediat după Enter, după Backspace la început de paragraf sau după trecerea la alt paragraf se pierdeau ori ajungeau în alt loc | `ui/editor/EditorSync.kt`, `EditorController.kt` | reparată, în probă (PR „nu se închide cât scrii”) |
 | b11 | Dacă aplicația se închide din eroare, ce ai scris de la ultima ciornă se pierde (5 secunde de lucru, până la un minut la documentele mari). Acum scrie întâi o ciornă de urgență, verificată, lângă cea bună, pe care n-o atinge; la pornire o oferă pe ea prima | `CrashReport.kt`, `Drafts.kt`, `ui/DocEditorScreen.kt` | reparată, în probă (PR „nu se închide cât scrii”) |
 | b12 | După Enter într-o celulă de tabel, paragraful nou nu se desena: cursorul dispărea și nu mai aveai unde scrie până nu atingeai iar textul. Veche, probabil și în `main` | `ui/editor/DocumentView.kt` | reparată, în probă (PR „nu se închide cât scrii”) |
+| b13 | Mesajele din document apăreau în spatele tastaturii, deci „Nu am putut salva” nu se vedea cât scrii. Veche, găsită la PR C pe telefonul virtual | `ui/DocEditorScreen.kt` | reparată, în probă (PR C) |
 
 Mărunte, reproduse, fără text pierdut: (a) un rând nou din fișierul Word rupe paragraful în două la prima modificare (`core/DocxDocument.kt`, test cu `@Ignore("mărunt a")`); (b) un titlu unit cu un paragraf obișnuit arată pe ecran altfel decât după redeschidere. Din citirea codului: (c) o imagine dintr-un tabel aflat într-o notă e căutată în locul greșit, deci nu se vede sau se vede alta (`ui/editor/DocumentView.kt`, `pdf/DocSnapshot.kt`).
+
+Copiile de siguranță, după PR C:
+- orice scriere în afara aplicației („Salvează”, „Salvează ca…”, PDF, „Salvează copia”, „Restaurează”) trece prin același loc (`SafeSave.overwrite`), care păstrează întâi ce era în fișier;
+- **PDF-urile au sertarul lor**, separat de Word: ultimele 3 versiuni ale fiecărui PDF, cel mult 100 MB împreună. Un PDF nu poate scoate niciodată o copie Word. Word rămâne ca înainte: 10 de fiecare document, 300 MB. Împreună, cel mult 400 MB; cea mai nouă copie rămâne oricum, și dacă e ea singură mai mare;
+- „Restaurează” scrie direct doar unde aplicația mai are acces la fișier (cele din Recente). La celelalte, după ce repornești aplicația, întreabă, iar calea bună e „Salvează ca…”.
 
 Ciorna la documentele mari, măsurată la PR B pe telefonul virtual (101 pagini, 150 de note, 25 de poze, 13,6 MB):
 - pregătirea ține ecranul pe loc 69 ms, iar scrierea durează 1,5 secunde, în fundal;

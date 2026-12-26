@@ -28,6 +28,7 @@ LONG = "Cerere pentru aprobarea lucrarilor din gradina cartierului varianta fina
 PDF = "Factura.pdf"
 GONE = "Lista plante.docx"
 HEAVY = "Lucrare lunga.docx"
+FILLER = "/data/local/tmp/umplutura"
 
 out_dir = "capturi"
 lang = "ro"
@@ -297,6 +298,57 @@ def written():
 def draft_log():
     """Ce spune aplicația despre fiecare ciornă scrisă."""
     return re.findall(r"ciornă: .*", sh("logcat -d -s Documente"))
+
+
+def save_over(name):
+    """În selectorul de salvare: alege fișierul care există deja și confirmă că scrii peste el."""
+    pick(name)
+    tap(next((n for n in screen() if n.text.upper() == "SAVE"), "SAVE"))
+    time.sleep(1)
+    yes = next((n for n in screen() if n.text.upper() == "OK"), None)
+    assert yes, f"telefonul nu întreabă dacă scrii peste „{name}”: {visible()}"
+    tap(yes)
+
+
+def kept_copies():
+    """Copiile de siguranță din aplicație: [(numele fișierului copiei, conținutul)], cele mai noi primele."""
+    folder = f"/data/data/{PKG}/files/copii_de_siguranta"
+    names = [n for n in sh(f"su 0 ls -t {folder}").split() if n.endswith((".docx", ".pdf"))]
+    return [(n, adb("exec-out", f"su 0 cat {folder}/{n}", binary=True)) for n in names]
+
+
+def until(what, ok, seconds=40):
+    end = time.time() + seconds
+    while not ok():
+        assert time.time() < end, f"{what}; pe ecran: {visible()}; jurnal: {sh('logcat -d -v brief -s Documente')[-1500:]}"
+        time.sleep(1)
+
+
+def words(data):
+    """Textul unui document Word; gol dacă fișierul e scris doar pe jumătate."""
+    try:
+        return re.sub("<[^>]+>", "", zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode("utf-8"))
+    except (zipfile.BadZipFile, KeyError):
+        return ""
+
+
+def room():
+    """Câți MB mai sunt liberi pe telefon."""
+    return int(sh("df -k /data").strip().splitlines()[-1].split()[3]) // 1024
+
+
+def fill(leave):
+    """Umple memoria până rămân [leave] MB. Când vede că nu mai e loc, telefonul golește memoria temporară a aplicațiilor: umplem din nou."""
+    calm, tries = 0, 0
+    while calm < 8:
+        extra = room() - leave
+        if extra > 1:
+            assert tries < 30, f"nu pot umple memoria: mai sunt liberi {room()} MB"
+            sh(f"su 0 fallocate -l {extra}M {FILLER}-{time.time():.0f}", timeout=300)
+            calm, tries = 0, tries + 1
+        else:
+            calm += 1
+        time.sleep(1.5)
 
 
 def look(**kw):
@@ -655,6 +707,133 @@ def main():
             got = "\n".join("".join(re.findall(r"<w:t(?: [^>]*)?>([^<]*)</w:t>", p)) for p in xml.split("</w:p>"))
             at = got.index("INCEPUT") + len("INCEPUT")
             assert got[at:at + len(text)] == text, f"lipsesc litere sau s-au mutat:\n{text!r}\n{got[at:at + len(text) + 20]!r}"
+
+    @step("salvează ca peste un document existent: versiunea lui rămâne în copii")
+    def _():
+        name, parts = "Alt document.docx", probe_docs.unzip(probe_docs.docx())
+        parts["word/document.xml"] = parts["word/document.xml"].replace(b"Primul paragraf", b"Versiunea VECHE")
+        old = probe_docs.pack(parts)
+        push(name, old)
+        scan()
+        try:
+            home()
+            open_file(DOC)
+            write("ușor de atins", "PESTEALT")
+            tap(t("editor.more"))
+            tap(t("editor.saveAs"))
+            save_over(name)
+            until("nu s-a scris peste document", lambda: "PESTEALT" in words(pull(name)))
+            assert "VECHE" not in words(pull(name)), "a rămas ceva din versiunea veche"
+            kept = [d for _, d in kept_copies()]
+            assert old in kept, f"versiunea veche nu e în copii ({len(kept)} copii)"
+            assert "PESTEALT" not in words(pull(DOC)), "s-a schimbat și originalul"
+        finally:
+            sh(f"rm '{DOWNLOADS}/{name}'")
+            scan()
+
+    @step("PDF peste un PDF existent, apoi restaurează versiunea veche")
+    def _():
+        name, old = "Alt PDF.pdf", probe_docs.pdf(3)
+        push(name, old)
+        scan()
+        try:
+            home()
+            open_file(DOC)
+            wait("ușor de atins", 40, exact=False)
+            tap(t("editor.more"))
+            tap(t("editor.exportPdf"))
+            save_over(name)
+            until("PDF-ul nu s-a scris", lambda: pull(name) != old and b"%%EOF" in pull(name)[-64:])
+            copy, data = kept_copies()[0]
+            assert copy.endswith(".pdf") and data == old, f"cea mai nouă copie e {copy}, {len(data)} octeți"
+            time.sleep(5)
+            back()
+            wait(t("home.newDocument"))
+            tap(t("home.backups"))
+            wait(name)
+            shot("copie-pdf")
+            row = wait(name)
+            dots = [n for n in screen() if n.desc == t("home.options")]
+            tap(min((n for n in dots if n.center[1] >= row.box[1]), key=lambda n: n.center[1] - row.box[1]))
+            tap(t("backups.restore"))
+            wait(t("backups.restoreTitle"))
+            tap([n for n in screen() if n.text == t("backups.restore")][-1])
+            until("PDF-ul vechi nu s-a întors", lambda: pull(name) == old)
+        finally:
+            sh(f"rm '{DOWNLOADS}/{name}'")
+            scan()
+
+    @step("documentul e șters cât scrii în el")
+    def _():
+        name = "Sters intre timp.docx"
+        push(name, probe_docs.docx())
+        scan()
+        try:
+            home()
+            open_file(name)
+            write("ușor de atins", "NUSEPIERDE")
+            bar = wait(t("toolbar.done"))  # bara de scris, lipită de tastatură
+            sh(f"rm '{DOWNLOADS}/{name}'")
+            scan()
+            tap(t("common.save"))
+            tap(t("editor.overwrite"))
+            said = wait(t("editor.cannotWriteOriginal"), 30)
+            assert said.box[3] <= bar.box[3], f"mesajul e în spatele tastaturii: {said.box}, bara de deasupra ei: {bar.box}"
+            shot("sters-intre-timp")
+            wait("NUSEPIERDE", exact=False)
+            tap(t("common.save"))
+            time.sleep(2)
+            tap(next((n for n in screen() if n.text.upper() == "SAVE"), "SAVE"))
+            until("nu s-a salvat în locul nou", lambda: name in sh("ls " + DOWNLOADS) and "NUSEPIERDE" in words(pull(name)))
+        finally:
+            sh(f"rm '{DOWNLOADS}/{name}'")
+            scan()
+
+    @step("memoria telefonului se umple cât scrii")
+    def _():
+        data = probe_docs.long_docx()
+        size, typed = len(data) / 1e6, "MEMORIEPLINA"
+        try:
+            with borrowed(HEAVY, data):
+                write("ușor de atins", typed)
+                time.sleep(20)  # se scrie ciorna
+                # Întâi loc cât pentru documentul pregătit, dar nu și pentru copia de siguranță. Dacă telefonul mai
+                # eliberează ceva între timp și salvarea reușește, scriem încă o literă și lăsăm și mai puțin loc.
+                for leave in (1.5, 0.9, 0.3):
+                    fill(round(size * leave))
+                    free, end, wrote = room(), time.time() + 90, False
+                    tap(t("common.save"))
+                    tap(t("editor.overwrite"))
+                    while not (said := find("nu mai e loc pe telefon", exact=False)):
+                        wrote = pull(HEAVY) != data
+                        if wrote:
+                            break
+                        assert time.time() < end, f"nici n-a salvat, nici n-a spus de ce; liberi {room()} MB; {visible()}"
+                    print(f"   documentul are {size:.1f} MB, liberi {free} MB: " + ("a salvat" if wrote else said.text[:200]))
+                    if not wrote:
+                        break
+                    until("salvarea nu s-a terminat", lambda: typed in words(pull(HEAVY)))
+                    assert data in [d for _, d in kept_copies()], "a salvat fără copie de siguranță"
+                    time.sleep(3)
+                    data = pull(HEAVY)
+                    typed += "X"
+                    sh("input text X")
+                    wait(typed, exact=False)
+                    time.sleep(20)
+                assert not wrote, "memoria nu s-a umplut"
+                shot("memorie-plina")
+                asked = find(t("backups.cannotKeepTitle"))
+                assert pull(HEAVY) == data, "documentul s-a schimbat, deși nu era loc"
+                sh(f"su 0 rm -f {FILLER}*")
+                if asked:
+                    tap(t("common.discard"))
+                wait(typed, exact=False)
+                tap(t("common.save"))
+                tap(t("editor.overwrite"))
+                until("nu s-a salvat nici după ce s-a făcut loc", lambda: typed in words(pull(HEAVY)), 90)
+                assert data in [d for _, d in kept_copies()], "versiunea veche nu e în copii"
+        finally:
+            sh(f"su 0 rm -f {FILLER}*")
 
     @step("se închide din eroare: ciorna de urgență")
     def _():

@@ -26,8 +26,9 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - salvare rapidă în același fișier, **verificată**: documentul se scrie întâi în aplicație și se
   verifică, apoi se copiază peste fișier și se citește înapoi; dacă nu iese identic, se pune la loc
   versiunea de dinainte;
-- **copii de siguranță**: înainte de fiecare suprascriere se păstrează versiunea de dinainte
-  (ultimele 10 pentru fiecare document); ecranul „Copii de siguranță” (pe ecranul principal,
+- **copii de siguranță**: înainte să scrie peste un fișier, oricum ai ajuns la el („Salvează”, „Salvează ca…”, PDF,
+  restaurare), aplicația păstrează versiunea de dinainte (ultimele 10 pentru fiecare document Word, ultimele 3 pentru
+  fiecare PDF; PDF-urile au loc separat și nu scot copiile Word); ecranul „Copii de siguranță” (pe ecranul principal,
   lângă Recente) le arată și le poți deschide, salva ca fișier nou, restaura sau șterge;
   le poți ordona pe documente, după dată sau după mărime;
 - Recente: ordonate după ultima deschidere, nume (A–Z / Z–A), tip sau locație, cu filtru

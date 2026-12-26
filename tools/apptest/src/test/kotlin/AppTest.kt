@@ -83,6 +83,8 @@ class Remote(context: Context, val uri: Uri, @Volatile var data: ByteArray) {
     /** Scrierea pare reușită, dar în fișier ajung doar atâția octeți. */
     var silentCut: (Int) -> Int? = { null }
     var openError: (Int) -> Exception? = { null }
+    /** Imediat ce fișierul s-a deschis pentru scriere (și s-a golit). */
+    var onWrite: (Int) -> Unit = {}
 
     init {
         val resolver = Shadows.shadowOf(context.contentResolver)
@@ -94,6 +96,7 @@ class Remote(context: Context, val uri: Uri, @Volatile var data: ByteArray) {
             val n = ++writes
             openError(n)?.let { throw RuntimeException(it) }
             data = ByteArray(0)
+            onWrite(n)
             object : OutputStream() {
                 val got = ByteArrayOutputStream()
                 override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)

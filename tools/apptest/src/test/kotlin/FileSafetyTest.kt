@@ -133,13 +133,21 @@ class FileSafetyTest : AppTest() {
         assertArrayEquals("originalul nu se atinge", before, p.data)
     }
 
-    @Ignore("problema 10")
     @Test fun `prima scriere iese taiata, a doua nu se mai poate deschide`() {
         val a = docx("A.docx", "Documentul A", weight = 200_000); val before = a.data
         a.silentCut = { n -> if (n == 1) 50_000 else null }; a.openError = { n -> if (n == 2) FileNotFoundException("offline") else null }
         start(a, "Documentul A"); type("Documentul A", "MUNCA "); tapIcon(S.common.save); tap(S.editor.overwrite)
         waitFor("a doua încercare") { a.writes >= 2 }; settle(4000)
         assertTrue("fișierul a rămas tăiat", a.data.contentEquals(before) || opens(a.data))
+    }
+
+    @Test fun `dupa scriere nu se mai lasa citit - nu spune Salvat, versiunea veche ramane in copii`() {
+        val a = docx("A.docx", "Documentul A", weight = 200_000); val before = a.data
+        a.silentCut = { 50_000 }; a.onWrite = { a.canRead = false }
+        start(a, "Documentul A"); type("Documentul A", "MUNCA "); tapIcon(S.common.save); tap(S.editor.overwrite)
+        waitText(S.errors.saveCheck(SafeSave.Failure.NOT_RESTORED))
+        assertTrue(shown(S.common.unsavedState) && shown("MUNCA"))
+        assertTrue("versiunea veche nu mai e nicăieri", copies().any { it.file.readBytes().contentEquals(before) })
     }
 
     @Ignore("problema 11")

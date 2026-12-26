@@ -2,6 +2,7 @@ package com.editordocs.app
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -15,7 +16,7 @@ import java.security.MessageDigest
  * fișier, nu la folderul lui), așa că facem cel mai sigur lucru posibil:
  * 1. scriem tot într-un fișier temporar din aplicație și îl verificăm;
  * 2. abia apoi îl copiem peste destinație și îl citim înapoi, ca să vedem că e identic;
- * 3. dacă nu e, mai încercăm o dată, iar dacă tot nu merge punem la loc versiunea de dinainte
+ * 3. dacă nu e, mai încercăm o dată, iar dacă tot nu merge sau apare orice eroare, punem la loc versiunea de dinainte
  *    (copia de siguranță făcută chiar înainte de scriere).
  */
 object SafeSave {
@@ -56,62 +57,80 @@ object SafeSave {
     }
 
     /**
-     * Copiază [src] peste [target], apoi verifică. [previous] = versiunea de dinainte, pusă la loc
-     * dacă scrierea s-a întrerupt la jumătate sau fișierul n-a ieșit identic.
+     * Copiază [src] peste [target], apoi verifică. [previous] = versiunea de dinainte. Din clipa în care fișierul s-a deschis
+     * pentru scriere, el poate fi deja golit: orice eroare de atunci încolo pune la loc [previous].
+     * Dacă nu se deschide deloc (ex. fără permisiune), eroarea trece mai departe neschimbată: nu s-a scris nimic.
      */
     fun replace(context: Context, src: File, target: Uri, previous: File?) {
         val want = digest(src)
+        // Unele locuri nu lasă fișierul să fie citit; acolo n-avem cum verifica și credem scrierea pe cuvânt.
+        // Dacă însă se putea citi și după scriere nu se mai poate, ceva nu e în regulă.
+        val readable = canRead(context, target)
+        var began = false
+        var cause: Throwable? = null
         try {
-            for (attempt in 0 until 2) {
-                copyInto(context, src, target)
-                // Unele locații (ex. Drive) termină scrierea cu o mică întârziere: mai citim de câteva ori.
-                for (wait in longArrayOf(0, 400, 1200)) {
-                    if (wait > 0) Thread.sleep(wait)
-                    if (readBackMatches(context, target, want)) return
-                }
+            repeat(2) { if (write(context, src, want, target, mustRead = readable) { began = true }) return }
+        } catch (e: Throwable) {
+            val emptied = previous != null && look(context, target, EMPTY) == Look.SAME // golit chiar de deschiderea nereușită
+            if (!began && !emptied) throw e
+            cause = e
+        }
+        throw SaveException(
+            when {
+                previous == null -> Failure.NEW_FILE_BAD
+                putBack(context, previous, target) -> Failure.RESTORED
+                else -> Failure.NOT_RESTORED
+            },
+            cause,
+        )
+    }
+
+    /** Pune la loc versiunea de dinainte; mai încearcă, pentru că fișierul poate fi doar o clipă de negăsit. true = e sigur la loc. */
+    private fun putBack(context: Context, previous: File, target: Uri): Boolean {
+        for (wait in PAUSES) {
+            if (wait > 0) SystemClock.sleep(wait)
+            try {
+                if (write(context, previous, digest(previous), target, mustRead = true) {}) return true
+            } catch (_: Exception) {
             }
-        } catch (e: PartialWrite) {
-            fail(context, target, previous, e.cause)
         }
-        fail(context, target, previous, null)
+        return false
     }
 
-    private fun fail(context: Context, target: Uri, previous: File?, cause: Throwable?): Nothing {
-        if (previous == null) throw SaveException(Failure.NEW_FILE_BAD, cause)
-        val restored = try {
-            copyInto(context, previous, target)
-            readBackMatches(context, target, digest(previous))
-        } catch (_: Exception) {
-            false
+    /** Scrie [src] în [target] și citește înapoi. true = a ieșit identic (sau nu se poate citi și nici nu trebuia: [mustRead] = false). */
+    private fun write(context: Context, src: File, want: Digest, target: Uri, mustRead: Boolean, began: () -> Unit): Boolean {
+        copyInto(context, src, target, began)
+        // Unele locații (ex. Drive) termină scrierea cu o mică întârziere: mai citim de câteva ori.
+        for (wait in PAUSES) {
+            if (wait > 0) SystemClock.sleep(wait)
+            when (look(context, target, want)) {
+                Look.SAME -> return true
+                Look.UNREADABLE -> if (!mustRead) return true
+                Look.DIFFERENT -> {}
+            }
         }
-        throw SaveException(if (restored) Failure.RESTORED else Failure.NOT_RESTORED, cause)
+        return false
     }
 
-    /** Scrierea a început, dar s-a oprit la jumătate (ex. memorie plină): fișierul poate fi stricat. */
-    private class PartialWrite(cause: Throwable) : Exception(cause)
+    private val PAUSES = longArrayOf(0, 400, 1200)
 
     /**
      * Scrie conținutul lui [src] în [target], de la zero. Încercăm întâi modul care trunchiază sigur
      * fișierul și ne lasă să forțăm scrierea pe disc; unele aplicații (ex. Drive) acceptă doar modul simplu.
-     * Dacă fișierul nu se poate deschide deloc (ex. fără permisiune), eroarea trece mai departe neschimbată:
-     * atunci nu s-a scris nimic.
+     * [began] se cheamă imediat ce s-a deschis: de atunci fișierul nu mai e cel de dinainte.
      */
-    private fun copyInto(context: Context, src: File, target: Uri) {
-        val resolver = context.contentResolver
+    private fun copyInto(context: Context, src: File, target: Uri, began: () -> Unit) {
         val pfd = try {
-            resolver.openFileDescriptor(target, "rwt")
+            context.contentResolver.openFileDescriptor(target, "rwt")
         } catch (_: Exception) {
             null
         }
         if (pfd != null) {
+            began()
             pfd.use {
                 FileOutputStream(it.fileDescriptor).use { out ->
-                    try {
-                        src.inputStream().use { input -> input.copyTo(out, 64 * 1024) }
-                        out.flush()
-                    } catch (e: Exception) {
-                        throw PartialWrite(e)
-                    }
+                    src.inputStream().use { input -> input.copyTo(out, 64 * 1024) }
+                    out.flush()
                     try {
                         out.fd.sync()
                     } catch (_: Exception) {
@@ -122,27 +141,32 @@ object SafeSave {
             return
         }
         val out = FileUtils.openOut(context, target)
-        try {
-            out.use { o -> src.inputStream().use { input -> input.copyTo(o, 64 * 1024) } }
-        } catch (e: Exception) {
-            throw PartialWrite(e)
-        }
+        began()
+        out.use { o -> src.inputStream().use { input -> input.copyTo(o, 64 * 1024) } }
     }
 
-    /**
-     * Citim fișierul înapoi și comparăm. Dacă nu-l putem citi deloc (unele locații nu permit),
-     * nu putem verifica și acceptăm scrierea, ca înainte.
-     */
-    private fun readBackMatches(context: Context, target: Uri, want: Digest): Boolean {
-        val got = try {
-            context.contentResolver.openInputStream(target)?.use { digest(it) } ?: return true
-        } catch (_: Exception) {
-            return true
+    private enum class Look { SAME, DIFFERENT, UNREADABLE }
+
+    /** E în [target] exact [want]? */
+    private fun look(context: Context, target: Uri, want: Digest): Look = try {
+        when (context.contentResolver.openInputStream(target)?.use { digest(it) }) {
+            null -> Look.UNREADABLE
+            want -> Look.SAME
+            else -> Look.DIFFERENT
         }
-        return got == want
+    } catch (_: Exception) {
+        Look.UNREADABLE
+    }
+
+    private fun canRead(context: Context, target: Uri): Boolean = try {
+        context.contentResolver.openInputStream(target)?.use { it.read(); true } ?: false
+    } catch (_: Exception) {
+        false
     }
 
     data class Digest(val size: Long, val sha256: String)
+
+    private val EMPTY = digest(ByteArray(0).inputStream())
 
     fun digest(file: File): Digest = file.inputStream().use { digest(it) }
 

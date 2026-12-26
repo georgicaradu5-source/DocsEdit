@@ -219,7 +219,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 
 Dacă un test pică, nu se publică versiunea.
 
-**A5 – test pe emulator în CI.**
+**A5 – test pe emulator în CI.** Varianta mică e în probă (PR 3): fluxul „Ecrane pe telefon virtual” (`.github/workflows/ecrane.yml`, `tools/emulator/`), separat de construire, pe Android 15. Rămâne pentru varianta mare: și pe Android 8, și capturile pentru Play.
 - Un telefon Android virtual rulează aplicația la fiecare versiune: o pornește, deschide un document, editează, salvează, exportă PDF, schimbă limba.
 - Face **capturi de ecran automate** (RO și EN, temă luminoasă și întunecată), atașate la build. Ele devin capturile pentru Play (E6) și îți arată UI-ul fără să instalezi.
 
@@ -357,7 +357,7 @@ Planul se scrie în `docs/arhitectura-selectie.md`, înainte de cod.
 | D5 | **Șabloane**: cerere, declarație pe proprie răspundere, ofertă, deviz, contract simplu, proces-verbal | M | ☐ |
 
 **D6 – mărimea și detaliile fișierului.**
-- Mărimea fiecărui fișier în Recente și în Copii de siguranță.
+- Mărimea fiecărui fișier în Recente și în Copii de siguranță. În probă, împreună cu reparațiile ecranului principal (fișierele care nu se deschid rămân în listă, „Anulează” după „Scoate din listă”, numele lungi tăiate la mijloc, fără panoul social până există conturile).
 - Ecranul „Detalii fișier”: toate metadatele documentului (titlu, autor, ultima persoană care l-a modificat, date, cuvinte-cheie, companie, aplicație, timp de editare, proprietăți proprii).
 - Se pot edita și rămân exact cum le-ai salvat: aplicația nu le mai schimbă la salvările următoare.
 - Se deschide din meniu, nu la fiecare salvare; la „Salvează ca” poate avea un buton opțional.

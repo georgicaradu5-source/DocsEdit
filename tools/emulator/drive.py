@@ -26,6 +26,7 @@ DOC = "Raport gradina.docx"
 LONG = "Cerere pentru aprobarea lucrarilor din gradina cartierului varianta finala corectata 3.docx"
 PDF = "Factura.pdf"
 GONE = "Lista plante.docx"
+HEAVY = "Lucrare lunga.docx"
 
 out_dir = "capturi"
 lang = "ro"
@@ -278,6 +279,16 @@ def borrowed(name, data):
         scan()
 
 
+def written():
+    """Câți octeți a scris aplicația pe disc de când a pornit (telefonul virtual ne lasă să întrebăm)."""
+    return int(re.search(r"write_bytes: (\d+)", sh(f"su 0 cat /proc/$(pidof {PKG})/io")).group(1))
+
+
+def draft_log():
+    """Ce spune aplicația despre fiecare ciornă scrisă."""
+    return re.findall(r"ciornă: .*", sh("logcat -d -s Documente"))
+
+
 def look(**kw):
     """Cum arată telefonul: temă, mărimea textului, lățimea în dp."""
     if "dark" in kw:
@@ -528,6 +539,38 @@ def main():
         shot("ciorna")
         tap(t("main.recover"))
         wait("CIORNA", 40, exact=False)
+
+    @step("scrie un minut fără pauză într-un document lung")
+    def _():
+        data = probe_docs.long_docx()
+        with borrowed(HEAVY, data):
+            write("ușor de atins", "INCEPUT")
+            time.sleep(8)  # se termină prima așezare în pagini
+            sh("logcat -c")
+            sh(f"dumpsys gfxinfo {PKG} reset")
+            pid, before, start = sh(f"pidof {PKG}").strip(), written(), time.time()
+            count = int(sh('n=0; end=$(($(date +%s)+60)); while [ $(date +%s) -lt $end ]; do n=$((n+1)); input text "w$n%s"; done; echo $n', timeout=120).split()[-1])
+            spent, drafts = time.time() - start, draft_log()
+            print(f"   document de {len(data) / 1e6:.1f} MB; {count} cuvinte în {spent:.0f} s; {len(drafts)} ciorne")
+            for d in drafts:
+                print("     " + d)
+            print(f"   scris pe disc: {(written() - before) / 1e6 / spent * 60:.1f} MB pe minut")
+            frames = sh(f"dumpsys gfxinfo {PKG}")
+            print("   " + "; ".join(re.findall(r"(?:Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile|Number Slow UI thread): .*", frames)[:7]))
+            print("   " + "".join(re.findall(r"HISTOGRAM: .*", frames)[:1]))
+            shot("document-lung")
+            assert sh(f"pidof {PKG}").strip() == pid, "aplicația s-a închis"
+            assert drafts, "nicio ciornă într-un minut de scris"
+            # La ieșirea din aplicație, ciorna ia tot, oricât de rar s-ar scrie altfel.
+            sh("input keyevent KEYCODE_HOME")
+            time.sleep(6)
+            sh(f"am kill {PKG}")
+            time.sleep(1)
+            start_app()
+            tap(t("main.recover"))
+            wait("INCEPUT", 60, exact=False)
+            assert find(f"w{count} ", exact=False), f"lipsește ultimul cuvânt (w{count}): {visible()}"
+            home()
 
     @step("copii de siguranță")
     def _():

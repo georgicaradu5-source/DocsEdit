@@ -101,9 +101,10 @@ class DraftKeeper(context: Context, private val key: String) {
     /** Numărul scrierii care începe acum (se cere odată cu documentul de scris). */
     @Synchronized fun next(): Int = ++asked
 
-    /** În fundal: scrie ciorna cerută cu numărul [number], dacă mai e nevoie de ea. */
-    fun write(number: Int, job: DocxDocument.SaveJob, uri: Uri?, name: String) {
+    /** În fundal: scrie ciorna cerută cu numărul [number], dacă mai e nevoie de ea. Întoarce câți octeți a scris pe disc. */
+    fun write(number: Int, job: DocxDocument.SaveJob, uri: Uri?, name: String): Long {
         val tmp = Drafts.prepare(context, key, number, job)
+        val bytes = tmp.length()
         synchronized(this) {
             if (number <= done) tmp.delete()
             else {
@@ -111,6 +112,7 @@ class DraftKeeper(context: Context, private val key: String) {
                 done = number
             }
         }
+        return bytes
     }
 
     /** Nu mai e nevoie de ciornă: totul e în fișier sau ai renunțat la modificări. */

@@ -2,6 +2,7 @@ package com.editordocs.app.ui
 
 import com.editordocs.app.i18n.S
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -225,6 +226,7 @@ fun DocEditorScreen(
     fun writeDraft() {
         val ctl = controller ?: return
         if (!ctl.hasUnsavedChanges) return
+        val start = System.nanoTime()
         ctl.commit()
         val target = saveUri
         if (drafted.get() == ctl.doc.revision to target) return
@@ -233,9 +235,12 @@ fun DocEditorScreen(
         val n = name
         val content = job.revision to target
         drafted.set(content)
+        val prepared = System.nanoTime()
         writingDraft = Drafts.background.launch {
             try {
-                draft.write(number, job, target, n)
+                val bytes = draft.write(number, job, target, n)
+                // Doar cifre, pentru măsurători (tools/emulator): nimic din document.
+                Log.i("Documente", "ciornă: ecran ${(prepared - start) / 1_000_000} ms, scriere ${(System.nanoTime() - prepared) / 1_000_000} ms, ${bytes / 1024} KB")
             } catch (_: Exception) {
                 drafted.compareAndSet(content, null) // mai încercăm la următoarea
             }

@@ -271,10 +271,7 @@ fun DocEditorScreen(
                     withContext(Dispatchers.IO) { Drafts.delete(context, draftKey) }
                     wroteDraft = false
                 }
-                afterSave?.let {
-                    leave(it)
-                    return@launch
-                }
+                if (afterSave != null) return@launch // urmează plecarea (mai jos)
                 // Un fișier nou: poate vrei să-i pui titlul sau autorul.
                 if (isSaveAs) scope.launch {
                     val answer = snackbar.showSnackbar(S.details.savedAs(name), actionLabel = S.details.button, duration = SnackbarDuration.Short)
@@ -382,10 +379,20 @@ fun DocEditorScreen(
     fun save() {
         val target = saveUri
         when {
+            // Se scrie deja; ce ai adăugat între timp se salvează după ea.
+            saveState == SaveState.SAVING -> {}
             target == null -> saveAsLauncher.launch(FileUtils.baseName(name) + ".docx")
             target == uri && !overwriteConfirmed -> askOverwrite = true
             else -> writeTo(target, isSaveAs = false)
         }
+    }
+
+    // Plecarea cerută cu „Salvează”: abia când tot ce ai scris e în fișier. Dacă ai mai scris cât se salva, mai salvăm o dată.
+    LaunchedEffect(saveState) {
+        val next = afterSave
+        if (saveState != SaveState.SAVED || next == null) return@LaunchedEffect
+        saveState = SaveState.IDLE
+        if (controller?.hasUnsavedChanges == true) save() else leave(next)
     }
 
     fun requestClose() {

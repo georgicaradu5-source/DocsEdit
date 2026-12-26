@@ -140,14 +140,40 @@ class UnsavedWorkTest : AppTest() {
         waitFor("salvarea") { a.writes == 1 && "UNU" in a.text }; assertTrue("DOI" in a.text)
     }
 
-    @Ignore("problema 6")
     @Test fun `scriu cat se salveaza, apoi Inapoi si Salveaza`() {
         val a = docx("A.docx", "Documentul A"); start(a, "Documentul A"); type("Documentul A", "UNU ")
         val slow = CountDownLatch(1); a.slowWrite = slow
         tapIcon(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
-        type("Documentul A", "DOI "); backToQuestion(); tap(S.common.save); if (shown(S.editor.overwrite)) tap(S.editor.overwrite)
-        slow.countDown(); settle(5000); Thread.sleep(1500); settle(5000)
+        type("Documentul A", "DOI "); backToQuestion(); tap(S.common.save)
+        slow.countDown(); settle(5000); if (shown(S.editor.overwrite)) tap(S.editor.overwrite); waitFor("ieșirea") { shown(S.home.recents) }
         assertTrue("„Salvează” n-a salvat ce am scris la urmă", "DOI" in a.text)
+    }
+
+    @Test fun `scriu cat se salveaza la iesire - salveaza si restul inainte sa iasa`() {
+        val a = docx("A.docx", "Documentul A"); start(a, "Documentul A"); type("Documentul A", "UNU ")
+        val slow = CountDownLatch(1); a.slowWrite = slow
+        backToQuestion(); tap(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
+        type("Documentul A", "DOI "); slow.countDown(); settle(5000); if (shown(S.editor.overwrite)) tap(S.editor.overwrite)
+        waitFor("ieșirea") { shown(S.home.recents) }; settle(3000)
+        assertTrue("a ieșit fără ultimul text", "DOI" in a.text); assertEquals(0, drafts().size)
+    }
+
+    @Test fun `alt fisier vine cat se salveaza - Salveaza pastreaza tot`() {
+        val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B"); start(a, "Documentul A"); type("Documentul A", "UNU ")
+        val slow = CountDownLatch(1); a.slowWrite = slow
+        tapIcon(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
+        type("Documentul A", "DOI "); openFromOutside(b); waitQuestion(); tap(S.common.save)
+        slow.countDown(); settle(5000); if (shown(S.editor.overwrite)) tap(S.editor.overwrite); waitText("Documentul B"); assertTrue("DOI" in a.text)
+    }
+
+    @Test fun `a doua suprascriere cere si ea voie, iar daca renunt raman in document`() {
+        val a = docx("A.docx", "Documentul A"); start(a, "Documentul A"); type("Documentul A", "UNU ")
+        val slow = CountDownLatch(1); a.slowWrite = slow
+        tapIcon(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
+        type("Documentul A", "DOI "); backToQuestion(); tap(S.common.save)
+        slow.countDown(); settle(5000); waitText(S.editor.overwrite); assertEquals("a scris fără răspunsul meu", 1, a.writes)
+        tap(S.common.cancel); settle(5000)
+        assertTrue(shown("DOI") && shown(S.common.unsavedState)); assertEquals(1, a.writes)
     }
 
     // ---------- Problema 7: desenat în timpul salvării ----------

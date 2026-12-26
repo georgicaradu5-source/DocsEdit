@@ -401,6 +401,12 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         return n
     }
 
+    /** Schimbă detaliile fișierului (titlu, autor…); se pot anula ca orice altă modificare. */
+    fun setProperties(changes: Map<String, String>) {
+        commit()
+        if (doc.setProperties(changes)) bump()
+    }
+
     /** Pune numerele de pagină noi în cuprins; întoarce câte rânduri s-au schimbat. */
     fun applyTocNumbers(updates: List<Pair<ParagraphBlock, String>>): Int {
         commit()

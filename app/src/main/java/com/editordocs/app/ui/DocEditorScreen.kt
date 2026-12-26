@@ -114,6 +114,7 @@ fun DocEditorScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var statsOpen by remember { mutableStateOf(false) }
+    var detailsOpen by remember { mutableStateOf(false) }
     // Înainte de fiecare suprascriere a fișierului original întrebăm, dacă nu ai cerut altfel.
     var overwriteConfirmed by remember { mutableStateOf(false) }
     var dontAskAgain by remember { mutableStateOf(false) }
@@ -259,6 +260,14 @@ fun DocEditorScreen(
                     leave()
                     return@launch
                 }
+                // Un fișier nou: poate vrei să-i pui titlul sau autorul.
+                if (isSaveAs) scope.launch {
+                    val answer = snackbar.showSnackbar(S.details.savedAs(name), actionLabel = S.details.button, duration = SnackbarDuration.Short)
+                    if (answer == SnackbarResult.ActionPerformed) {
+                        controller?.finishEditing()
+                        detailsOpen = true
+                    }
+                }
                 delay(2500)
                 if (saveState == SaveState.SAVED) saveState = SaveState.IDLE
             } catch (e: Throwable) {
@@ -369,6 +378,13 @@ fun DocEditorScreen(
     }
 
     BackHandler { requestClose() }
+
+    // Detaliile fișierului țin tot ecranul; documentul rămâne deschis dedesubt, derulat unde era.
+    if (detailsOpen && c != null) {
+        FileDetailsScreen(c, name, saveUri ?: uri.takeIf { !asCopy }, onClose = { detailsOpen = false })
+        return
+    }
+
     // Cât editezi un paragraf, „Înapoi” doar închide editarea.
     BackHandler(enabled = controller?.active != null) { controller?.deactivate() }
     // Cu căutarea deschisă, „Înapoi” o închide.
@@ -450,6 +466,16 @@ fun DocEditorScreen(
                                     // Paragraful în lucru se închide, ca numărătoarea să fie la zi.
                                     c?.finishEditing()
                                     statsOpen = true
+                                },
+                            )
+                            TipMenuItem(
+                                text = { Text(S.details.title) },
+                                tip = S.details.menuTip,
+                                enabled = c != null,
+                                onClick = {
+                                    menuOpen = false
+                                    c?.finishEditing()
+                                    detailsOpen = true
                                 },
                             )
                             TipMenuItem(

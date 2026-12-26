@@ -354,7 +354,7 @@ Planul se scrie în `docs/arhitectura-selectie.md`, înainte de cod.
 | D2 | **Tabele editabile**: inserare, rânduri și coloane noi sau șterse | L | ☐ |
 | D3 | **Inserare imagini** (din galerie sau cameră), cu mărime și aliniere | M | ☐ |
 | D4 | **Pagină**: margini, orientare, antet și subsol editabile (ex. logo de firmă), numere de pagină | M | ☐ |
-| D6 | **Mărimea și detaliile fișierului** (cerere, 23 dec. 2026) | M | ☐ |
+| D6 | **Mărimea și detaliile fișierului** (cerere, 23 dec. 2026) | M | în probă (mărimea: PR 4; detaliile: PR 6) |
 | D5 | **Șabloane**: cerere, declarație pe proprie răspundere, ofertă, deviz, contract simplu, proces-verbal | M | ☐ |
 
 **D6 – mărimea și detaliile fișierului.**

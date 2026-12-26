@@ -27,10 +27,6 @@ class DocxPackage private constructor(
         parts[name] = bytes
     }
 
-    fun remove(name: String) {
-        parts.remove(name)
-    }
-
     fun putText(name: String, text: String) = put(name, text.toByteArray(Charsets.UTF_8))
 
     fun write(out: OutputStream) {

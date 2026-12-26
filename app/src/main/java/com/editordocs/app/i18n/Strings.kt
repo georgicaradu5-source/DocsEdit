@@ -13,6 +13,7 @@ interface Strings {
     val main: MainStrings
     val home: HomeStrings
     val social: SocialStrings
+    val details: DetailsStrings
     val about: AboutStrings
     val guideTitle: String
     val guide: List<GuideSection>
@@ -66,6 +67,38 @@ interface MainStrings {
     val crashText: String
     val crashCopy: String
     val crashClipLabel: String
+}
+
+interface DetailsStrings {
+    val title: String
+    val menuTip: String
+    /** Pe butonul din mesajul de după „Salvează ca”. */
+    val button: String
+    fun savedAs(name: String): String
+    val done: String
+    val doneTip: String
+    val note: String
+    val fileSection: String
+    val aboutSection: String
+    val historySection: String
+    val companySection: String
+    val customSection: String
+    val showOther: String
+    val hideOther: String
+    val fileName: String
+    val fileSize: String
+    val notSavedYet: String
+    /** Cum se scriu datele (zi, lună, an, oră). */
+    val datePattern: String
+    fun dateHint(example: String): String
+    val numberHint: String
+    val pickDate: String
+    val wrongTitle: String
+    fun wrongText(label: String): String
+    val fix: String
+    val dropChange: String
+    /** Numele pe înțeles al unui detaliu din fișier; numele din fișier dacă nu îl cunoaștem. */
+    fun label(name: String): String
 }
 
 interface HomeStrings {

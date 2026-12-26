@@ -87,6 +87,68 @@ object EnStrings : Strings {
         override val filterEmpty = "No files of this type in Recent."
     }
 
+    override val details = object : DetailsStrings {
+        override val title = "File details"
+        override val menuTip = "The title, author, dates, company and everything else the file remembers about itself. You can change them."
+        override val button = "Details"
+        override fun savedAs(name: String) = "Saved: $name"
+        override val done = "Done"
+        override val doneTip = "Keeps the changes and returns to the document. They reach the file when you save."
+        override val note = "Tap a field to change it. Changes reach the file when you save the document, and they stay exactly like that: the app never alters them."
+        override val fileSection = "The file"
+        override val aboutSection = "About the document"
+        override val historySection = "Dates and people"
+        override val companySection = "Company and app"
+        override val customSection = "Custom properties"
+        override val showOther = "Show the rest (counts, technical data)"
+        override val hideOther = "Hide the rest"
+        override val fileName = "Name"
+        override val fileSize = "Size"
+        override val notSavedYet = "Not saved yet"
+        override val datePattern = "yyyy-MM-dd HH:mm"
+        override fun dateHint(example: String) = "Write the date like this: $example"
+        override val numberHint = "Write just a number."
+        override val pickDate = "Pick the day from a calendar"
+        override val wrongTitle = "A field isn't right"
+        override fun wrongText(label: String) = "Check “$label”."
+        override val fix = "Fix it"
+        override val dropChange = "Leave it as it was"
+        override fun label(name: String) = when (name) {
+            "title" -> "Title"
+            "subject" -> "Subject"
+            "creator" -> "Author"
+            "keywords" -> "Keywords"
+            "category" -> "Category"
+            "description" -> "Description"
+            "contentStatus" -> "Status"
+            "language" -> "Language"
+            "identifier" -> "Identifier"
+            "version" -> "Version"
+            "created" -> "Created on"
+            "modified" -> "Modified on"
+            "lastModifiedBy" -> "Last modified by"
+            "lastPrinted" -> "Printed on"
+            "revision" -> "Revision number"
+            "TotalTime" -> "Editing time (minutes)"
+            "Company" -> "Company"
+            "Manager" -> "Manager"
+            "Application" -> "App it was made in"
+            "AppVersion" -> "App version"
+            "Template" -> "Template"
+            "Pages" -> "Pages"
+            "Words" -> "Words"
+            "Characters" -> "Characters without spaces"
+            "CharactersWithSpaces" -> "Characters with spaces"
+            "Lines" -> "Lines"
+            "Paragraphs" -> "Paragraphs"
+            "DocSecurity" -> "Protection (code)"
+            "TitlesOfParts" -> "Titles of parts"
+            "HeadingPairs" -> "Kinds of parts"
+            "HyperlinkBase" -> "Hyperlink base"
+            else -> name
+        }
+    }
+
     override val social = object : SocialStrings {
         override val website = "Website"
         override val followUs = "Follow us"
@@ -169,7 +231,7 @@ object EnStrings : Strings {
         override fun tocFailed(error: String) = "Couldn't update the table of contents: $error"
         override val saveTip = "Save the document. If it's the original file, I'll ask before overwriting it (or you can save it as a copy)."
         override val more = "More"
-        override val moreTip = "More: Find and replace, Statistics, Save as…, normal zoom, Export as PDF."
+        override val moreTip = "More: Find and replace, Statistics, File details, Save as…, normal zoom, Export as PDF."
         override val findReplace = "Find and replace"
         override val findReplaceTip = "Search for a word or phrase in the whole document (including footnotes and tables) and, if you want, replace it with something else."
         override val updateToc = "Update table of contents"
@@ -526,6 +588,16 @@ object EnStrings : Strings {
                 "• “Include footnotes” adds or removes the footnote text from the count.",
                 "• Standard page = 1,800 characters including spaces (a norm used to compare text lengths).",
                 "• The page count is the app's own and may differ slightly from Word's.",
+            ),
+        ),
+        GuideSection(
+            "File details",
+            listOf(
+                "⋮ → “File details”: the title, author, keywords, dates, who changed it last, company, app and the properties you added in Word.",
+                "• Tap a field to change it. For dates you can pick the day from a calendar.",
+                "• “Done” or “Back” keeps the changes; “Undo” in the editor brings the old ones back.",
+                "• They reach the file when you save the document and stay exactly like that: the app never changes them by itself, not the author and not the dates.",
+                "• After “Save as…” there is also a “Details” button, in case you want to fill something in for the new file.",
             ),
         ),
         GuideSection(

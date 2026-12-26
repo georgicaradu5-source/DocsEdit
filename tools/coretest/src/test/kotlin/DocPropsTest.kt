@@ -70,6 +70,26 @@ class DocPropsTest {
         assertEquals(first.part("docProps/core.xml"), second.part("docProps/core.xml"))
     }
 
+    @Test fun `textul nu se rescrie cand schimbi doar detaliile`() {
+        // Un document.xml scris altfel decât l-am scrie noi: doar o rescriere l-ar schimba.
+        val doc = Sample.open(dir) { it["word/document.xml"] = String(it.getValue("word/document.xml")).replace("<w:body>", "<w:body >").toByteArray() }
+        val text = doc.part("word/document.xml")
+        assertTrue("<w:body >" in text)
+        doc.setProperties(mapOf("CORE:title" to "Titlu"))
+        val job = doc.prepareSave()
+        doc.markSaved(job)
+        assertFalse(doc.hasUnsavedChanges)
+        assertEquals(text, doc.part("word/document.xml"))
+        doc.history.undo()
+        assertTrue(doc.hasUnsavedChanges)
+        assertEquals(text, doc.reopened().part("word/document.xml"))
+        doc.append(doc.para("Sfârșit"), " Nou.")
+        doc.setProperties(mapOf("CORE:title" to "Alt titlu"))
+        val saved = doc.reopened()
+        assertTrue(" Nou." in saved.part("word/document.xml"))
+        assertEquals("Alt titlu", saved.value("CORE:title"))
+    }
+
     @Test fun `ce e la fel nu se rescrie`() {
         val doc = open()
         assertFalse(doc.setProperties(mapOf("CORE:title" to "Planul grădinii & costuri", "CORE:keywords" to "")))
@@ -107,8 +127,7 @@ class DocPropsTest {
         doc.setProperties(mapOf("CORE:title" to "Titlu", "APP:Company" to "Alta"))
         doc.history.undo()
         assertEquals(app, doc.part("docProps/app.xml"))
-        assertFalse("docProps/core.xml" in doc.pkg.names)
-        assertFalse("core.xml" in doc.part("_rels/.rels"))
+        assertTrue(doc.reopened().properties().none { it.part == PropPart.CORE && it.value.isNotEmpty() })
         doc.history.redo()
         assertEquals("Titlu", doc.reopened().value("CORE:title"))
     }
@@ -151,6 +170,14 @@ class DocPropsTest {
         assertEquals("", f.raw(d, " "))
         for (bad in listOf("31.02.2026 10:00", "1.12.2026 25:00", "ieri", "2026-12-01")) assertNull(f.raw(d, bad), bad)
         assertEquals("2026-12-01T10:15:00Z", PropFormat(ZoneId.of("Europe/Bucharest"), "yyyy-MM-dd HH:mm").raw(d, "2026-12-1 12:15"))
+    }
+
+    @Test fun `alta zi pastreaza ora`() {
+        val f = PropFormat(ZoneId.of("Europe/Bucharest"), "dd.MM.yyyy HH:mm")
+        assertEquals("05.01.2027 12:15", f.withDay("1.12.2026 12:15", java.time.LocalDate.of(2027, 1, 5)))
+        assertEquals("05.01.2027 00:00", f.withDay("ceva", java.time.LocalDate.of(2027, 1, 5)))
+        assertEquals(java.time.LocalDate.of(2026, 12, 1), f.day("1.12.2026 12:15"))
+        assertNotNull(f.raw(DocProp(PropPart.CORE, "created", PropKind.DATE, ""), f.example()))
     }
 
     @Test fun `numerele se verifica`() {

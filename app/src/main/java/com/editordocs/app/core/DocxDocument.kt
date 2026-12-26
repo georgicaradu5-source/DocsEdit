@@ -65,6 +65,10 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
 
     val hasUnsavedChanges get() = revision != savedRevision
 
+    /** Câte din [revision] și din [savedRevision] sunt schimbări doar în detaliile fișierului. */
+    private var detailsRevision = 0
+    private var savedDetailsRevision = 0
+
     val history = History()
 
     private var labels: Map<ParagraphBlock, String> = emptyMap()
@@ -192,13 +196,17 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     fun setProperties(changes: Map<String, String>): Boolean {
         val before = DocProps.write(pkg, changes)
         if (before.isEmpty()) return false
-        val after = before.keys.associateWith { pkg.bytes(it) }
-        fun restore(parts: Map<String, ByteArray?>) {
-            for ((name, bytes) in parts) if (bytes != null) pkg.put(name, bytes) else pkg.remove(name)
+        val after = before.keys.associateWith { pkg.bytes(it)!! }
+        fun changed() {
             revision++
+            detailsRevision++
+        }
+        fun restore(parts: Map<String, ByteArray>) {
+            for ((name, bytes) in parts) pkg.put(name, bytes)
+            changed()
         }
         history.record(History.Entry(undo = { restore(before) }, redo = { restore(after) }, focus = { null }))
-        revision++
+        changed()
         return true
     }
 
@@ -1436,20 +1444,22 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         flushAll()
         val parts = LinkedHashMap<String, ByteArray>()
         pkg.names.forEach { parts[it] = pkg.bytes(it)!! }
-        if (documentModified || revision != savedRevision) parts[documentPath] = Xml.serialize(document).toByteArray(Charsets.UTF_8)
+        // Dacă s-au schimbat doar detaliile fișierului, textul rămâne în fișier octet cu octet.
+        if (documentModified || revision - detailsRevision != savedRevision - savedDetailsRevision) parts[documentPath] = Xml.serialize(document).toByteArray(Charsets.UTF_8)
         if (footnotesModified) footnotesPath?.let { path -> footnotesDoc?.let { parts[path] = Xml.serialize(it).toByteArray(Charsets.UTF_8) } }
         if (numberingModified) numberingPath?.let { path -> numbering.doc?.let { parts[path] = Xml.serialize(it).toByteArray(Charsets.UTF_8) } }
         if (stylesModified) stylesPath?.let { path -> stylesDoc?.let { parts[path] = Xml.serialize(it).toByteArray(Charsets.UTF_8) } }
         // Păstrăm în pachet versiunile noi, ca salvările următoare să pornească de la ele.
         parts.forEach { (k, v) -> pkg.put(k, v) }
-        return SaveJob(DocxPackage.fromParts(parts), revision)
+        return SaveJob(DocxPackage.fromParts(parts), revision, detailsRevision)
     }
 
     fun markSaved(job: SaveJob) {
         savedRevision = job.revision
+        savedDetailsRevision = job.detailsRevision
     }
 
-    class SaveJob(private val snapshot: DocxPackage, val revision: Int) {
+    class SaveJob(private val snapshot: DocxPackage, val revision: Int, internal val detailsRevision: Int) {
         fun writeTo(out: OutputStream) = snapshot.write(out)
 
         /** Verifică fișierul [file] scris cu [writeTo]: arhivă întreagă, aceleași părți, aceiași octeți. */

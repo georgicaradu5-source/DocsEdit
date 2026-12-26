@@ -5,6 +5,7 @@ import org.jsoup.nodes.Element
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -135,10 +136,11 @@ object DocProps {
 
     /**
      * Scrie valorile noi ([changes]: cheia detaliului -> valoarea, ca în fișier). Se ating doar elementele schimbate.
-     * Întoarce ce părți ale arhivei s-au schimbat și cum erau înainte (null = nu existau).
+     * Întoarce ce părți ale arhivei s-au schimbat și cum erau înainte. O parte adăugată acum rămâne în arhivă
+     * și după „Anulează”, dar goală: legăturile ei pot fi amestecate cu altele puse între timp (o poză, o notă).
      */
-    internal fun write(pkg: DocxPackage, changes: Map<String, String>): Map<String, ByteArray?> {
-        val before = LinkedHashMap<String, ByteArray?>()
+    internal fun write(pkg: DocxPackage, changes: Map<String, String>): Map<String, ByteArray> {
+        val before = LinkedHashMap<String, ByteArray>()
         val now = read(pkg).associateBy { it.key }
         for (part in PropPart.entries) {
             val mine = changes.mapNotNull { (key, v) -> now[key]?.takeIf { it.part == part && it.kind != PropKind.READ_ONLY }?.to(clean(v)) }
@@ -146,14 +148,11 @@ object DocProps {
             if (mine.isEmpty()) continue
             val old = path(pkg, part)
             val target = old ?: part.path
-            fun keep(name: String) { if (name !in before) before[name] = pkg.bytes(name) }
-            keep(target)
+            before[target] = pkg.bytes(target) ?: (HEAD + part.empty).toByteArray()
             val root = old?.let { root(pkg, it) } ?: Xml.parse(HEAD + part.empty).children().first()!!
             for ((p, v) in mine) set(root, p, v)
             pkg.putText(target, Xml.serialize(root.ownerDocument()!!))
             if (old == null) {
-                keep(ROOT_RELS)
-                keep(DocxPackage.CONTENT_TYPES)
                 pkg.addRelationship("", part.relType, target)
                 pkg.addContentTypeOverride(target, part.contentType)
             }
@@ -162,7 +161,6 @@ object DocProps {
     }
 
     private const val HEAD = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
-    private val ROOT_RELS = DocxPackage.relsPathOf("")
 
     private fun set(root: Element, p: DocProp, value: String) {
         if (p.part == PropPart.CUSTOM) {
@@ -267,9 +265,21 @@ class PropFormat(private val zone: ZoneId, datePattern: String) {
         }
     }
 
-    private fun date(t: String): String? = try {
-        LocalDateTime.parse(if (':' in t) t else "$t 0:00", typed).atZone(zone).withZoneSameInstant(ZoneOffset.UTC)
-            .truncatedTo(ChronoUnit.SECONDS).format(DateTimeFormatter.ISO_INSTANT)
+    /** O dată scrisă cum trebuie, ca exemplu. */
+    fun example(): String = shown.format(LocalDateTime.of(2026, 12, 26, 14, 30))
+
+    /** Ziua din [text], dacă e o dată bună. */
+    fun day(text: String): LocalDate? = local(text)?.toLocalDate()
+
+    /** Aceeași oră ca în [text] (sau 00:00), dar în ziua [day]. */
+    fun withDay(text: String, day: LocalDate): String = shown.format(day.atTime(local(text)?.toLocalTime() ?: LocalTime.MIDNIGHT))
+
+    private fun date(t: String): String? =
+        local(t)?.atZone(zone)?.withZoneSameInstant(ZoneOffset.UTC)?.truncatedTo(ChronoUnit.SECONDS)?.format(DateTimeFormatter.ISO_INSTANT)
+
+    private fun local(text: String): LocalDateTime? = try {
+        val t = text.trim()
+        LocalDateTime.parse(if (':' in t) t else "$t 0:00", typed)
     } catch (_: DateTimeException) {
         null
     }

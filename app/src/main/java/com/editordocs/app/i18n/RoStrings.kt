@@ -87,6 +87,68 @@ object RoStrings : Strings {
         override val filterEmpty = "Niciun fișier de acest tip în Recente."
     }
 
+    override val details = object : DetailsStrings {
+        override val title = "Detalii fișier"
+        override val menuTip = "Titlul, autorul, datele, firma și tot ce mai ține minte fișierul despre el. Le poți schimba."
+        override val button = "Detalii"
+        override fun savedAs(name: String) = "Salvat: $name"
+        override val done = "Gata"
+        override val doneTip = "Păstrează schimbările și întoarce-te la document. Ajung în fișier când salvezi."
+        override val note = "Atinge un câmp ca să-l schimbi. Schimbările ajung în fișier când salvezi documentul și rămân exact așa: aplicația nu le mai modifică."
+        override val fileSection = "Fișierul"
+        override val aboutSection = "Despre document"
+        override val historySection = "Date și persoane"
+        override val companySection = "Firmă și aplicație"
+        override val customSection = "Proprietăți proprii"
+        override val showOther = "Arată și restul (numărători, date tehnice)"
+        override val hideOther = "Ascunde restul"
+        override val fileName = "Nume"
+        override val fileSize = "Mărime"
+        override val notSavedYet = "Încă nesalvat"
+        override val datePattern = "dd.MM.yyyy HH:mm"
+        override fun dateHint(example: String) = "Scrie data așa: $example"
+        override val numberHint = "Scrie doar un număr."
+        override val pickDate = "Alege ziua din calendar"
+        override val wrongTitle = "Un câmp nu e scris bine"
+        override fun wrongText(label: String) = "Verifică „$label”."
+        override val fix = "Corectez"
+        override val dropChange = "Las cum era"
+        override fun label(name: String) = when (name) {
+            "title" -> "Titlu"
+            "subject" -> "Subiect"
+            "creator" -> "Autor"
+            "keywords" -> "Cuvinte-cheie"
+            "category" -> "Categorie"
+            "description" -> "Descriere"
+            "contentStatus" -> "Stare"
+            "language" -> "Limbă"
+            "identifier" -> "Identificator"
+            "version" -> "Versiune"
+            "created" -> "Creat la"
+            "modified" -> "Modificat la"
+            "lastModifiedBy" -> "Modificat ultima dată de"
+            "lastPrinted" -> "Tipărit la"
+            "revision" -> "Numărul reviziei"
+            "TotalTime" -> "Timp de editare (minute)"
+            "Company" -> "Firmă"
+            "Manager" -> "Manager"
+            "Application" -> "Aplicația în care a fost făcut"
+            "AppVersion" -> "Versiunea aplicației"
+            "Template" -> "Șablon"
+            "Pages" -> "Pagini"
+            "Words" -> "Cuvinte"
+            "Characters" -> "Caractere fără spații"
+            "CharactersWithSpaces" -> "Caractere cu spații"
+            "Lines" -> "Rânduri"
+            "Paragraphs" -> "Paragrafe"
+            "DocSecurity" -> "Protecție (cod)"
+            "TitlesOfParts" -> "Titlurile părților"
+            "HeadingPairs" -> "Felul părților"
+            "HyperlinkBase" -> "Baza legăturilor"
+            else -> name
+        }
+    }
+
     override val social = object : SocialStrings {
         override val website = "Site"
         override val followUs = "Urmărește-ne"
@@ -173,7 +235,7 @@ object RoStrings : Strings {
         override fun tocFailed(error: String) = "Nu am putut actualiza cuprinsul: $error"
         override val saveTip = "Salvează documentul. Dacă e fișierul original, te întreb înainte să-l suprascriu (sau îl poți salva ca altă copie)."
         override val more = "Mai multe"
-        override val moreTip = "Mai multe: Caută și înlocuiește, Statistici, Salvează ca…, zoom normal, Exportă ca PDF."
+        override val moreTip = "Mai multe: Caută și înlocuiește, Statistici, Detalii fișier, Salvează ca…, zoom normal, Exportă ca PDF."
         override val findReplace = "Caută și înlocuiește"
         override val findReplaceTip = "Caută un cuvânt sau o expresie în tot documentul (inclusiv în note și tabele) și, dacă vrei, o înlocuiești cu altceva."
         override val updateToc = "Actualizează cuprinsul"
@@ -534,6 +596,16 @@ object RoStrings : Strings {
                 "• „Include notele de subsol” adaugă sau scoate textul notelor din numărătoare.",
                 "• Pagină standard = 1.800 de caractere cu spații (normă folosită ca să compari lungimea textelor).",
                 "• Numărul de pagini e cel din aplicație și poate diferi puțin de cel din Word.",
+            ),
+        ),
+        GuideSection(
+            "Detalii fișier",
+            listOf(
+                "⋮ → „Detalii fișier”: titlul, autorul, cuvintele-cheie, datele, cine l-a modificat ultima dată, firma, aplicația și proprietățile puse de tine în Word.",
+                "• Atinge un câmp ca să-l schimbi. La date poți alege ziua din calendar.",
+                "• „Gata” sau „Înapoi” păstrează schimbările; „Anulează” din editor le aduce înapoi.",
+                "• Ajung în fișier când salvezi documentul și rămân exact așa: aplicația nu le modifică singură, nici autorul, nici datele.",
+                "• După „Salvează ca…” apare și un buton „Detalii”, dacă vrei să completezi ceva la fișierul nou.",
             ),
         ),
         GuideSection(

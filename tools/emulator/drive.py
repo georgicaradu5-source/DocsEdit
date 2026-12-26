@@ -307,6 +307,28 @@ def main():
                 assert after.read(part) == before.read(part), f"s-a schimbat {part}"
         shot("salvat")
 
+    @step("detalii fișier")
+    def _():
+        before = zipfile.ZipFile(io.BytesIO(pull(DOC)))
+        tap(t("editor.more"))
+        tap(t("details.title"))
+        wait("Ana Exemplu")
+        shot("detalii")
+        tap("Grădina din cartier")
+        sh("input keyevent KEYCODE_MOVE_END")
+        sh("input text X9")
+        wait("Grădina din cartierX9")
+        shot("detalii-scris")
+        tap(t("details.done"))
+        wait(t("common.unsavedState"))
+        tap(t("common.save"))
+        wait(t("common.savedState"), 30)
+        after = zipfile.ZipFile(io.BytesIO(pull(DOC)))
+        assert "<dc:title>Grădina din cartierX9</dc:title>" in after.read("docProps/core.xml").decode("utf-8"), "titlul nou nu e în fișier"
+        for part in before.namelist():
+            if part != "docProps/core.xml":
+                assert after.read(part) == before.read(part), f"s-a schimbat {part}"
+
     @step("exportă PDF")
     def _():
         tap(t("editor.more"))

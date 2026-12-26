@@ -71,6 +71,8 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     private var watchJob: Job? = null
     private var commitJob: Job? = null
     private var pendingEdits by mutableStateOf(false)
+    /** Documentul are deja ce ai scris (l-a luat ciorna), dar ecranul nu s-a refăcut încă. */
+    private var unshown = false
     private var ignoreChanges = false
     /** Textul din editor la ultima verificare (fără caracterul de la început). */
     private var lastText = ""
@@ -81,6 +83,7 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     var notice by mutableStateOf<EditNotice?>(null)
 
     fun bump() {
+        unshown = false
         doc.takeNotice()?.let { notice = it }
         revision++
     }
@@ -193,24 +196,30 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     /** Trimite documentului ce s-a scris în editor; de aici, „Anulează” ia separat ce mai scrii. */
     fun commit() {
         commitJob?.cancel()
-        sendEdits()
+        if (sendEdits() || unshown) bump()
         doc.history.close()
     }
 
-    /** La fel, dar pentru ciornă: scrisul continuă, iar „Anulează” îl ia tot, ca și cum ciorna nu s-ar fi scris. */
-    fun commitForDraft() = doc.history.leaveOpen { sendEdits() }
+    /**
+     * La fel, dar pentru ciornă: scrisul continuă, iar „Anulează” îl ia tot, ca și cum ciorna nu s-ar fi scris.
+     * Nici ecranul nu se reface acum, ci la prima pauză: o literă venită exact cât se așază lista la loc închidea aplicația.
+     */
+    fun commitForDraft() {
+        doc.history.leaveOpen { if (sendEdits()) unshown = true }
+    }
 
-    private fun sendEdits() {
-        val p = active ?: return
-        val st = editor ?: return
-        if (!pendingEdits) return
+    /** Întoarce dacă documentul s-a schimbat. */
+    private fun sendEdits(): Boolean {
+        val p = active ?: return false
+        val st = editor ?: return false
+        if (!pendingEdits) return false
         val (text, styles) = readEditor(st)
         val result = doc.applyEdit(
             p, text.replace("\n", ""), styles.filterIndexed { i, _ -> text[i] != '\n' },
             caret = if ('\n' in text) -1 else caretOf(st),
         )
         pendingEdits = false
-        if (result.isNotEmpty()) bump()
+        return result.isNotEmpty()
     }
 
     private fun onEnter() {

@@ -104,6 +104,7 @@ import java.util.Locale
 private val WordBlue = Color(0xFF2B579A)
 private val PdfRed = Color(0xFFC62828)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     onNewDocument: () -> Unit,
@@ -246,15 +247,16 @@ fun HomeScreen(
                 }
             }
             item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 20.dp, bottom = 0.dp),
+                // Cu text foarte mare, „Copii de siguranță” trece pe rândul următor.
+                FlowRow(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
                 ) {
                     Text(
                         S.home.recents,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
                     Tip(S.home.backupsTip) {
                         TextButton(onClick = onBackups) {

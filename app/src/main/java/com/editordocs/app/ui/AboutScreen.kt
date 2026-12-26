@@ -1,5 +1,6 @@
 package com.editordocs.app.ui
 
+import androidx.compose.ui.text.style.TextOverflow
 import com.editordocs.app.i18n.S
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -90,7 +91,7 @@ fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(S.about.title) },
+                title = { Text(S.about.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     Tip(S.common.backTip) { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = S.common.back) } }
                 },

@@ -1,5 +1,6 @@
 package com.editordocs.app
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.editordocs.app.i18n.S
 import com.editordocs.app.i18n.I18n
 import android.content.Intent
@@ -59,6 +60,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) incoming.value = intent?.data
         setContent {
+            // Când telefonul trece singur pe tema întunecată (sau înapoi), ora și bateria de sus trebuie să-și schimbe și ele culoarea.
+            val dark = isSystemInDarkTheme()
+            LaunchedEffect(dark) { enableEdgeToEdge() }
             AppTheme {
                 App(incoming)
                 CrashReportDialog()

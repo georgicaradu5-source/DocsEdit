@@ -165,7 +165,7 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(S.backups.title) },
+                title = { Text(S.backups.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     Tip(S.common.backTip) {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = S.common.back) }

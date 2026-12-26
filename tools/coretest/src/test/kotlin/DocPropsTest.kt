@@ -142,6 +142,36 @@ class DocPropsTest {
         assertTrue("xmlns:dcterms=" in xml && "xmlns:xsi=" in xml && """<dcterms:modified xsi:type="dcterms:W3CDTF">""" in xml, xml)
     }
 
+    @Test fun `varianta stricta a formatului`() {
+        val ns = "http://purl.oclc.org/ooxml/officeDocument/extendedProperties"
+        val doc = open(app = app.replace("http://schemas.openxmlformats.org/officeDocument/2006/extended-properties", ns))
+        assertEquals("Grădina SRL", doc.value("APP:Company"))
+        doc.setProperties(mapOf("APP:Company" to "Livada SRL", "APP:Manager" to "Ana"))
+        val xml = doc.reopened().part("docProps/app.xml")
+        assertTrue("<Company>Livada SRL</Company>" in xml && "<Manager>Ana</Manager>" in xml && xml.split("<Company>").size == 2, xml)
+    }
+
+    @Test fun `detaliile nelegate in arhiva nu se pierd`() {
+        val doc = Sample.open(dir) { it["docProps/core.xml"] = core.toByteArray() }
+        assertEquals("Ana Exemplu", doc.value("CORE:creator"))
+        doc.setProperties(mapOf("CORE:title" to "Nou"))
+        val saved = doc.reopened()
+        assertEquals(listOf("Nou", "Ana Exemplu"), listOf(saved.value("CORE:title"), saved.value("CORE:creator")))
+        assertTrue("docProps/core.xml" in saved.part("_rels/.rels"))
+        assertEquals(1, saved.part("[Content_Types].xml").split("/docProps/core.xml").size - 1)
+    }
+
+    @Test fun `o legatura spre o parte care lipseste nu se dubleaza`() {
+        val doc = open(app = null, custom = null, core = core).also { it.reopened() }
+        val broken = Sample.open(dir) { it["_rels/.rels"] = doc.part("_rels/.rels").toByteArray() }
+        assertFalse("docProps/core.xml" in broken.pkg.names)
+        broken.setProperties(mapOf("CORE:title" to "Nou"))
+        val saved = broken.reopened()
+        assertEquals("Nou", saved.value("CORE:title"))
+        assertEquals(1, saved.part("_rels/.rels").split("core-properties").size - 1)
+        assertTrue("/docProps/core.xml" in saved.part("[Content_Types].xml"))
+    }
+
     @Test fun `detalii stricate nu impiedica deschiderea`() {
         for (bad in listOf("", "nu e xml", "<cp:coreProperties", "<a><b><c/></b></a>")) {
             val doc = open(bad, bad, bad)

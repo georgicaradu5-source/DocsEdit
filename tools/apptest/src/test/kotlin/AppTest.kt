@@ -2,8 +2,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Rect
+import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -51,6 +53,19 @@ class BlankPage {
     @Implementation fun getWidth() = 595
     @Implementation fun getHeight() = 842
     @Implementation fun render(b: Bitmap, r: Rect?, m: Matrix?, mode: Int) {}
+    @Implementation fun close() {}
+}
+
+/** Nici scrisul PDF-urilor din Android nu există pe calculator: ies tot atâtea pagini, goale. */
+@Implements(PdfDocument::class)
+class BlankWriter {
+    private var pages = 0
+    @Implementation fun __constructor__() {}
+    @Implementation fun startPage(info: PdfDocument.PageInfo): PdfDocument.Page = PdfDocument.Page::class.java
+        .getDeclaredConstructor(Canvas::class.java, PdfDocument.PageInfo::class.java).apply { isAccessible = true }
+        .newInstance(Canvas(Bitmap.createBitmap(info.pageWidth, info.pageHeight, Bitmap.Config.ARGB_8888)), info)
+    @Implementation fun finishPage(page: PdfDocument.Page) { pages++ }
+    @Implementation fun writeTo(out: OutputStream) = PDDocument().use { d -> repeat(pages) { d.addPage(PDPage()) }; out.write(ByteArrayOutputStream().also { d.save(it) }.toByteArray()) }
     @Implementation fun close() {}
 }
 
@@ -109,7 +124,7 @@ fun documentXml(docx: ByteArray): String = ZipInputStream(ByteArrayInputStream(d
 /** Aplicația pornită de-adevăratelea, folosită ca un om: atingi, scrii, apeși Înapoi, primești fișiere din alte aplicații. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "ro-w411dp-h891dp-xhdpi", shadows = [BlankRenderer::class, BlankPage::class])
+@Config(sdk = [35], qualifiers = "ro-w411dp-h891dp-xhdpi", shadows = [BlankRenderer::class, BlankPage::class, BlankWriter::class])
 abstract class AppTest {
     /**
      * Ca pe telefon: ce urmează după o treabă din fundal (salvare, deschidere) rulează tot pe firul ecranului.

@@ -1,5 +1,6 @@
 package com.editordocs.app.ui
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -73,17 +74,16 @@ import com.editordocs.app.i18n.S
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 
 /**
- * Copiile de siguranță făcute înainte de fiecare suprascriere, grupate pe documente.
+ * Copiile de siguranță (Word și PDF) făcute înainte de fiecare suprascriere, grupate pe documente.
  * Fiecare copie se poate deschide, salva ca fișier nou, restaura peste original sau șterge.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> Unit) {
+fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: String) -> Unit) {
     BackHandler { onBack() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -101,16 +101,16 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
     var askDeleteAll by remember { mutableStateOf(false) }
     var toSave by remember { mutableStateOf<Backups.Info?>(null) }
 
-    val saveLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(FileUtils.MIME_DOCX)
-    ) { target ->
+    fun saveCopy(target: Uri?) {
         val info = toSave
         toSave = null
-        if (target == null || info == null) return@rememberLauncherForActivityResult
+        if (target == null || info == null) return
         busy = true
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { SafeSave.replace(context, info.file, target, previous = null) }
+                withContext(Dispatchers.IO) {
+                    Backups.using(info.file) { SafeSave.overwrite(context, info.file, target, FileUtils.displayName(context, target)) }
+                }
                 snackbar.showSnackbar(S.backups.saved(FileUtils.displayName(context, target)))
             } catch (e: Throwable) {
                 snackbar.showSnackbar(S.backups.saveFailed(FileUtils.friendlyError(e)))
@@ -120,6 +120,13 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
         }
     }
 
+    val saveDocxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FileUtils.MIME_DOCX), ::saveCopy)
+    val savePdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF), ::saveCopy)
+
+    /** Numele propus pentru o copie deschisă sau salvată ca fișier nou. */
+    fun nameOf(info: Backups.Info) =
+        S.backups.copyBaseName(FileUtils.baseName(info.name), shortTime(info.time)) + (if (info.isPdf) ".pdf" else ".docx")
+
     fun restore(info: Backups.Info) {
         val uri = info.uri ?: return
         busy = true
@@ -128,10 +135,7 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
                 withContext(Dispatchers.IO) {
                     // Versiunea de acum a documentului devine și ea o copie, ca restaurarea să poată fi anulată.
                     // Dacă lista e plină, ea n-are voie s-o scoată tocmai pe cea pe care o restaurăm.
-                    Backups.using(info.file) {
-                        val previous = Backups.beforeOverwrite(context, uri, info.name, fallback = null)
-                        Backups.using(previous) { SafeSave.replace(context, info.file, uri, previous) }
-                    }
+                    Backups.using(info.file) { SafeSave.overwrite(context, info.file, uri, info.name) }
                 }
                 snackbar.showSnackbar(S.backups.restored(info.name))
             } catch (e: Throwable) {
@@ -144,9 +148,6 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
         }
     }
 
-    fun open(info: Backups.Info) =
-        onOpenCopy(info.file, S.backups.copyBaseName(FileUtils.baseName(info.name), shortTime(info.time)) + ".docx")
-
     var sort by remember { mutableStateOf(ListOrder.backupSort(context)) }
 
     val rowFor: @Composable (Backups.Info, Boolean) -> Unit = { info, showName ->
@@ -154,11 +155,11 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
             info,
             showName = showName,
             enabled = !busy,
-            onOpen = { open(info) },
+            onOpen = { onOpenCopy(info, nameOf(info)) },
             onRestore = { toRestore = info },
             onSaveAs = {
                 toSave = info
-                saveLauncher.launch(S.backups.copyBaseName(FileUtils.baseName(info.name), shortTime(info.time)) + ".docx")
+                (if (info.isPdf) savePdfLauncher else saveDocxLauncher).launch(nameOf(info))
             },
             onDelete = { toDelete = info },
         )
@@ -382,10 +383,10 @@ private fun BackupRow(
         Box(
             Modifier
                 .size(40.dp)
-                .background(Color(0xFF2B579A), RoundedCornerShape(10.dp)),
+                .background(if (info.isPdf) PdfRed else WordBlue, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.History, contentDescription = null, tint = Color.White)
+            Icon(Icons.Outlined.History, contentDescription = if (info.isPdf) "PDF" else "Word", tint = Color.White)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

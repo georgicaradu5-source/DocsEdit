@@ -8,4 +8,5 @@ object SafeSave {
 
 object Backups {
     const val PER_DOCUMENT = 5
+    const val PER_PDF = 3
 }

@@ -465,9 +465,9 @@ object EnStrings : Strings {
         override val sortNewest = "Newest first"
         override val sortOldest = "Oldest first"
         override val sortLargest = "Largest first"
-        override val intro = "Before each overwrite of a document, Documénté keeps its previous version here: " +
-            "the last ${com.editordocs.app.Backups.PER_DOCUMENT} for each document. Backups stay inside the app and are deleted along with it."
-        override val empty = "No backups yet. They appear here after you overwrite a document with “Save”."
+        override val intro = "Before writing over a file, Documénté keeps its previous version here: " +
+            "the last ${com.editordocs.app.Backups.PER_DOCUMENT} for each Word document and the last ${com.editordocs.app.Backups.PER_PDF} for each PDF. Backups stay inside the app and are deleted along with it."
+        override val empty = "No backups yet. They appear here after you save over an existing file."
         override fun count(n: Int) = if (n == 1) "1 backup" else "$n backups"
         override val open = "Open"
         override val openTip = "Opens the backup in the editor so you can see what it contains. The original document isn't touched; to keep it, “Save” asks for a new location."
@@ -656,7 +656,7 @@ object EnStrings : Strings {
                 "• 💾 Save writes over the open file. First it asks whether to overwrite the original or save it as a copy.",
                 "• The “Don't ask again for this document” checkbox stops the question until you close the document.",
                 "• ⋮ → “Save as…” creates a new file, with the name and location you choose.",
-                "• Backups: before each overwrite, the app keeps the document's previous version (the last 10 for each document). Find them on the home screen under “Backups”, where you can open, save as a new file, restore or delete them. With ⇅ you sort them by document, by date (newest or oldest first) or by size.",
+                "• Backups: before writing over a file (also with “Save as…” or a PDF, if you choose an existing file), the app keeps its previous version: the last 10 for each Word document and the last 3 for each PDF. PDFs have their own separate space, so they never push out the backups of Word documents. Find them on the home screen under “Backups”, where you can open, save as a new file, restore or delete them. With ⇅ you sort them by document, by date (newest or oldest first) or by size.",
                 "• Verified saving: the document is first written inside the app and checked, then copied over the file, which is read back to make sure it came out identical. If something goes wrong, the previous version is put back and your changes stay in the app.",
                 "• Automatic draft: every few seconds while you type (in large documents, at least once a minute) and when you leave the app, a draft is kept, one for each document. If the phone closes the app before you save, the next time it starts it asks whether you want to recover your changes.",
                 "• At the top, under the name, you see the status: “Unsaved changes”, “Saving…” or “Saved ✓”.",

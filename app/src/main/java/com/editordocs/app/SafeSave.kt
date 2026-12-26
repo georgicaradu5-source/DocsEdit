@@ -46,6 +46,16 @@ object SafeSave {
     }
 
     /**
+     * Scrie [src] în fișierul ales de om. Pe aici trec toate scrierile în afara aplicației: dacă în [target] era ceva,
+     * versiunea aceea devine întâi copie de siguranță, abia apoi se scrie peste ea. [name] = numele lui [target];
+     * [known] = ultima lui versiune știută, folosită dacă nu se poate citi.
+     */
+    fun overwrite(context: Context, src: File, target: Uri, name: String, known: File? = null) {
+        val previous = Backups.beforeOverwrite(context, target, name, known)
+        Backups.using(previous) { replace(context, src, target, previous) }
+    }
+
+    /**
      * Copiază [src] peste [target], apoi verifică. [previous] = versiunea de dinainte, pusă la loc
      * dacă scrierea s-a întrerupt la jumătate sau fișierul n-a ieșit identic.
      */

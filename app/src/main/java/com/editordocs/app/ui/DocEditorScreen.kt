@@ -65,7 +65,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.editordocs.app.DraftKeeper
 import com.editordocs.app.DraftPace
 import com.editordocs.app.Drafts
-import com.editordocs.app.Backups
 import com.editordocs.app.FileUtils
 import com.editordocs.app.SafeSave
 import com.editordocs.app.core.Toc
@@ -313,14 +312,14 @@ fun DocEditorScreen(
                         tmp.delete()
                         throw SafeSave.SaveException(SafeSave.Failure.NOT_TOUCHED, e)
                     }
-                    // 2. Înainte de suprascriere păstrăm versiunea de acum a fișierului (copie de siguranță).
-                    val previous = if (isSaveAs) null else Backups.beforeOverwrite(
-                        context, target, name,
-                        fallback = originalCopy.takeIf { target == uri && !savedOverOriginal },
-                    )
-                    // 3. Copiem peste destinație și verificăm; dacă nu iese, punem la loc versiunea de dinainte.
+                    // 2. Păstrăm versiunea de acum a fișierului (copie de siguranță), copiem peste el și verificăm;
+                    // dacă nu iese, punem la loc versiunea de dinainte. Și la „Salvează ca…” poți alege un fișier care există.
                     try {
-                        SafeSave.replace(context, tmp, target, previous)
+                        SafeSave.overwrite(
+                            context, tmp, target,
+                            name = if (isSaveAs) FileUtils.displayName(context, target) else name,
+                            known = originalCopy.takeIf { target == uri && !savedOverOriginal },
+                        )
                     } finally {
                         tmp.delete()
                     }
@@ -385,7 +384,7 @@ fun DocEditorScreen(
                         val tmp = File(context.cacheDir, "export.pdf")
                         try {
                             SafeSave.writeLocal(tmp) { it.write(bytes) }
-                            SafeSave.replace(context, tmp, target, previous = null)
+                            SafeSave.overwrite(context, tmp, target, FileUtils.displayName(context, target))
                         } finally {
                             tmp.delete()
                         }

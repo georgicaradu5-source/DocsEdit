@@ -6,6 +6,7 @@ import org.junit.Ignore
 import org.junit.Test
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.RandomAccessFile
 
 /** Suprascrierea și restaurarea: documentul vechi nu are voie să dispară. Numerele problemelor sunt cele din ROADMAP.md, „A14”. */
 class FileSafetyTest : AppTest() {
@@ -44,7 +45,6 @@ class FileSafetyTest : AppTest() {
         assertTrue("și versiunea de dinainte trebuie păstrată", copies().any { "Versiunea 10" in documentXml(it.file.readBytes()) })
     }
 
-    @Ignore("problema 4")
     @Test fun `salveaza ca peste un document existent, scrierea cade la jumatate`() {
         val a = docx("A.docx", "Documentul A", weight = 200_000); val old = docx("Contract.docx", "Contractul vechi", weight = 200_000); val before = old.data
         old.failAfter = { 60_000 }
@@ -53,13 +53,75 @@ class FileSafetyTest : AppTest() {
         assertTrue("documentul vechi nu mai e nicăieri", old.data.contentEquals(before) || copies().any { it.file.readBytes().contentEquals(before) })
     }
 
-    @Ignore("problema 4")
     @Test fun `PDF-ul salvat peste un PDF existent, scrierea cade la jumatate`() {
         val p = pdf("P.pdf"); val old = pdf("Factura.pdf", pages = 200); val before = old.data
         old.failAfter = { 400 }
         start(p, "Pagina 1"); tapIcon(S.pdf.pen); draw(.4f); tapIcon(S.common.save); choose(old)
         waitFor("încercarea de scriere") { old.writes > 0 }; settle(4000)
         assertTrue("PDF-ul vechi nu mai e nicăieri", old.data.contentEquals(before) || File(context.filesDir, "copii_de_siguranta").walk().any { it.isFile && it.readBytes().contentEquals(before) })
+    }
+
+    @Test fun `exportul PDF peste un PDF existent, scrierea cade la jumatate`() {
+        val a = docx("A.docx", "Documentul A"); val old = pdf("Factura.pdf", pages = 200); val before = old.data
+        old.failAfter = { 400 }
+        start(a, "Documentul A"); tapIcon(S.editor.more); tap(S.editor.exportPdf); waitFor("alegerea locului") { asksForPlace() }; choose(old)
+        waitFor("încercarea de scriere") { old.writes > 0 }; settle(4000)
+        assertArrayEquals(before, copies().single().file.readBytes())
+    }
+
+    @Test fun `Salveaza copia peste un fisier existent - si el ramane in copii`() {
+        val a = docx("A.docx", "Documentul A"); val old = docx("Contract.docx", "Contractul vechi"); val before = old.data; val first = a.data
+        Backups.beforeOverwrite(context, a.uri, "A.docx", null)
+        start(); tap(S.home.backups); waitText("A.docx"); tapIcon(S.home.options); tap(S.backups.saveAs); choose(old)
+        waitText(S.backups.saved("Contract.docx"))
+        assertArrayEquals(first, old.data)
+        assertTrue("contractul vechi nu mai e nicăieri", copies().any { it.name == "Contract.docx" && it.file.readBytes().contentEquals(before) })
+    }
+
+    @Test fun `un fisier nou nu lasa nicio copie`() {
+        val a = docx("A.docx", "Documentul A"); val new = remote("Nou.docx")
+        start(a, "Documentul A"); tapIcon(S.editor.more); tap(S.editor.saveAs); choose(new)
+        waitFor("salvarea") { new.data.isNotEmpty() && "Documentul A" in new.text }; settle(500)
+        assertEquals(0, copies().size)
+    }
+
+    /** O copie veche de [mb] MB, din care pe disc nu se scrie aproape nimic. */
+    private fun bigCopy(i: Int, ext: String, mb: Long) {
+        val folder = File(context.filesDir, "copii_de_siguranta").apply { mkdirs() }
+        RandomAccessFile(File(folder, "copie_veche_$i.$ext"), "rw").use { it.setLength(mb * 1024 * 1024) }
+        File(folder, "copie_veche_$i.json").writeText("""{"name":"Vechi $i.$ext","uri":"content://alta.aplicatie/vechi$i","time":${1000 + i}}""")
+    }
+
+    @Test fun `un PDF mare nu scoate nicio copie Word`() {
+        repeat(29) { bigCopy(it, "docx", 10) } // sertarul Word e aproape plin: 290 din 300 MB
+        repeat(9) { bigCopy(100 + it, "pdf", 10) } // și cel de PDF: 90 din 100 MB
+        val old = remote("Album.pdf", "%PDF-1.4\n".toByteArray() + ByteArray(60 * 1024 * 1024 - 9))
+        val copy = Backups.beforeOverwrite(context, old.uri, "Album.pdf", null)!!
+        assertEquals("au dispărut copii Word", 29, copies().count { !it.isPdf })
+        // Fac loc doar PDF-urile, cele mai vechi primele: 60 MB noi + 4 vechi de câte 10.
+        assertEquals(listOf("Album.pdf") + (108 downTo 105).map { "Vechi $it.pdf" }, copies().filter { it.isPdf }.map { it.name })
+        assertEquals(old.data.size.toLong(), copy.length())
+    }
+
+    @Test fun `un PDF cat tot sertarul ramane in copii, iar Word nu pateste nimic`() {
+        repeat(29) { bigCopy(it, "docx", 10) }; repeat(3) { bigCopy(100 + it, "pdf", 10) }
+        val old = remote("Urias.pdf", "%PDF-1.4\n".toByteArray() + ByteArray(110 * 1024 * 1024))
+        Backups.beforeOverwrite(context, old.uri, "Urias.pdf", null)
+        assertEquals(29, copies().count { !it.isPdf }); assertEquals(listOf("Urias.pdf"), copies().filter { it.isPdf }.map { it.name })
+        // Următorul PDF, oricât de mic, îi ia locul; tot fără să atingă Word.
+        Thread.sleep(5); Backups.beforeOverwrite(context, pdf("Mic.pdf").uri, "Mic.pdf", null)
+        assertEquals(29, copies().count { !it.isPdf }); assertEquals(listOf("Mic.pdf"), copies().filter { it.isPdf }.map { it.name })
+    }
+
+    @Test fun `copia unui PDF se vede in lista, se deschide si se restaureaza`() {
+        val old = pdf("Factura.pdf", pages = 3); val before = old.data
+        for (i in 0..4) { Backups.beforeOverwrite(context, old.uri, "Factura.pdf", null); old.data = pdf("alt$i.pdf", pages = 4 + i).data; Thread.sleep(5) }
+        assertEquals("se păstrează ultimele 3", Backups.PER_PDF, copies().size)
+        val last = copies().first().file.readBytes(); assertFalse(last.contentEquals(before))
+        start(); tap(S.home.backups); waitText("Factura.pdf")
+        tapIcon(S.home.options); tap(S.backups.restore); waitText(S.backups.restoreTitle); tap(S.backups.restore)
+        waitText(S.backups.restored("Factura.pdf")); assertArrayEquals(last, old.data)
+        settle(5000); tapIcon(S.home.options); tap(S.backups.open); waitText("Pagina 1 din")
     }
 
     /** Problema 5, reparată în PR 7. */

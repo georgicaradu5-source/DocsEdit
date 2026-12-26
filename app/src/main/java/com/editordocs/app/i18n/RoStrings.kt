@@ -469,9 +469,9 @@ object RoStrings : Strings {
         override val sortNewest = "Cele mai noi"
         override val sortOldest = "Cele mai vechi"
         override val sortLargest = "Cele mai mari"
-        override val intro = "Înainte de fiecare suprascriere a unui document, Documénté păstrează aici versiunea lui de dinainte: " +
-            "ultimele ${com.editordocs.app.Backups.PER_DOCUMENT} pentru fiecare document. Copiile stau doar în aplicație și se șterg odată cu ea."
-        override val empty = "Nu există încă nicio copie. Apar aici după ce suprascrii un document cu „Salvează”."
+        override val intro = "Înainte să scrie peste un fișier, Documénté păstrează aici versiunea lui de dinainte: " +
+            "ultimele ${com.editordocs.app.Backups.PER_DOCUMENT} pentru fiecare document Word și ultimele ${com.editordocs.app.Backups.PER_PDF} pentru fiecare PDF. Copiile stau doar în aplicație și se șterg odată cu ea."
+        override val empty = "Nu există încă nicio copie. Apar aici după ce salvezi peste un fișier care există."
         override fun count(n: Int) = when {
             n == 1 -> "o copie"
             n % 100 in 1..19 -> "$n copii"
@@ -664,7 +664,7 @@ object RoStrings : Strings {
                 "• 💾 Salvează scrie peste fișierul deschis. Înainte, te întreabă dacă suprascrii originalul sau îl salvezi ca altă copie.",
                 "• Bifa „Nu mai întreba pentru acest document” oprește întrebarea până închizi documentul.",
                 "• ⋮ → „Salvează ca…” creează un fișier nou, cu numele și locul alese de tine.",
-                "• Copii de siguranță: înainte de fiecare suprascriere, aplicația păstrează versiunea de dinainte a documentului (ultimele 10 pentru fiecare document). Le găsești pe ecranul principal, la „Copii de siguranță”, unde le poți deschide, salva ca fișier nou, restaura sau șterge. Cu ⇅ le ordonezi pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime.",
+                "• Copii de siguranță: înainte să scrie peste un fișier (și la „Salvează ca…” sau la un PDF, dacă alegi un fișier care există), aplicația păstrează versiunea lui de dinainte: ultimele 10 pentru fiecare document Word și ultimele 3 pentru fiecare PDF. PDF-urile au locul lor, separat, deci nu scot niciodată copiile documentelor Word. Le găsești pe ecranul principal, la „Copii de siguranță”, unde le poți deschide, salva ca fișier nou, restaura sau șterge. Cu ⇅ le ordonezi pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime.",
                 "• Salvare verificată: documentul se scrie întâi în aplicație și se verifică, abia apoi se copiază peste fișier, care e citit înapoi ca să fie sigur că a ieșit identic. Dacă ceva nu iese bine, versiunea de dinainte e pusă la loc, iar modificările tale rămân în aplicație.",
                 "• Ciornă automată: la câteva secunde cât scrii (la documentele mari, la cel mult un minut) și când pleci din aplicație, se păstrează o ciornă, câte una pentru fiecare document. Dacă telefonul închide aplicația înainte să salvezi, la următoarea pornire te întreabă dacă vrei să recuperezi modificările.",
                 "• Sus, sub nume, vezi starea: „Modificări nesalvate”, „Se salvează…” sau „Salvat ✓”.",

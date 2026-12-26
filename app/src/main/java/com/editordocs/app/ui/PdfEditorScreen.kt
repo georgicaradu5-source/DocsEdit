@@ -197,7 +197,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                     val tmp = File(context.cacheDir, "salvare.pdf")
                     try {
                         SafeSave.writeLocal(tmp) { PdfSaver.save(context, file, snapshot, it) }
-                        SafeSave.replace(context, tmp, target, previous = null)
+                        SafeSave.overwrite(context, tmp, target, FileUtils.displayName(context, target))
                     } finally {
                         tmp.delete()
                     }

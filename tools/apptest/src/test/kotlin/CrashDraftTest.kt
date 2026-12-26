@@ -77,4 +77,14 @@ class CrashDraftTest : AppTest() {
         start(a, "Documentul A"); type("Documentul A", "BUN "); settle(5100); waitFor("ciorna") { drafts().isNotEmpty() }; settle(300)
         crash(); assertEquals("ciorna obișnuită are deja tot", 1, drafts().size)
     }
+
+    @Test fun `documentul recuperat inchide iar aplicatia - nu se aduna ciorne`() {
+        val a = typedWithGoodDraft(); crash()
+        val two = files().filterKeys { it.endsWith(".docx") }.mapValues { it.value.toList() }
+        repeat(2) {
+            start(); tap(S.main.recover); waitText("NOU"); crash()
+            assertEquals("aceleași două ciorne", two, files().filterKeys { it.endsWith(".docx") }.mapValues { it.value.toList() })
+        }
+        assertFalse("NOU" in a.text)
+    }
 }

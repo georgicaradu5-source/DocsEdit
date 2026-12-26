@@ -149,6 +149,8 @@ fun DocEditorScreen(
 
     // Ciorna acestui document; o continuăm pe cea recuperată.
     val draft = remember { DraftKeeper(context, recover?.key ?: Drafts.newKey()) }
+    /** Ce e deja în ciornă: revizia documentului și fișierul de care ține. */
+    val drafted = remember { AtomicReference<Pair<Int, Uri?>?>(null) }
 
     LaunchedEffect(uri) {
         // Avem fișierul întreg în aplicație? Atunci, dacă nu se deschide, putem spune ce e de fapt.
@@ -176,6 +178,8 @@ fun DocEditorScreen(
                     DocxDocument.open(originalCopy, FileUtils.docxLimits())
                 }.also { it.comments } // citite aici, în fundal
             }
+            // Ciorna recuperată are deja tot: fără asta, un document care închide aplicația ar lăsa câte o ciornă la fiecare încercare.
+            if (recover != null) drafted.set(doc.revision to saveUri)
             controller = EditorController(doc, scope)
             if (recover != null) snackbar.showSnackbar(S.editor.draftRecovered)
             // Spunem din capul locului ce are documentul și nu se vede aici.
@@ -216,8 +220,6 @@ fun DocEditorScreen(
         if (c.notice === notice) c.notice = null
     }
 
-    /** Ce e deja în ciornă: revizia documentului și fișierul de care ține. */
-    val drafted = remember { AtomicReference<Pair<Int, Uri?>?>(null) }
     var writingDraft by remember { mutableStateOf<Job?>(null) }
     val draftPace = remember { DraftPace() }
 

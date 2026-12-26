@@ -31,6 +31,8 @@ android {
         all {
             it.maxHeapSize = "2g"
             it.maxParallelForks = 2
+            // Fiecare grupă în procesul ei: pașii de ecran rămași de la una ar opri de tot ecranul celei de după ea.
+            it.setForkEvery(1)
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             // Pauzele (`delay`) merg după ceasul telefonului simulat, nu după cel adevărat.
             it.systemProperty("kotlinx.coroutines.main.delay", "true")

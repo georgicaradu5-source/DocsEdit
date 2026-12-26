@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.os.Looper
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -49,6 +50,9 @@ object CrashReport {
                 )
             } catch (_: Throwable) {
             }
+            // Doar de pe firul ecranului: documentul se schimbă pe el, din altă parte l-am putea prinde pe jumătate.
+            // O singură dată, chiar dacă [install] s-a chemat de mai multe ori (ecranul s-a refăcut).
+            if (thread === Looper.getMainLooper().thread) runCatching { Drafts.rescue?.also { Drafts.rescue = null }?.invoke() }
             previous?.uncaughtException(thread, error)
         }
     }

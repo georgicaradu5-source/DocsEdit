@@ -25,6 +25,15 @@ object Drafts {
     /** Aici se scriu ciornele: o scriere începută se termină și dacă ecranul documentului s-a închis. */
     val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * Ce mai facem dacă aplicația se închide din eroare: documentul deschis își scrie ciorna de urgență (vezi [DraftKeeper.rescue]).
+     * Îl pune ecranul documentului și îl cheamă [CrashReport], pe firul ecranului.
+     */
+    @Volatile var rescue: (() -> Unit)? = null
+
+    /** Ciorna de urgență a ciornei „x” e „x-urgenta”. */
+    internal const val URGENT = "-urgenta"
+
     fun newKey(): String = "ciorna-" + UUID.randomUUID()
 
     private fun dir(context: Context) = File(context.filesDir, "ciorna").apply { mkdirs() }
@@ -85,6 +94,13 @@ object Drafts {
     fun delete(context: Context, key: String) {
         file(context, key).delete()
         meta(context, key).delete()
+    }
+
+    /** Șterge ciorna [key] și pe toate celelalte ale aceluiași document: cea bună și cele de urgență. */
+    fun deleteAll(context: Context, key: String) {
+        val good = key.substringBefore(URGENT)
+        list(context).map { it.key }.filter { it == good || it.startsWith(good + URGENT) }.forEach { delete(context, it) }
+        delete(context, key)
     }
 }
 
@@ -148,6 +164,18 @@ class DraftKeeper(context: Context, private val key: String) {
     /** Nu mai e nevoie de ciornă: totul e în fișier sau ai renunțat la modificări. */
     @Synchronized fun drop() {
         done = asked
-        Drafts.delete(context, key)
+        Drafts.deleteAll(context, key)
+    }
+
+    /**
+     * Aplicația se închide din eroare: scrie o ciornă de urgență, verificată ca oricare alta, lângă cea bună, pe care n-o atinge
+     * (după o eroare, documentul din memorie poate fi și el stricat). La pornire e oferită prima, fiind cea mai nouă.
+     * Așteaptă cel mult câteva secunde, altfel telefonul ar spune că aplicația nu răspunde.
+     */
+    fun rescue(job: DocxDocument.SaveJob, uri: Uri?, name: String) {
+        val urgent = key + Drafts.URGENT
+        val writing = Thread { runCatching { Drafts.put(context, urgent, Drafts.prepare(context, urgent, 0, job), uri, name) } }
+        writing.start()
+        writing.join(4_000)
     }
 }

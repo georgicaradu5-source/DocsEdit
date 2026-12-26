@@ -248,6 +248,19 @@ fun DocEditorScreen(
         return true
     }
 
+    // Dacă aplicația se închide din eroare, mai încercăm o dată să păstrăm ce n-a apucat să intre în ciornă.
+    DisposableEffect(Unit) {
+        val rescue = fun() {
+            val ctl = controller ?: return
+            runCatching { ctl.commitForDraft() } // poate chiar editorul a dat eroarea; atunci rămâne ce are documentul
+            if (!ctl.hasUnsavedChanges) return
+            val good = drafted.get() == ctl.doc.revision to saveUri && writingDraft?.isActive != true
+            if (!good) draft.rescue(ctl.doc.prepareSave(), saveUri, name)
+        }
+        Drafts.rescue = rescue
+        onDispose { if (Drafts.rescue === rescue) Drafts.rescue = null }
+    }
+
     // Ciorna se scrie din când în când ([DraftPace]), și dacă scrii fără pauză...
     LaunchedEffect(c) {
         if (c == null) return@LaunchedEffect

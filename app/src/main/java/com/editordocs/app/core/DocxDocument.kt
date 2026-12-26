@@ -182,6 +182,26 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     fun commentSpots(): Map<ParagraphBlock, List<CommentSpot>> =
         if (comments.isEmpty()) emptyMap() else Comments.spots(listOf(body) + footnotes, comments.keys)
 
+    /** Detaliile fișierului: titlu, autor, date, companie, proprietăți proprii… */
+    fun properties(): List<DocProp> = DocProps.read(pkg)
+
+    /**
+     * Schimbă detalii ale fișierului (cheia -> valoarea, scrisă ca în fișier). În rest aplicația nu le atinge niciodată,
+     * deci rămân cum le-ai salvat. Întoarce false dacă nu s-a schimbat nimic.
+     */
+    fun setProperties(changes: Map<String, String>): Boolean {
+        val before = DocProps.write(pkg, changes)
+        if (before.isEmpty()) return false
+        val after = before.keys.associateWith { pkg.bytes(it) }
+        fun restore(parts: Map<String, ByteArray?>) {
+            for ((name, bytes) in parts) if (bytes != null) pkg.put(name, bytes) else pkg.remove(name)
+            revision++
+        }
+        history.record(History.Entry(undo = { restore(before) }, redo = { restore(after) }, focus = { null }))
+        revision++
+        return true
+    }
+
     /** Câte comentarii are documentul, cu tot cu răspunsuri. */
     fun commentCount(): Int = listOfNotNull(document, footnotesDoc)
         .flatMapTo(HashSet()) { d -> d.getElementsByTag("w:commentReference").map { it.attr("w:id") } }.size

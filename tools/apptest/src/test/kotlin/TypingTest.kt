@@ -1,6 +1,7 @@
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Choreographer
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -15,6 +16,7 @@ import androidx.test.core.app.ActivityScenario
 import com.editordocs.app.MainActivity
 import com.editordocs.app.core.DocxDocument
 import com.editordocs.app.core.ParagraphBlock
+import com.editordocs.app.core.TableBlock
 import com.editordocs.app.i18n.I18n
 import com.editordocs.app.pdf.DocPdfExporter
 import com.editordocs.app.pdf.DocSnapshot
@@ -50,7 +52,10 @@ class TypingTest {
     private fun rootOf(v: View): View? =
         if (v is RootForTest) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { rootOf(g.getChildAt(it)) } }
 
-    private fun paragraphs(doc: DocxDocument) = doc.body.blocks.filterIsInstance<ParagraphBlock>()
+    /** Scriem în prima celulă a primului tabel, nu în textul obișnuit. */
+    private var inCell = false
+    private fun paragraphs(doc: DocxDocument): List<ParagraphBlock> =
+        (if (inCell) doc.body.blocks.filterIsInstance<TableBlock>().first().rows[0].cells[0].content else doc.body).blocks.filterIsInstance<ParagraphBlock>()
     private fun textOf(doc: DocxDocument) = paragraphs(doc).joinToString("\n") { it.content.text }
 
     /** Omul care scrie. [caret] = locul cursorului în [text], unde paragrafele sunt despărțite de „\n”. */
@@ -59,7 +64,7 @@ class TypingTest {
         var text = textOf(doc)
         var caret = 0
         var letters = 0
-        /** Litere scrise cât nu era niciun paragraf în care să se scrie: tastatura nu are cui le da. */
+        /** Litere pe care nu le-a primit niciun câmp. Pe telefon s-ar pierde, chiar dacă aici tastatura le trimite din nou. */
         var nowhere = 0
         private var merged = false
         val done = HashMap<String, Int>()
@@ -125,6 +130,22 @@ class TypingTest {
             endWord()
             onKeyboard({ k, _ -> k.deleteSurroundingText(1, 0) }) { text = text.removeRange(caret - 1, caret); caret-- }
         }
+        /** O tastă adevărată (tastatură cu butoane): ajunge la câmpul care are cursorul în clipa aceea. */
+        fun key(code: Int): Boolean = root.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)).also { root.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code)) }
+        /** Un rând nou și câteva litere, Backspace la începutul lui, apoi litere în rafală, cât încă se unesc paragrafele. */
+        fun joinAndType(keys: Boolean) {
+            enter(); repeat(5) { letter() }; pass(400)
+            endWord()
+            repeat(5) { key(KeyEvent.KEYCODE_DPAD_LEFT); pass(250) }
+            caret -= 5
+            if (keys) { key(KeyEvent.KEYCODE_DEL); text = text.removeRange(caret - 1, caret); caret-- } else backspace()
+            repeat(4) {
+                pass(random.nextLong(0, 40))
+                if (keys) { val l = 'a' + letters % 26; if (!key(KeyEvent.KEYCODE_A + letters % 26)) nowhere++; insert(l.toString()); letters++ } else letter()
+            }
+            merged = true
+            pass(600)
+        }
         /** Cursorul la începutul paragrafului, apoi Backspace: se unește cu cel de dinainte. */
         fun backspaceAtStart() {
             pass(60) // până ajunge degetul acolo, Enterul de dinainte s-a văzut
@@ -141,14 +162,15 @@ class TypingTest {
             endWord()
             val all = paragraphs(doc)
             val now = text.substring(0, caret).count { it == '\n' }
-            val i = (now + random.nextInt(-2, 3)).coerceIn(0, all.lastIndex)
-            val p = all[i]
+            val p = all[(now + random.nextInt(-2, 3)).coerceIn(0, all.lastIndex)]
             val same = c.active === p // atunci doar se mută cursorul
-            val rows = text.split('\n')
-            val at = random.nextInt((if (same) minOf(rows[i].length, p.content.length) else p.content.length) + 1)
+            // Enter sau Backspace de adineauri poate să nu fi ajuns încă în document: atunci rândurile lui sunt altele.
+            if (same && all.size != text.count { it == '\n' } + 1) return
+            val length = if (same) minOf(text.split('\n')[all.indexOf(p)].length, p.content.length) else p.content.length
+            val at = random.nextInt(length + 1)
             c.activate(p, at)
             if (!same) assertEquals("la trecerea în alt paragraf", text, textOf(doc))
-            caret = rows.take(i).sumOf { it.length + 1 } + at
+            caret = text.split('\n').take(paragraphs(doc).indexOf(p)).sumOf { it.length + 1 } + at
             if (same) pass(40)
         }
         fun undo() {
@@ -159,9 +181,10 @@ class TypingTest {
             if (random.nextBoolean()) { c.redo(); assertEquals("Refă nu aduce înapoi tot", before, textOf(doc)) }
             text = textOf(doc)
             pass(40) // până atingi iar textul, ecranul s-a desenat de câteva ori
-            val p = paragraphs(doc)[1]
-            caret = paragraphs(doc)[0].content.length + 1
+            val p = paragraphs(doc).last { it === paragraphs(doc)[0] || it === paragraphs(doc).getOrNull(1) }
+            caret = if (p === paragraphs(doc)[0]) 0 else paragraphs(doc)[0].content.length + 1
             c.activate(p, 0)
+            while (root.onCreateInputConnection(EditorInfo()) == null) step() // tastatura se deschide abia când câmpul are cursorul
         }
         /** Tragi puțin lista cu degetul, în sus sau în jos, chiar cât scrii. */
         fun drag() { list.dispatchRawDelta(random.nextInt(-300, 300).toFloat()) }
@@ -228,6 +251,7 @@ class TypingTest {
             } finally {
                 t.leave()
             }
+            assertEquals("litere pe care nu le-a primit niciun câmp", 0, t.nowhere)
             println("scris: ${t.letters} litere, ${t.nowhere} fără loc; ${t.done}")
         }
     }
@@ -272,6 +296,56 @@ class TypingTest {
     @Test fun `scriu si apas Enter`() = typing(30, 4) { write(1500, "Enter" to ::enter) }
 
     @Test fun `scriu si apas Backspace, si la inceput de paragraf`() = typing(30, 5) { write(1500, "Enter" to ::enter, "Backspace" to ::backspace, "Backspace la început" to ::backspaceAtStart) }
+
+    /** Pe un telefon încet: 10 cadre pe secundă. Câmpul din care se pleacă trebuie să rămână și când sfârșitul documentului e departe. */
+    private fun join(keys: Boolean): Typist.() -> Unit = {
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(100))
+        repeat(25) { joinAndType(keys); check() }
+    }
+    @Test fun `litere in rafala dupa unirea a doua paragrafe - document de 100 de pagini`() = typing(610, 10, join(keys = false))
+    @Test fun `litere in rafala dupa unirea a doua paragrafe - document de 100 de pagini, cu taste`() = typing(610, 11, join(keys = true))
+    private fun table(): DocxDocument {
+        inCell = true
+        val cell = { s: String -> """<w:tc><w:tcPr><w:tcW w:w="4500" w:type="dxa"/></w:tcPr>""" + s + "</w:tc>" }
+        val rows = "<w:tr>" + cell(Sample.p(Sample.run("Unu")) + Sample.p(Sample.run("Doi")) + Sample.p(Sample.run("Trei"))) + cell(Sample.p(Sample.run("Altă celulă"))) + "</w:tr>"
+        val body = Sample.p(Sample.run("Înainte")) + """<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4500"/><w:gridCol w:w="4500"/></w:tblGrid>""" + rows + "</w:tbl>" + Sample.p(Sample.run("După"))
+        return DocxDocument.open(Sample.zip(File(dir.root, "tabel.docx"), Sample.parts().also { it["word/document.xml"] = Sample.documentXml(body).toByteArray() }))
+    }
+    @Test fun `litere in rafala dupa unirea a doua paragrafe - in tabel`() = typing(table(), 12, join(keys = false))
+    @Test fun `litere in rafala dupa unirea a doua paragrafe - in tabel, cu taste`() = typing(table(), 13, join(keys = true))
+    @Test fun `scriu, Enter si Backspace in tabel`() = typing(table(), 14) { write(600, "Enter" to ::enter, "Backspace" to ::backspace, "Backspace la început" to ::backspaceAtStart) }
+
+    /** Cursorul rămâne departe de ecran; paragraful nou de după Enter (sau cel de dinainte, la unire) nu e desenat încă. */
+    @Test fun `trag lista departe, apoi Enter sau Backspace la inceput - document de 100 de pagini`() = typing(610, 15) {
+        repeat(24) { i ->
+            enter(); repeat(3) { letter() }; pass(400)
+            list.dispatchRawDelta(if (i % 4 < 2) 6000f else -6000f); pass(if (i % 3 == 0) 0 else 300)
+            if (i % 2 == 0) enter() else backspaceAtStart()
+            repeat(4) { pass(random.nextLong(0, 40)); letter() }
+            pass(1500)
+            // Fără check(): „commit” ar aduna el literele rămase în urmă. Documentul trebuie să le aibă deja.
+            assertEquals("lipsesc litere sau s-au mutat (pasul $i)", text, textOf(doc))
+            assertTrue("paragraful în care scriu nu e pe ecran (pasul $i)", list.layoutInfo.visibleItemsInfo.any { it.key == c.active!!.id })
+            assertEquals("tastatura e tot la câmpul vechi (pasul $i)", null, c.leaving)
+        }
+    }
+
+    /** Telefon foarte încet: până la cadrul următor încap Backspace, Enter, litere și o atingere. */
+    @Test fun `Backspace la inceput, lipit de Enter, de litere sau de alt paragraf`() = typing(30, 17) {
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(200))
+        repeat(60) { i ->
+            touch(); repeat(3) { letter() }; pass(1200)
+            if (i % 5 < 4) backspaceAtStart()
+            when (i % 5) { 0 -> { enter(); repeat(3) { letter() } }; 1 -> { letter(); enter(); letter() }; 2 -> touch(); 3 -> { letter(); touch(); letter() }; else -> { enter(); touch(); letter() } }
+            pass(1500)
+            assertEquals("lipsesc litere sau s-au mutat (pasul $i)", text, textOf(doc))
+        }
+    }
+
+    /** Enter ajunge înainte să se deseneze paragraful atins. */
+    @Test fun `ating alt paragraf si apas imediat Enter`() = typing(30, 16) {
+        repeat(60) { touch(); enter(); repeat(3) { letter() }; pass(1200); assertEquals("lipsesc litere sau s-au mutat (pasul $it)", text, textOf(doc)) }
+    }
 
     @Test fun `scriu si trec la alt paragraf`() = typing(30, 6) { write(1500, "alt paragraf" to ::touch) }
 

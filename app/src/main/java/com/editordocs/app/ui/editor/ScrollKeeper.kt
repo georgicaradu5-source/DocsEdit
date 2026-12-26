@@ -9,12 +9,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.text.TextLayoutResult
 import com.editordocs.app.core.ParagraphBlock
 import com.mohamedrejeb.richeditor.model.RichTextState
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
 /**
@@ -150,6 +153,17 @@ internal class ScrollKeeper(
     }
 
     // ---------- Cursorul ----------
+
+    /** Paragraful în care scrii a ajuns departe de ecran (ai derulat, apoi ai apăsat Enter): îl aducem, altfel câmpul lui nu se desenează. */
+    suspend fun bringActive() {
+        withFrameNanos { } // întâi se așază lista cu el
+        snapshotFlow { listState.isScrollInProgress }.first { !it }
+        val key = controller.active?.let(::keyFor) ?: return
+        if (listState.layoutInfo.visibleItemsInfo.any { it.key == key }) return
+        listState.scrollToItem(items.indexOfFirst { it.key == key }, -marginPx.toInt())
+        anchor = null
+        record()
+    }
 
     /** Urcă sau coboară lista doar cât să se vadă rândul cu cursorul. */
     suspend fun ensureCaretVisible() {

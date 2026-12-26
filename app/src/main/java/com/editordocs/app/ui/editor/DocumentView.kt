@@ -201,22 +201,26 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
     }
 
     val leaving = controller.leaving
-    val shown = remember(items, leaving) {
+    val shown = remember(items, leaving, controller.active) {
         val gone = leaving?.p?.takeIf { it.container.kind != ContainerKind.CELL && it !in it.container.blocks }
-        if (gone == null) items else items + DocItem.Para(gone, null, null, gone = true)
+        // Chiar după cel în care scrii: lista nu ține ce e departe de ecran, iar literele n-ar mai avea unde ajunge.
+        val at = items.indexOfFirst { it is DocItem.Para && it.p === controller.active }
+        if (gone == null || at < 0) items
+        else items.take(at + 1) + DocItem.Para(gone, null, null, gone = true) + items.drop(at + 1)
     }
 
     // Documentul stă pe loc cât editezi: vezi ScrollKeeper.
     val keeper = remember(controller, listState) { ScrollKeeper(controller, listState) }
     keeper.marginPx = with(LocalDensity.current) { 40.dp.toPx() }
-    SideEffect { keeper.items = items }
+    SideEffect { keeper.items = shown }
     DisposableEffect(keeper) {
         // Înainte ca un paragraf să devină editabil, notăm unde e pe ecran, ca să rămână acolo.
         controller.beforeActivate = { p -> if (keeper.anchor?.fraction == null) keeper.record(p) }
         onDispose { controller.beforeActivate = null }
     }
     // Lista s-a refăcut (modificare, pagini recalculate, mărire): paragraful rămâne unde era.
-    LaunchedEffect(items) { keeper.restore(items) }
+    LaunchedEffect(items) { keeper.restore(shown) }
+    LaunchedEffect(controller.editor) { keeper.bringActive() }
     LaunchedEffect(keeper) {
         // Când tragi cu degetul, tu hotărăști unde stă documentul.
         launch {
@@ -249,7 +253,7 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
     LaunchedEffect(target, rev) {
         if (target == null) return@LaunchedEffect
         keeper.anchor = null
-        val index = items.indexOfFirst { item ->
+        val index = shown.indexOfFirst { item ->
             when (item) {
                 is DocItem.Para -> item.p === target
                 is DocItem.Table -> item.t.rows.any { r -> r.cells.any { c -> c.content.allParagraphs().any { it === target } } }
@@ -776,14 +780,19 @@ private fun TableView(controller: EditorController, t: TableBlock, width: Dp) {
                     Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
                         if (cell.vMerge != "continue") {
                             val blocks = remember(cell, rev) { cell.content.blocks.toList() }
-                            blocks.forEachIndexed { i, b ->
+                            // Unit cu cel de dinainte, dar literele mai ajung o clipă la el; vezi [EditorController.leaving].
+                            val gone = controller.leaving?.p?.takeIf { it.container === cell.content && it !in blocks }
+                            for (b in if (gone == null) blocks else blocks + gone) key(b.id) {
+                                val i = blocks.indexOf(b)
                                 when (b) {
-                                    is ParagraphBlock -> ParagraphView(
-                                        controller, b,
-                                        (blocks.getOrNull(i - 1) as? ParagraphBlock)?.let { controller.doc.paraFormat(it).styleId },
-                                        (blocks.getOrNull(i + 1) as? ParagraphBlock)?.let { controller.doc.paraFormat(it).styleId },
-                                        cellWidth,
-                                    )
+                                    is ParagraphBlock -> Box(if (b === gone) Modifier.unseen() else Modifier) {
+                                        ParagraphView(
+                                            controller, b,
+                                            (blocks.getOrNull(i - 1) as? ParagraphBlock)?.let { controller.doc.paraFormat(it).styleId },
+                                            (blocks.getOrNull(i + 1).takeIf { b !== gone } as? ParagraphBlock)?.let { controller.doc.paraFormat(it).styleId },
+                                            cellWidth,
+                                        )
+                                    }
                                     is TableBlock -> TableView(controller, b, cellWidth)
                                 }
                             }

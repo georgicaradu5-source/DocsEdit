@@ -40,6 +40,9 @@ internal class ScrollKeeper(
 
     var anchor: Anchor? = null
 
+    /** Câmpul de scris, ținut la zi la fiecare așezare a listei. */
+    val sync = EditorSync()
+
     /** Elementele listei la ultima afișare (puse după fiecare compunere). */
     var items: List<DocItem> = emptyList()
 

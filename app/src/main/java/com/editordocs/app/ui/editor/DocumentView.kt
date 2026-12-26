@@ -46,12 +46,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -99,6 +101,7 @@ import com.editordocs.app.core.ContainerKind
 import com.editordocs.app.core.ParaFormat
 import com.editordocs.app.core.ParagraphBlock
 import com.editordocs.app.core.TableBlock
+import com.mohamedrejeb.richeditor.model.RichTextState
 import com.mohamedrejeb.richeditor.ui.BasicRichTextEditor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -112,7 +115,8 @@ private val BreakColor = Color(0xFFB0B4BA)
 
 /** Un rând din lista afișată. */
 internal sealed class DocItem(val key: Any) {
-    class Para(val p: ParagraphBlock, val prevStyle: String?, val nextStyle: String?) : DocItem(p.id)
+    /** [gone]: nu mai e în document (s-a unit cu cel de dinainte), dar mai ține câmpul din care tocmai s-a plecat. */
+    class Para(val p: ParagraphBlock, val prevStyle: String?, val nextStyle: String?, val gone: Boolean = false) : DocItem(p.id)
     class Table(val t: TableBlock) : DocItem(t.id)
     object NotesHeader : DocItem("notes-header")
     /** Linia scurtă de deasupra notelor de subsol ale unei pagini. */
@@ -194,6 +198,12 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
         }
         list.add(DocItem.End)
         list
+    }
+
+    val leaving = controller.leaving
+    val shown = remember(items, leaving) {
+        val gone = leaving?.p?.takeIf { it.container.kind != ContainerKind.CELL && it !in it.container.blocks }
+        if (gone == null) items else items + DocItem.Para(gone, null, null, gone = true)
     }
 
     // Documentul stă pe loc cât editezi: vezi ScrollKeeper.
@@ -289,6 +299,7 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
     LazyColumn(
         state = listState,
         modifier = Modifier
+            .syncBeforeLayout(keeper.sync)
             .fillMaxSize()
             .graphicsLayer {
                 scaleX = pinch
@@ -299,9 +310,9 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
             },
         contentPadding = PaddingValues(vertical = 12.dp),
     ) {
-        items(items, key = { it.key }) { item ->
+        items(shown, key = { it.key }) { item ->
             when (item) {
-                is DocItem.Para -> PageStrip {
+                is DocItem.Para -> PageStrip(if (item.gone) Modifier.unseen() else Modifier) {
                     ParagraphView(controller, item.p, item.prevStyle, item.nextStyle, pageWidth)
                 }
                 is DocItem.Table -> PageStrip {
@@ -348,9 +359,9 @@ fun DocumentView(controller: EditorController, listState: LazyListState, modifie
 
 /** Fâșia albă a „foii”, cu margini laterale. */
 @Composable
-private fun PageStrip(content: @Composable () -> Unit) {
+private fun PageStrip(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .background(PageColor)
@@ -459,7 +470,7 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
     val labelStyle = remember(version, rev, label) { label?.let { doc.listLabelStyle(p) } }
     val isActive = controller.active === p
     val editorState = controller.editor
-    val keeper = LocalScrollKeeper.current
+    val leaving = controller.leaving?.takeIf { it.p === p }
     val content = p.content
     val images = remember(version) { content.info.mapNotNull { it.atom }.distinct().filter { it.kind == AtomKind.IMAGE } }
     val hasPageBreakAtom = remember(version) { content.hasAtom(AtomKind.PAGE_BREAK) }
@@ -495,7 +506,7 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
             // Comentariile puse pe o imagine: nu e text de colorat, deci un buton sub ea.
             val onPicture = controller.commentSpots[p].orEmpty().filter { it.hasNoText(content) }
             if (onPicture.isNotEmpty()) CommentButton { controller.openComments = OpenComments(p, onPicture.first().end, onPicture) }
-            if (!imageOnly || isActive) {
+            if (!imageOnly || isActive || leaving != null) {
                 Row(Modifier.padding(start = left - hanging, end = right)) {
                     if (label != null && labelStyle != null) {
                         Text(
@@ -512,34 +523,55 @@ fun ParagraphView(controller: EditorController, p: ParagraphBlock, prevStyle: St
                         )
                     }
                     Box(Modifier.weight(1f)) {
-                        if (isActive && editorState != null) {
-                            BasicRichTextEditor(
-                                state = editorState,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onGloballyPositioned { keeper?.onEditorPlaced(editorState, it) }
-                                    .focusRequester(controller.focusRequester),
-                                onTextLayout = { keeper?.onEditorLayout(editorState, it) },
-                                textStyle = textStyle,
-                                singleParagraph = true,
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                contentPadding = PaddingValues(0.dp),
-                            )
-                            LaunchedEffect(editorState) {
-                                delay(30)
-                                try {
-                                    controller.focusRequester.requestFocus()
-                                } catch (_: IllegalStateException) {
-                                }
-                            }
-                        } else {
-                            DisplayText(controller, p, textStyle, base, zoom)
+                        // Întâi câmpul din care tocmai s-a plecat (nevăzut), apoi cel în care scrii.
+                        for (st in listOfNotNull(leaving?.st, editorState.takeIf { isActive })) key(st) {
+                            EditorField(controller, st, textStyle, current = st === editorState)
                         }
+                        if (!isActive || editorState == null) DisplayText(controller, p, textStyle, base, zoom)
                     }
                 }
             }
             if (hasPageBreakAtom) PageBreakMark(S.editor.pageBreak)
             Spacer(Modifier.height(twipsToDp(bottom, zoom)))
+        }
+    }
+}
+
+/** Câmpul în care scrii, sau ([current] = false) cel din care tocmai s-a plecat; vezi [EditorController.leaving] și [EditorSync]. */
+@Composable
+private fun EditorField(controller: EditorController, st: RichTextState, textStyle: TextStyle, current: Boolean) {
+    val keeper = LocalScrollKeeper.current
+    val text = keeper?.sync?.track(st)
+    val shown = remember { arrayOfNulls<String>(1) }
+    val onLayout = remember(text, current) {
+        { layout: TextLayoutResult ->
+            shown[0] = layout.layoutInput.text.text
+            if (current) keeper?.onEditorLayout(st, layout)
+        }
+    }
+    val focus = remember { FocusRequester() }
+    Box(if (current) Modifier else Modifier.unseen()) {
+        BasicRichTextEditor(
+            state = st,
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { if (current) keeper?.onEditorPlaced(st, it) }
+                .focusRequester(focus),
+            onTextLayout = onLayout,
+            textStyle = textStyle,
+            singleParagraph = true,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            contentPadding = PaddingValues(0.dp),
+        )
+    }
+    if (current) LaunchedEffect(st) {
+        controller.takeOver(st, shown = { shown[0] }) {
+            try {
+                focus.requestFocus()
+            } catch (_: IllegalStateException) {
+            } catch (_: IllegalArgumentException) {
+                // Încă neașezat pe rânduri, după atâta așteptare: tastatura vine la atingerea următoare.
+            }
         }
     }
 }

@@ -32,6 +32,8 @@ android {
             it.maxHeapSize = "2g"
             it.maxParallelForks = 2
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
+            // Pauzele (`delay`) merg după ceasul telefonului simulat, nu după cel adevărat.
+            it.systemProperty("kotlinx.coroutines.main.delay", "true")
             System.getProperty("robolectric.dependency.repo.url")?.let { url -> it.systemProperty("robolectric.dependency.repo.url", url) }
             it.testLogging {
                 events("passed", "failed", "skipped")

@@ -163,14 +163,19 @@ def home():
     """Înapoi la ecranul principal, orice ar fi pe ecran."""
     sh(f"am force-stop {PKG}")
     start_app()
+    seen = 0
     for _ in range(20):
         nodes = screen()
-        # O ciornă rămasă de la un pas picat: întrebarea acoperă ecranul principal.
-        discard = find(t("main.discardChanges"), nodes=nodes)
-        if discard:
-            tap(discard)
+        # O ciornă sau o eroare rămasă de la un pas picat: întrebarea acoperă ecranul principal.
+        # (Închiderile neașteptate le numără ultimul pas, din jurnalul telefonului.)
+        over = find(t("main.discardChanges"), nodes=nodes) or find(t("main.crashTitle"), nodes=nodes) and find(t("common.close"), nodes=nodes)
+        if over:
+            tap(over)
+            seen = 0
         elif find(TEXTS["ro"]["home.newDocument"], nodes=nodes) or find(TEXTS["en"]["home.newDocument"], nodes=nodes):
-            return
+            seen += 1
+            if seen == 2:  # de două ori la rând: întrebarea poate apărea la o clipă după ecran
+                return
         time.sleep(0.5)
     raise AssertionError(f"nu apare ecranul principal: {visible()}")
 
@@ -187,11 +192,15 @@ def set_lang(code):
 
 def pick(name):
     """Alege fișierul în selectorul telefonului."""
-    for _ in range(4):
+    for i in range(4):
         time.sleep(1.2)
-        n = find(name)
-        if n:
-            return tap(n)
+        for down in range(3 if i else 1):  # întâi ce se vede; apoi și mai jos, sub marginea ecranului
+            if down:
+                sh("input swipe 540 1700 540 900 400")
+                time.sleep(0.8)
+            n = find(name)
+            if n:
+                return tap(n)
         roots = find("Show roots")
         if roots:
             tap(roots)
@@ -605,6 +614,11 @@ def main():
         def press(*what):
             nonlocal text, caret, letters
             codes = []
+            if what[0] == "Backspace":
+                # Cu săgeata, câte un pas pe cadru: telefonul virtual desenează rar, iar tastele căzute în același cadru
+                # pornesc toate de la cursorul de dinainte.
+                keys.append("sleep 0.3")
+                keys.extend(["input keyevent 21; sleep 0.25"] * (caret - text.rindex("\n", 0, caret) - 1))
             for k in what:
                 if k == "litere":
                     for _ in range(random.randint(2, 4)):
@@ -615,10 +629,10 @@ def main():
                     text = text[:caret] + "\n" + text[caret:]
                     codes.append(66)
                     caret += 1
-                else:  # la începutul paragrafului (după caracterul ascuns de acolo), apoi Backspace: se unește cu cel de dinainte
+                else:  # la începutul paragrafului: se unește cu cel de dinainte
                     caret = text.rindex("\n", 0, caret)
                     text = text[:caret] + text[caret + 1:]
-                    codes += [122, 22, 67]
+                    codes.append(67)
             keys.append("input keyevent " + " ".join(map(str, codes)) + f"; sleep {random.choice([0, 0.2, 0.4, 0.6, 0.8, 1.2])}")
 
         for i in range(24):
@@ -656,11 +670,13 @@ def main():
         print("   " + ", ".join(sh(f"su 0 ls /data/data/{PKG}/files/ciorna").split()))
         sh(f"am force-stop {PKG}")
         start_app()
-        wait(t("main.crashTitle"))
+        wait(t("main.recover"), 40)  # întrebarea despre ciornă vine peste fereastra cu eroarea, care rămâne până o închizi
         shot("dupa-eroare")
-        tap(t("common.close"))
         tap(t("main.recover"))
+        wait(t("main.crashTitle"))
+        tap(t("common.close"))
         wait("INAINTENOU", 40, exact=False)
+        shot("ciorna-de-urgenta")
         home()
 
     @step("copii de siguranță")

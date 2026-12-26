@@ -165,7 +165,24 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         else -> null
     }
 
-    /** Câte comentarii are documentul (nu se văd încă în aplicație). */
+    /**
+     * Comentariile, după id (răspunsurile sunt în comentariul lor). Partea din fișier doar se citește, nu se rescrie niciodată;
+     * dacă e stricată, documentul se deschide fără ele.
+     */
+    val comments: Map<String, Comment> by lazy {
+        fun read(type: String) = try {
+            pkg.relatedPart(documentPath, type)?.let { pkg.text(it) }?.let { Xml.parse(it) }
+        } catch (_: Exception) {
+            null
+        }
+        Comments.read(read("/comments"), read("/commentsExtended"))
+    }
+
+    /** Pe ce text stă fiecare comentariu acum. */
+    fun commentSpots(): Map<ParagraphBlock, List<CommentSpot>> =
+        if (comments.isEmpty()) emptyMap() else Comments.spots(listOf(body) + footnotes, comments.keys)
+
+    /** Câte comentarii are documentul, cu tot cu răspunsuri. */
     fun commentCount(): Int = listOfNotNull(document, footnotesDoc)
         .flatMapTo(HashSet()) { d -> d.getElementsByTag("w:commentReference").map { it.attr("w:id") } }.size
 

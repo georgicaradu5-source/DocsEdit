@@ -57,16 +57,11 @@ object SafeSave {
      */
     fun overwrite(context: Context, src: File, target: Uri, name: String, known: File? = null, anyway: Boolean = false) {
         synchronized(turns.computeIfAbsent(target.toString()) { Any() }) {
-            val previous = try {
-                Backups.beforeOverwrite(context, target, name, known)
+            try {
+                Backups.beforeOverwrite(context, target, name, known) { replace(context, src, target, it) }
             } catch (e: NoBackupException) {
                 if (!anyway) throw e
-                return withoutBackup(context, src, target, known?.takeIf { it.exists() })
-            }
-            try {
-                replace(context, src, target, previous)
-            } finally {
-                Backups.release(previous)
+                withoutBackup(context, src, target, known?.takeIf { it.exists() })
             }
         }
     }

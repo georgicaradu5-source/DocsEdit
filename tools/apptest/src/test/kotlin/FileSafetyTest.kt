@@ -32,7 +32,7 @@ class FileSafetyTest : AppTest() {
     @Test fun `restaurez cea mai veche copie cand lista e plina`() {
         val a = docx("Lucrare.docx", "Versiunea 0")
         for (v in 1..Backups.PER_DOCUMENT) { // salvări obișnuite peste același document
-            val previous = Backups.beforeOverwrite(context, a.uri, "Lucrare.docx", null)
+            val previous = Backups.beforeOverwrite(context, a.uri, "Lucrare.docx", null) { it }
             val next = Sample.zip(File(dir.root, "nou.docx"), Sample.parts().also { it["word/document.xml"] = Sample.documentXml(Sample.p(Sample.run("Versiunea $v"))).toByteArray() })
             SafeSave.replace(context, next, a.uri, previous); Thread.sleep(5)
         }
@@ -70,7 +70,7 @@ class FileSafetyTest : AppTest() {
 
     @Test fun `Salveaza copia peste un fisier existent - si el ramane in copii`() {
         val a = docx("A.docx", "Documentul A"); val old = docx("Contract.docx", "Contractul vechi"); val before = old.data; val first = a.data
-        Backups.beforeOverwrite(context, a.uri, "A.docx", null)
+        Backups.beforeOverwrite(context, a.uri, "A.docx", null) { it }
         start(); tap(S.home.backups); waitText("A.docx"); tapIcon(S.home.options); tap(S.backups.saveAs); choose(old)
         waitText(S.backups.saved("Contract.docx"))
         assertArrayEquals(first, old.data)
@@ -95,7 +95,7 @@ class FileSafetyTest : AppTest() {
         repeat(29) { bigCopy(it, "docx", 10) } // sertarul Word e aproape plin: 290 din 300 MB
         repeat(9) { bigCopy(100 + it, "pdf", 10) } // și cel de PDF: 90 din 100 MB
         val old = remote("Album.pdf", "%PDF-1.4\n".toByteArray() + ByteArray(60 * 1024 * 1024 - 9))
-        val copy = Backups.beforeOverwrite(context, old.uri, "Album.pdf", null)!!
+        val copy = Backups.beforeOverwrite(context, old.uri, "Album.pdf", null) { it }!!
         assertEquals("au dispărut copii Word", 29, copies().count { !it.isPdf })
         // Fac loc doar PDF-urile, cele mai vechi primele: 60 MB noi + 4 vechi de câte 10.
         assertEquals(listOf("Album.pdf") + (108 downTo 105).map { "Vechi $it.pdf" }, copies().filter { it.isPdf }.map { it.name })
@@ -105,16 +105,16 @@ class FileSafetyTest : AppTest() {
     @Test fun `un PDF cat tot sertarul ramane in copii, iar Word nu pateste nimic`() {
         repeat(29) { bigCopy(it, "docx", 10) }; repeat(3) { bigCopy(100 + it, "pdf", 10) }
         val old = remote("Urias.pdf", "%PDF-1.4\n".toByteArray() + ByteArray(110 * 1024 * 1024))
-        Backups.beforeOverwrite(context, old.uri, "Urias.pdf", null)
+        Backups.beforeOverwrite(context, old.uri, "Urias.pdf", null) { it }
         assertEquals(29, copies().count { !it.isPdf }); assertEquals(listOf("Urias.pdf"), copies().filter { it.isPdf }.map { it.name })
         // Următorul PDF, oricât de mic, îi ia locul; tot fără să atingă Word.
-        Thread.sleep(5); Backups.beforeOverwrite(context, pdf("Mic.pdf").uri, "Mic.pdf", null)
+        Thread.sleep(5); Backups.beforeOverwrite(context, pdf("Mic.pdf").uri, "Mic.pdf", null) { it }
         assertEquals(29, copies().count { !it.isPdf }); assertEquals(listOf("Mic.pdf"), copies().filter { it.isPdf }.map { it.name })
     }
 
     @Test fun `copia unui PDF se vede in lista, se deschide si se restaureaza`() {
         val old = pdf("Factura.pdf", pages = 3); val before = old.data
-        for (i in 0..4) { Backups.beforeOverwrite(context, old.uri, "Factura.pdf", null); old.data = pdf("alt$i.pdf", pages = 4 + i).data; Thread.sleep(5) }
+        for (i in 0..4) { Backups.beforeOverwrite(context, old.uri, "Factura.pdf", null) { it }; old.data = pdf("alt$i.pdf", pages = 4 + i).data; Thread.sleep(5) }
         assertEquals("se păstrează ultimele 3", Backups.PER_PDF, copies().size)
         val last = copies().first().file.readBytes(); assertFalse(last.contentEquals(before))
         start(); tap(S.home.backups); waitText("Factura.pdf")
@@ -218,7 +218,7 @@ class FileSafetyTest : AppTest() {
     }
 
     @Test fun `restaurarea peste un document care nu se poate citi - intreaba`() {
-        val a = docx("A.docx", "Documentul A"); val first = a.data; Backups.beforeOverwrite(context, a.uri, "A.docx", null)
+        val a = docx("A.docx", "Documentul A"); val first = a.data; Backups.beforeOverwrite(context, a.uri, "A.docx", null) { it }
         a.data = docx("alta.docx", "Versiunea noua").data; val before = a.data; a.canRead = false; val c = remote("C.docx")
         fun restore() { tapIcon(S.home.options); tap(S.backups.restore); waitText(S.backups.restoreTitle); tap(S.backups.restore); waitStopped("A.docx") }
         start(); tap(S.home.backups); waitText("A.docx")

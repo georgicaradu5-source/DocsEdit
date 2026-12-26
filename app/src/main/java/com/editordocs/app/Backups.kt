@@ -94,12 +94,21 @@ object Backups {
     /**
      * Păstrează versiunea de acum a documentului [target], chiar înainte să fie suprascris.
      * O citim din fișier (poate s-a schimbat între timp în altă aplicație); dacă nu se poate citi,
-     * folosim [fallback] (copia făcută la deschidere). Întoarce fișierul copiei, ca salvarea
-     * să-l poată pune la loc dacă scrierea nu iese bine, sau null dacă fișierul e nou și n-are ce păstra.
-     * Copia întoarsă e deja ținută, ca în [using]: nu se șterge până la [release].
-     * Dacă are ce și nu se poate, aruncă [NoBackupException]: atunci nu se scrie nimic fără să întrebăm.
+     * folosim [fallback] (copia făcută la deschidere). [write] primește fișierul copiei, ca să-l poată
+     * pune la loc dacă scrierea nu iese bine, sau null dacă fișierul e nou și n-are ce păstra. Cât scrie, copia nu se șterge.
+     * Dacă are ce păstra și nu se poate, aruncă [NoBackupException]: atunci nu se scrie nimic fără să întrebăm.
      */
-    fun beforeOverwrite(context: Context, target: Uri, name: String, fallback: File?): File? {
+    fun <T> beforeOverwrite(context: Context, target: Uri, name: String, fallback: File?, write: (File?) -> T): T {
+        val copy = holdCurrent(context, target, name, fallback)
+        try {
+            return write(copy)
+        } finally {
+            release(copy)
+        }
+    }
+
+    /** Copia versiunii de acum, deja trecută în [inUse]: între „am găsit-o” și „o folosesc” n-o poate șterge nimeni. */
+    private fun holdCurrent(context: Context, target: Uri, name: String, fallback: File?): File? {
         val folder = dir(context)
         val tmp = Storage.temp(folder, "copie", "tmp")
         try {
@@ -201,7 +210,7 @@ object Backups {
         }
     }
 
-    fun release(copy: File?) {
+    private fun release(copy: File?) {
         synchronized(inUse) { inUse.remove(copy) }
     }
 

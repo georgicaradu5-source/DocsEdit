@@ -456,6 +456,26 @@ def main():
         time.sleep(2)
         shot("document-intunecat-1.3")
 
+    @step("salvează ca, apoi detaliile fișierului nou")
+    def _():
+        home()
+        open_file(DOC)
+        wait("PROBA", 40, exact=False)
+        tap(t("editor.more"))
+        tap(t("editor.saveAs"))
+        time.sleep(2)
+        button = next((n for n in screen() if n.text.upper() == "SAVE"), None)
+        assert button, f"nu găsesc butonul de salvare: {visible()}"
+        tap(button)
+        try:
+            tap(t("details.button"))
+            wait(t("details.title"))
+            wait("(1).docx", exact=False)
+            shot("detalii-dupa-salveaza-ca")
+        finally:
+            sh(f"rm '{DOWNLOADS}/{DOC.replace('.docx', ' (1).docx')}'")
+            scan()
+
     @step("fără închideri neașteptate")
     def _():
         crash = adb("logcat", "-b", "crash", "-d")

@@ -321,6 +321,7 @@ def main():
         tap(t("details.pickDate"))
         time.sleep(1)
         shot("detalii-calendar")
+        assert find("noiembrie 2026", exact=False), f"calendarul nu e în limba aplicației: {visible()}"
         tap(t("common.cancel"))
         for _ in range(2):
             sh("input swipe 500 700 500 2000 400")

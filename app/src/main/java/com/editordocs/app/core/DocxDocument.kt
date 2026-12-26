@@ -1480,10 +1480,24 @@ class FooterTemplate(val lines: List<Pair<String, String>>)
 
 /** Istoricul modificărilor, pentru Anulează / Refă. */
 class History {
-    class Entry(val undo: () -> Unit, val redo: () -> Unit, val focus: () -> ParagraphBlock?)
+    class Entry(undo: () -> Unit, redo: () -> Unit, focus: () -> ParagraphBlock?) {
+        var undo = undo; private set
+        var redo = redo; private set
+        var focus = focus; private set
+
+        /** Operația [next], făcută după aceasta, devine parte din ea: se anulează și se refac împreună. */
+        internal fun join(next: Entry) {
+            val (u, r) = undo to redo
+            undo = { next.undo(); u() }
+            redo = { r(); next.redo() }
+            focus = next.focus
+        }
+    }
 
     private val undoStack = ArrayList<Entry>()
     private val redoStack = ArrayList<Entry>()
+    /** Operația care încă nu s-a terminat: următoarea i se alătură. Vezi [leaveOpen]. */
+    private var open: Entry? = null
 
     /** Ultima operație înregistrată (cea pe care o anulează „Anulează”). */
     val last get() = undoStack.lastOrNull()
@@ -1495,12 +1509,33 @@ class History {
     val canRedo get() = redoStack.isNotEmpty()
 
     fun record(e: Entry) {
-        undoStack.add(e)
+        val unfinished = open?.takeIf { it === last }
+        if (unfinished != null) unfinished.join(e) else undoStack.add(e)
         if (undoStack.size > 200) undoStack.removeAt(0)
         redoStack.clear()
+        open = null
+        recorded = true
+    }
+
+    private var recorded = false
+
+    /**
+     * Ce schimbă [edit] e doar începutul unei operații (scrisul de până la ciornă): ce se înregistrează după ea,
+     * până la [close], i se alătură. Așa „Anulează” face același lucru ca și cum ciorna nu s-ar fi scris.
+     */
+    fun leaveOpen(edit: () -> Unit) {
+        recorded = false
+        edit()
+        if (recorded) open = last
+    }
+
+    /** Operația în curs s-a terminat. */
+    fun close() {
+        open = null
     }
 
     fun undo(): ParagraphBlock? {
+        close()
         val e = undoStack.removeLastOrNull() ?: return null
         e.undo()
         redoStack.add(e)
@@ -1508,6 +1543,7 @@ class History {
     }
 
     fun redo(): ParagraphBlock? {
+        close()
         val e = redoStack.removeLastOrNull() ?: return null
         e.redo()
         undoStack.add(e)

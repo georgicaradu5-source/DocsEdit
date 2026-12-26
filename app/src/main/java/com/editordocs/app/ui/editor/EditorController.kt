@@ -190,9 +190,17 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         return (st.selection.max - start).coerceAtLeast(0)
     }
 
-    /** Trimite documentului ce s-a scris în editor. */
+    /** Trimite documentului ce s-a scris în editor; de aici, „Anulează” ia separat ce mai scrii. */
     fun commit() {
         commitJob?.cancel()
+        sendEdits()
+        doc.history.close()
+    }
+
+    /** La fel, dar pentru ciornă: scrisul continuă, iar „Anulează” îl ia tot, ca și cum ciorna nu s-ar fi scris. */
+    fun commitForDraft() = doc.history.leaveOpen { sendEdits() }
+
+    private fun sendEdits() {
         val p = active ?: return
         val st = editor ?: return
         if (!pendingEdits) return
@@ -232,6 +240,7 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     private fun onBackspaceAtStart(p: ParagraphBlock, st: RichTextState) {
         val (text, styles) = readEditor(st)
         doc.applyEdit(p, text, styles)
+        doc.history.close()
         pendingEdits = false
         val merged = doc.mergeWithPrevious(p)
         deactivateInternal()

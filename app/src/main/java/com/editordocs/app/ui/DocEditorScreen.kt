@@ -227,7 +227,7 @@ fun DocEditorScreen(
         val ctl = controller ?: return
         if (!ctl.hasUnsavedChanges) return
         val start = System.nanoTime()
-        ctl.commit()
+        ctl.commitForDraft()
         val target = saveUri
         if (drafted.get() == ctl.doc.revision to target) return
         val job = ctl.doc.prepareSave()

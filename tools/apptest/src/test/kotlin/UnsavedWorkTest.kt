@@ -131,6 +131,24 @@ class UnsavedWorkTest : AppTest() {
         assertFalse(inDraft("ALTCEVA"))
     }
 
+    // ---------- Problema 2: ciorna nu schimbă documentul la care lucrezi, nici ce face „Anulează” ----------
+
+    /** Scrie fără nicio pauză de [n] ori câte jumătate de secundă, deci peste mai multe ciorne. */
+    private fun typeOn(n: Int, word: String) = repeat(n) { type("Documentul A", "$word$it "); rule.mainClock.advanceTimeBy(500) }
+
+    @Test fun `Anuleaza ia tot ce am scris fara pauza, si daca intre timp s-a scris ciorna`() {
+        start(docx("A.docx", "Documentul A"), "Documentul A"); typeOn(26, "x"); waitFor("ciorna") { inDraft("x3") }; settle(1000)
+        tapIcon(S.common.undo); assertFalse("a rămas ce era în ciornă: ${screen()}", shown("x3")); assertTrue(shown("Documentul A") && !enabled(S.common.undo))
+        tapIcon(S.common.redo); assertTrue(shown("x3") && shown("x25"))
+    }
+
+    @Test fun `ce scriu dupa o pauza se anuleaza separat, si daca ciorna s-a scris chiar inainte de pauza`() {
+        start(docx("A.docx", "Documentul A"), "Documentul A"); typeOn(26, "x")
+        repeat(11) { type("Documentul A", "p$it "); settle(1000); type("Documentul A", "q$it "); settle(1100) }
+        tapIcon(S.common.undo); assertTrue(shown("p10") && !shown("q10"))
+        tapIcon(S.common.undo); assertTrue(shown("q9") && !shown("p10"))
+    }
+
     // ---------- Problema 6: scris în timpul salvării ----------
 
     @Test fun `martor - Inapoi si Salveaza, fara salvare in curs`() {

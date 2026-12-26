@@ -19,18 +19,20 @@ class RandomStepsTest {
     private fun state(d: DocxDocument): List<String> =
         d.body.allParagraphs().map { p -> "${p.content.text}|${p.styles().hashCode()}|${d.paraFormat(p).align}|${p.content.marks.size}" } +
             d.footnotes.map { f -> "nota ${f.noteId}: " + f.allParagraphs().joinToString("/") { "${it.content.text}|${it.styles().hashCode()}" } } +
-            "${d.footnoteNumbers} rev=${d.revision} undo=${d.history.canUndo} redo=${d.history.canRedo}"
+            "${d.footnoteNumbers} undo=${d.history.canUndo} redo=${d.history.canRedo}"
 
     private fun texts(d: DocxDocument) =
         d.body.allParagraphs().map { it.content.text } + d.footnotes.map { f -> "nota: " + f.allParagraphs().joinToString("/") { it.content.text } }
 
-    /** Un pas; [r] dă aceleași numere la fiecare exemplar. */
-    private fun step(d: DocxDocument, r: Random) {
+    /** Un pas; [r] dă aceleași numere la fiecare exemplar. Cu [drafts], ciorna se scrie și în mijlocul cuvintelor. */
+    private fun step(d: DocxDocument, r: Random, drafts: Boolean) {
         fun pick() = d.allEditableParagraphs().random(r)
         fun replace(p: ParagraphBlock, from: Int, to: Int, with: String) {
-            val s = p.styles(); val style = s.getOrNull(from - 1) ?: d.baseStyle(p)
-            d.applyEdit(p, p.content.text.substring(0, from) + with + p.content.text.substring(to),
-                s.take(from) + List(with.length) { style } + s.drop(to), caret = from + with.length)
+            val s = p.styles(); val style = s.getOrNull(from - 1) ?: d.baseStyle(p); val t = p.content.text
+            fun edit(w: String) { d.applyEdit(p, t.substring(0, from) + w + t.substring(to), s.take(from) + List(w.length) { style } + s.drop(to), caret = from + w.length) }
+            if (drafts && with.length > 1) { d.history.leaveOpen { edit(with.dropLast(2)) }; d.prepareSave() }
+            edit(with)
+            d.history.close()
         }
         when (r.nextInt(16)) {
             0, 1, 2 -> { val p = pick(); val at = r.nextInt(p.content.length + 1); replace(p, at, at, " cuvânt${r.nextInt(1000)}") }
@@ -92,7 +94,7 @@ class RandomStepsTest {
         val first = texts(plain)
         for (n in 0 until steps) {
             val at = "sămânța $seed, pasul $n"
-            all.forEach { step(it, Random(seed * 1000 + n)) }
+            all.forEach { step(it, Random(seed * 1000 + n), drafts = it !== plain) }
             val chance = Random(-seed * 1000 - n)
             if (chance.nextInt(3) == 0) for (k in 1..2) assertFile(all[k], originals[k], before, "$at, ciornă")
             if (chance.nextInt(6) == 0) saves.markSaved(saves.prepareSave())

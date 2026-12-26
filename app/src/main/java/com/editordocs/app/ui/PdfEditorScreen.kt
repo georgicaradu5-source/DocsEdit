@@ -204,7 +204,10 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                 }
                 dirty = false
                 busy = false
-                afterSave?.let { it() } ?: snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
+                // De aici încolo poate începe altă salvare (mesajul stă câteva secunde): nu mai umblăm la starea ei.
+                val next = afterSave
+                afterSave = null
+                if (next != null) next() else snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
             } catch (e: Throwable) {
                 // Și când nu ajunge memoria: desenele rămân pe ecran, iar originalul nu e atins.
                 if (e is CancellationException) throw e
@@ -212,9 +215,6 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                 busy = false
                 Log.w("Documente", "Salvarea PDF-ului", e)
                 snackbar.showSnackbar(S.pdf.saveFailed(FileUtils.friendlyError(e)))
-            } finally {
-                busy = false
-                afterSave = null
             }
         }
     }

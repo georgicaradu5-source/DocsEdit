@@ -211,6 +211,22 @@ class UnsavedWorkTest : AppTest() {
         slow.countDown(); waitFor("ieșirea") { shown(S.home.recents) }; assertEquals(1, out.lines)
     }
 
+    @Test fun `a doua salvare a PDF-ului, imediat dupa prima - desenul ramane blocat`() {
+        val p = pdf("P.pdf"); val one = remote("P - editat.pdf"); val two = remote("P2.pdf"); val slow = CountDownLatch(1); two.slowWrite = slow
+        start(p, "Pagina 1"); tapIcon(S.pdf.pen); draw(.4f); tapIcon(S.common.save); choose(one); waitText("P - editat.pdf")
+        draw(.5f); tapIcon(S.common.save); choose(two); waitFor("a doua scriere") { two.writing }
+        settle(12000) // dispare mesajul primei salvări
+        draw(.6f); assertFalse("se poate desena cât se salvează", enabled(S.pdf.undoLast))
+        slow.countDown(); waitText("P2.pdf")
+    }
+
+    @Test fun `desenez imediat dupa salvare, apoi ies cu Salveaza - iese`() {
+        val p = pdf("P.pdf"); val one = remote("P - editat.pdf"); val two = remote("P2.pdf")
+        start(p, "Pagina 1"); tapIcon(S.pdf.pen); draw(.4f); tapIcon(S.common.save); choose(one); waitText("P - editat.pdf")
+        draw(.5f); back(); tap(S.common.save); settle(12000); choose(two)
+        waitFor("ieșirea") { shown(S.home.recents) }; assertEquals(2, two.lines)
+    }
+
     // ---------- Problema 8: ciorna ștearsă la recuperare ----------
 
     @Test fun `martor - Recupereaza si astept`() {

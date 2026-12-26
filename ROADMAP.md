@@ -230,7 +230,7 @@ Fiecare problemă are un test care o reproduce. Cele nereparate sunt oprite cu `
 | 9 | Ce schimbi într-un tabel aflat într-o notă de subsol nu se salvează, deși scrie „Salvat” | gravă, rară | PR B | ☐ |
 | 10 | Prima scriere iese tăiată, a doua nu se mai deschide: versiunea veche nu e pusă la loc | medie | PR C | ☐ |
 | 11 | Nu se poate face copia de siguranță, dar salvarea merge mai departe peste document | medie | PR C | ☐ |
-| 12 | Ciorna apare doar după o pauză de 3 secunde și nu când pleci din aplicație | medie | PR A | ☐ |
+| 12 | Ciorna apare doar după o pauză de 3 secunde și nu când pleci din aplicație. La PDF nu există deloc ciornă | medie | PR A | la Word: reparată, în probă (PR A); la PDF: ☐, de hotărât |
 
 Bănuite, din citirea codului (fără test încă; întâi se reproduc, apoi se repară):
 

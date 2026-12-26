@@ -3,6 +3,9 @@ package com.editordocs.app
 import android.content.Context
 import android.net.Uri
 import com.editordocs.app.core.DocxDocument
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
@@ -18,6 +21,9 @@ import java.util.UUID
 object Drafts {
     /** [key] = numele fișierelor ei, fără extensie. */
     data class Info(val key: String, val uri: Uri?, val name: String, val time: Long)
+
+    /** Aici se scriu ciornele: o scriere începută se termină și dacă ecranul documentului s-a închis. */
+    val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun newKey(): String = "ciorna-" + UUID.randomUUID()
 

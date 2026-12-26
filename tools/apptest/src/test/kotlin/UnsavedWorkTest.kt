@@ -43,7 +43,7 @@ class UnsavedWorkTest : AppTest() {
     @Test fun `ciorna unui document nu o inlocuieste pe a altuia`() {
         val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B")
         oldDraft(a, "A.docx", "MUNCA din A")
-        start(b, "Documentul B"); type("Documentul B", "ALTCEVA "); settle(4000)
+        start(b, "Documentul B"); type("Documentul B", "ALTCEVA "); settle(5100)
         waitFor("ciorna lui B") { inDraft("ALTCEVA") }
         assertTrue("ciorna lui A s-a pierdut", inDraft("MUNCA din A"))
     }
@@ -72,14 +72,14 @@ class UnsavedWorkTest : AppTest() {
 
     @Test fun `alt fisier - Nu salva`() {
         val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B"); val before = a.data
-        start(a, "Documentul A"); type("Documentul A", "MUNCA "); settle(4000); assertTrue(inDraft("MUNCA"))
+        start(a, "Documentul A"); type("Documentul A", "MUNCA "); settle(5100); assertTrue(inDraft("MUNCA"))
         openFromOutside(b); waitQuestion(); tap(DONT_SAVE); waitText("Documentul B"); settle(3000)
         assertArrayEquals(before, a.data); assertEquals("am renunțat la modificări, deci și la ciornă", 0, drafts().size)
     }
 
     @Test fun `alt fisier - Ramai aici`() {
         val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B")
-        start(a, "Documentul A"); type("Documentul A", "MUNCA "); openFromOutside(b); waitQuestion(); tap(STAY); settle(4000)
+        start(a, "Documentul A"); type("Documentul A", "MUNCA "); openFromOutside(b); waitQuestion(); tap(STAY); settle(5100)
         assertTrue(shown("MUNCA") && !shown("Documentul B") && !shown(DONT_SAVE)); assertTrue(inDraft("MUNCA"))
         openFromOutside(b); waitQuestion() // a doua oară întreabă iar
     }
@@ -125,7 +125,7 @@ class UnsavedWorkTest : AppTest() {
 
     @Test fun `doua ciorne - le ofera pe rand`() {
         val a = docx("A.docx", "Documentul A"); val b = docx("B.docx", "Documentul B"); oldDraft(a, "A.docx", "MUNCA din A")
-        start(b, "Documentul B"); type("Documentul B", "ALTCEVA "); settle(4000); waitFor("ciorna lui B") { inDraft("ALTCEVA") }; app!!.close()
+        start(b, "Documentul B"); type("Documentul B", "ALTCEVA "); settle(5100); waitFor("ciorna lui B") { inDraft("ALTCEVA") }; app!!.close()
         start(); waitText(S.main.recover); assertTrue("întâi cea mai nouă", shown("B.docx"))
         tap(S.main.discardChanges); waitText("A.docx"); tap(S.main.recover); waitText("MUNCA din A")
         assertFalse(inDraft("ALTCEVA"))
@@ -243,7 +243,6 @@ class UnsavedWorkTest : AppTest() {
 
     // ---------- Problema 12: ciorna doar după o pauză ----------
 
-    @Ignore("problema 12")
     @Test fun `aplicatia trece in fundal imediat dupa ce am scris`() {
         val a = docx("A.docx", "Documentul A"); start(a, "Documentul A"); type("Documentul A", "MUNCA ")
         app!!.moveToState(Lifecycle.State.CREATED)
@@ -252,7 +251,6 @@ class UnsavedWorkTest : AppTest() {
         assertTrue("dacă telefonul închide acum aplicația, textul se pierde", inDraft("MUNCA"))
     }
 
-    @Ignore("problema 12")
     @Test fun `scriu fara nicio pauza mai lunga de doua secunde`() {
         val a = docx("A.docx", "Documentul A"); start(a, "Documentul A")
         repeat(20) { type("Documentul A", "x$it "); settle(2000) }

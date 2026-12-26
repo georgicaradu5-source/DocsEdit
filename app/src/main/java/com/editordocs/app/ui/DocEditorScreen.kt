@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.editordocs.app.DraftKeeper
 import com.editordocs.app.Drafts
 import com.editordocs.app.Backups
@@ -80,8 +85,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 
 private enum class SaveState { IDLE, SAVING, SAVED }
+
+/** La cât timp se scrie ciorna, în milisecunde: cel mult atât se poate pierde dacă telefonul închide aplicația. */
+private const val DRAFT_EVERY = 5_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -201,22 +210,45 @@ fun DocEditorScreen(
         if (c.notice === notice) c.notice = null
     }
 
-    // Salvare automată: la 3 secunde după ultima modificare, ținem o ciornă în aplicație.
-    val draftRev = c?.revision
-    LaunchedEffect(c, draftRev) {
-        val ctl = c ?: return@LaunchedEffect
-        delay(3000)
-        if (ctl.hasUnsavedChanges) {
-            ctl.commit()
-            val job = ctl.doc.prepareSave()
-            val number = draft.next()
-            val target = saveUri
-            val n = name
+    /** Ce e deja în ciornă: revizia documentului și fișierul de care ține. */
+    val drafted = remember { AtomicReference<Pair<Int, Uri?>?>(null) }
+    var writingDraft by remember { mutableStateOf<Job?>(null) }
+
+    /** Scrie ciorna, dacă ai modificări care nu sunt încă în ea. Se termină și dacă între timp pleci din aplicație. */
+    fun writeDraft() {
+        val ctl = controller ?: return
+        if (!ctl.hasUnsavedChanges) return
+        ctl.commit()
+        val target = saveUri
+        if (drafted.get() == ctl.doc.revision to target) return
+        val job = ctl.doc.prepareSave()
+        val number = draft.next()
+        val n = name
+        val content = job.revision to target
+        drafted.set(content)
+        writingDraft = Drafts.background.launch {
             try {
-                withContext(Dispatchers.IO) { draft.write(number, job, target, n) }
+                draft.write(number, job, target, n)
             } catch (_: Exception) {
+                drafted.compareAndSet(content, null) // mai încercăm la următoarea
             }
         }
+    }
+
+    // Ciorna se scrie din [DRAFT_EVERY] în [DRAFT_EVERY], și dacă scrii fără pauză...
+    LaunchedEffect(c) {
+        if (c == null) return@LaunchedEffect
+        while (true) {
+            delay(DRAFT_EVERY)
+            if (writingDraft?.isActive != true) writeDraft()
+        }
+    }
+    // ...și imediat ce aplicația nu se mai vede: de atunci telefonul o poate închide oricând.
+    val lifecycle = (LocalActivity.current as? ComponentActivity)?.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) writeDraft() }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
     }
 
     /**

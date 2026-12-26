@@ -122,6 +122,10 @@ fun DocEditorScreen(
     // Am suprascris deja originalul? Atunci copia de la deschidere nu mai e versiunea de pe disc.
     var savedOverOriginal by remember { mutableStateOf(false) }
     var saveState by remember { mutableStateOf(SaveState.IDLE) }
+    /** Fișierul ales la „Salvează ca…” cât se scria altă salvare. */
+    var saveAsNext by remember { mutableStateOf<Uri?>(null) }
+    /** Câte salvări s-au terminat, reușite sau nu. */
+    var savesEnded by remember { mutableIntStateOf(0) }
     /** Câte salvări au reușit de la deschidere. */
     var savedTimes by remember { mutableIntStateOf(0) }
     var exporting by remember { mutableStateOf(false) }
@@ -265,7 +269,10 @@ fun DocEditorScreen(
 
     fun writeTo(target: Uri, isSaveAs: Boolean) {
         val ctl = controller ?: return
-        if (saveState == SaveState.SAVING) return
+        if (saveState == SaveState.SAVING) {
+            if (isSaveAs) saveAsNext = target // locul ales de tine nu se pierde: scriem acolo imediat după salvarea în curs
+            return
+        }
         ctl.commit()
         // Pregătirea e rapidă și se face aici; scrierea fișierului se face în fundal,
         // ca să poți continua să lucrezi.
@@ -302,8 +309,9 @@ fun DocEditorScreen(
                 name = FileUtils.displayName(context, target)
                 saveState = SaveState.SAVED
                 savedTimes++
+                savesEnded++
                 if (!ctl.hasUnsavedChanges) draft.drop() // altfel ciorna rămâne: are ce ai scris cât se salva
-                if (afterSave != null) return@launch // urmează plecarea (mai jos)
+                if (afterSave != null || saveAsNext != null) return@launch // urmează plecarea sau a doua salvare (mai jos)
                 // Un fișier nou: poate vrei să-i pui titlul sau autorul.
                 if (isSaveAs) scope.launch {
                     val answer = snackbar.showSnackbar(S.details.savedAs(name), actionLabel = S.details.button, duration = SnackbarDuration.Short)
@@ -316,6 +324,7 @@ fun DocEditorScreen(
                 if (saveState == SaveState.SAVED) saveState = SaveState.IDLE
             } catch (e: Throwable) {
                 saveState = SaveState.IDLE
+                savesEnded++
                 afterSave = null
                 if (!isSaveAs && target == saveUri && e !is SafeSave.SaveException) {
                     // Nu avem voie să scriem în fișierul deschis: cerem alt loc.
@@ -419,9 +428,17 @@ fun DocEditorScreen(
         }
     }
 
+    // „Salvează ca…” ales cât se scria altă salvare.
+    LaunchedEffect(savesEnded) {
+        val target = saveAsNext ?: return@LaunchedEffect
+        saveAsNext = null
+        saveState = SaveState.IDLE
+        writeTo(target, isSaveAs = true)
+    }
     // Plecarea cerută cu „Salvează”: abia când tot ce ai scris e în fișier. Dacă ai mai scris cât se salva, mai salvăm o dată.
     LaunchedEffect(savedTimes) {
         val next = afterSave ?: return@LaunchedEffect
+        if (saveState == SaveState.SAVING) return@LaunchedEffect // a început a doua salvare; plecăm după ea
         saveState = SaveState.IDLE
         if (controller?.hasUnsavedChanges == true) save() else leave(next)
     }

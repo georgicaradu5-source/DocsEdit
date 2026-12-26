@@ -176,6 +176,15 @@ class UnsavedWorkTest : AppTest() {
         assertTrue(shown("DOI") && shown(S.common.unsavedState)); assertEquals(1, a.writes)
     }
 
+    @Test fun `Salveaza ca, cat se salveaza inca - se scrie si al doilea fisier`() {
+        val a = docx("A.docx", "Documentul A"); val c = remote("C.docx"); start(a, "Documentul A"); type("Documentul A", "UNU ")
+        val slow = CountDownLatch(1); a.slowWrite = slow
+        tapIcon(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
+        type("Documentul A", "DOI "); tapIcon(S.editor.more); tap(S.editor.saveAs); choose(c)
+        slow.countDown(); waitFor("fișierul ales la „Salvează ca”") { c.writes > 0 && "DOI" in c.text }; waitText("C.docx")
+        assertTrue("UNU" in a.text && "DOI" !in a.text)
+    }
+
     // ---------- Problema 7: desenat în timpul salvării ----------
 
     @Test fun `desenez cat se salveaza PDF-ul, apoi Inapoi`() {

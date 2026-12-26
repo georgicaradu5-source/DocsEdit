@@ -215,12 +215,12 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 
 **A14 – nu pierdem niciun document.** 🔴 Blochează primul tester. Găsite la verificarea independentă a PR-urilor 2–7 (26 dec. 2026). Sunt mai vechi decât ele: toate erau deja în v0.1.40.
 Fiecare problemă are un test care o reproduce. Cele nereparate sunt oprite cu `@Ignore("problema N")`, ca versiunea să se poată construi; **reparată înseamnă că testul ei rulează și trece**.
-`tools/apptest` = aplicația întreagă, cu ecranele ei; `tools/coretest` (`FootnoteLossTest`) = notele de subsol.
+`tools/apptest` = aplicația întreagă, cu ecranele ei; `tools/coretest` (`FootnoteLossTest`, `RandomStepsTest`) = notele de subsol.
 
 | Nr. | Ce se întâmplă | Gravitate | Unde se repară | Stare |
 |---|---|---|---|---|
 | 1 | Deschizi alt fișier (din WhatsApp, Fișiere) peste unul nesalvat: aplicația nu întreabă. Ciorna e una singură, deci al doilea document o înlocuiește pe a primului | foarte gravă | PR A | reparată, în probă (PR A) |
-| 2 | Textul notei de subsol dispare după ștergere + ciornă sau salvare + „Anulează” (și la „Refă” pe o notă nouă) | foarte gravă | PR B | ☐ |
+| 2 | Textul notei de subsol dispare după ștergere + ciornă sau salvare + „Anulează” (și la „Refă” pe o notă nouă; și ce scrii într-o notă a cărei trimitere e într-o casetă de text) | foarte gravă | PR B | reparată, în probă (PR B) |
 | 3 | Restaurarea celei mai vechi copii, când lista e plină (10), șterge chiar copia cerută | gravă | PR C | ☐ |
 | 4 | „Salvează ca”, PDF-ul și „Salvează copia” peste un fișier care există: nicio copie de siguranță a celui vechi | gravă | PR C | ☐ |
 | 5 | Un PDF desenat nu se salvează | gravă | PR 7 | în probă (PR 7) |

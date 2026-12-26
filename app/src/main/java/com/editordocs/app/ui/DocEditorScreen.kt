@@ -68,6 +68,8 @@ import com.editordocs.app.Drafts
 import com.editordocs.app.FileUtils
 import com.editordocs.app.NoBackupException
 import com.editordocs.app.SafeSave
+import com.editordocs.app.ScreenFile
+import com.editordocs.app.Storage
 import com.editordocs.app.core.Toc
 import com.editordocs.app.core.DocxDocument
 import com.editordocs.app.core.FileLimitException
@@ -87,7 +89,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 private enum class SaveState { IDLE, SAVING, SAVED }
@@ -150,7 +151,9 @@ fun DocEditorScreen(
     var askOverwrite by remember { mutableStateOf(false) }
 
     // Fișierul original copiat în aplicație (pentru copia de siguranță).
-    val originalCopy = remember { File(context.cacheDir, "original.docx") }
+    val original = remember { ScreenFile(Storage.temp(context.cacheDir, "original", "docx")) }
+    val originalCopy = original.file
+    DisposableEffect(Unit) { onDispose { original.release() } }
 
     // Ciorna acestui document; o continuăm pe cea recuperată.
     val draft = remember { DraftKeeper(context, recover?.key ?: Drafts.newKey()) }
@@ -172,9 +175,13 @@ fun DocEditorScreen(
                             originalCopy.delete()
                         }
                     }
-                    val opened = File(context.cacheDir, "ciorna_deschisa.docx")
-                    Drafts.file(context, recover.key).copyTo(opened, overwrite = true)
-                    DocxDocument.open(opened, FileUtils.docxLimits()).also { it.savedRevision = -1 }
+                    val opened = Storage.temp(context.cacheDir, "ciorna", "docx")
+                    try {
+                        Drafts.file(context, recover.key).copyTo(opened)
+                        DocxDocument.open(opened, FileUtils.docxLimits()).also { it.savedRevision = -1 }
+                    } finally {
+                        opened.delete()
+                    }
                 } else if (uri == null) {
                     DocxDocument.createNew()
                 } else {
@@ -311,7 +318,7 @@ fun DocEditorScreen(
             try {
                 withContext(Dispatchers.IO) {
                     // 1. Scriem documentul într-un fișier temporar și verificăm că e identic cu ce trebuia scris.
-                    val tmp = File(context.cacheDir, "salvare.docx")
+                    val tmp = Storage.temp(context.cacheDir, "salvare", "docx")
                     try {
                         SafeSave.writeLocal(tmp) { job.writeTo(it) }
                         job.verify(tmp)
@@ -322,12 +329,14 @@ fun DocEditorScreen(
                     // 2. Păstrăm versiunea de acum a fișierului (copie de siguranță), copiem peste el și verificăm;
                     // dacă nu iese, punem la loc versiunea de dinainte. Și la „Salvează ca…” poți alege un fișier care există.
                     try {
-                        SafeSave.overwrite(
-                            context, tmp, target,
-                            name = if (isSaveAs) FileUtils.displayName(context, target) else name,
-                            known = originalCopy.takeIf { target == uri && !savedOverOriginal },
-                            anyway = anyway,
-                        )
+                        original.use {
+                            SafeSave.overwrite(
+                                context, tmp, target,
+                                name = if (isSaveAs) FileUtils.displayName(context, target) else name,
+                                known = originalCopy.takeIf { target == uri && !savedOverOriginal },
+                                anyway = anyway,
+                            )
+                        }
                     } finally {
                         tmp.delete()
                     }
@@ -396,7 +405,7 @@ fun DocEditorScreen(
                     // Așezarea în pagini și desenul rulează în fundal, pe copia făcută mai sus.
                     val bytes = ready ?: withContext(Dispatchers.Default) { DocPdfExporter.export(context, snap!!) }
                     val question = withContext(Dispatchers.IO) {
-                        val tmp = File(context.cacheDir, "export.pdf")
+                        val tmp = Storage.temp(context.cacheDir, "export", "pdf")
                         try {
                             SafeSave.writeLocal(tmp) { it.write(bytes) }
                             try {

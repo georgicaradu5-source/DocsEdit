@@ -89,6 +89,8 @@ import androidx.compose.ui.unit.dp
 import com.editordocs.app.FileUtils
 import com.editordocs.app.NoBackupException
 import com.editordocs.app.SafeSave
+import com.editordocs.app.ScreenFile
+import com.editordocs.app.Storage
 import com.editordocs.app.core.FileSniffer
 import com.editordocs.app.core.FileSort
 import com.editordocs.app.pdf.Mark
@@ -102,7 +104,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private enum class Tool { Hand, Pen, Highlighter, Text }
 
@@ -127,7 +128,8 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
-    var source by remember { mutableStateOf<File?>(null) }
+    // PDF-ul copiat în aplicație: din el se văd paginile și pe el se scriu modificările.
+    val source = remember { ScreenFile(Storage.temp(context.cacheDir, "editare", "pdf")) }
     var pdf by remember { mutableStateOf<PdfPages?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     /** La PDF-urile cu multe pagini: pagina pregătită, din câte. */
@@ -158,13 +160,8 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
     // Copiem PDF-ul într-un fișier temporar și îl deschidem.
     LaunchedEffect(uri) {
         try {
-            val file = withContext(Dispatchers.IO) {
-                // Ștergem copiile vechi, apoi facem o copie nouă.
-                context.cacheDir.listFiles { f -> f.name.startsWith("editare-") }?.forEach { it.delete() }
-                val copy = File(context.cacheDir, "editare-${System.currentTimeMillis()}.pdf")
-                FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, copy) }
-                copy
-            }
+            val file = source.file
+            withContext(Dispatchers.IO) { FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, file) } }
             val opened = try {
                 PdfPages.open(file) { page, of -> if (of >= 100) progress = page to of }
             } catch (e: PdfProblem) {
@@ -176,7 +173,6 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                 }
                 return@LaunchedEffect
             }
-            source = file
             pdf = opened
             pages.clear()
             opened.aspects.forEachIndexed { i, aspect -> pages.add(PageEdits(i, aspect)) }
@@ -186,21 +182,24 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
         }
     }
     DisposableEffect(Unit) {
-        onDispose { pdf?.close() }
+        onDispose {
+            pdf?.close()
+            source.release()
+        }
     }
 
     /** [anyway]: ai ales să scriem și dacă nu se poate face copia de siguranță. */
     fun save(target: Uri, anyway: Boolean = false) {
-        val file = source ?: return
+        if (pdf == null) return
         val snapshot = pages.toList()
         busy = true
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     // Scriem întâi în aplicație, apoi copiem în locul ales și verificăm că a ieșit identic.
-                    val tmp = File(context.cacheDir, "salvare.pdf")
+                    val tmp = Storage.temp(context.cacheDir, "salvare", "pdf")
                     try {
-                        SafeSave.writeLocal(tmp) { PdfSaver.save(context, file, snapshot, it) }
+                        SafeSave.writeLocal(tmp) { out -> source.use { PdfSaver.save(context, source.file, snapshot, out) } }
                         SafeSave.overwrite(context, tmp, target, FileUtils.displayName(context, target), anyway = anyway)
                     } finally {
                         tmp.delete()

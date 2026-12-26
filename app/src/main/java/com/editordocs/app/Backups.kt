@@ -96,11 +96,12 @@ object Backups {
      * O citim din fișier (poate s-a schimbat între timp în altă aplicație); dacă nu se poate citi,
      * folosim [fallback] (copia făcută la deschidere). Întoarce fișierul copiei, ca salvarea
      * să-l poată pune la loc dacă scrierea nu iese bine, sau null dacă fișierul e nou și n-are ce păstra.
+     * Copia întoarsă e deja ținută, ca în [using]: nu se șterge până la [release].
      * Dacă are ce și nu se poate, aruncă [NoBackupException]: atunci nu se scrie nimic fără să întrebăm.
      */
     fun beforeOverwrite(context: Context, target: Uri, name: String, fallback: File?): File? {
         val folder = dir(context)
-        val tmp = File(folder, "in_lucru.tmp")
+        val tmp = Storage.temp(folder, "copie", "tmp")
         try {
             val now = take(context, target, tmp)
             if (now != Taken.ALL) {
@@ -112,8 +113,8 @@ object Backups {
             val location = Recents.list(context).firstOrNull { it.uri == target }?.location.orEmpty()
             return synchronized(inUse) {
                 // Dacă ultima copie a acestui document e identică, n-are rost s-o mai păstrăm o dată.
-                list(context).firstOrNull { it.uri == target }?.takeIf { it.sha256 == sha256 }?.file
-                    ?: keep(context, tmp, name, target, location, sha256)
+                (list(context).firstOrNull { it.uri == target }?.takeIf { it.sha256 == sha256 }?.file
+                    ?: keep(context, tmp, name, target, location, sha256)).also { inUse.add(it) }
             }
         } catch (e: NoBackupException) {
             throw e
@@ -192,13 +193,16 @@ object Backups {
 
     /** Cât ține [block], copia [copy] nu se șterge: nici ca să facă loc altora, nici la cerere. */
     fun <T> using(copy: File?, block: () -> T): T {
-        if (copy == null) return block()
-        synchronized(inUse) { inUse.add(copy) }
+        if (copy != null) synchronized(inUse) { inUse.add(copy) }
         try {
             return block()
         } finally {
-            synchronized(inUse) { inUse.remove(copy) }
+            release(copy)
         }
+    }
+
+    fun release(copy: File?) {
+        synchronized(inUse) { inUse.remove(copy) }
     }
 
     fun delete(info: Info) {

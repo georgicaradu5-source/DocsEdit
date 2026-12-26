@@ -8,6 +8,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Scrierea sigură a unui fișier ales de tine (prin „Salvează”, „Salvează ca…” sau „Restaurează”).
@@ -55,14 +56,26 @@ object SafeSave {
      * Dacă nu se poate face copia, nu scrie nimic și aruncă [NoBackupException]; cu [anyway] (omul a ales „Salvează oricum”) scrie.
      */
     fun overwrite(context: Context, src: File, target: Uri, name: String, known: File? = null, anyway: Boolean = false) {
-        val previous = try {
-            Backups.beforeOverwrite(context, target, name, known)
-        } catch (e: NoBackupException) {
-            if (!anyway) throw e
-            return withoutBackup(context, src, target, known?.takeIf { it.exists() })
+        synchronized(turns.computeIfAbsent(target.toString()) { Any() }) {
+            val previous = try {
+                Backups.beforeOverwrite(context, target, name, known)
+            } catch (e: NoBackupException) {
+                if (!anyway) throw e
+                return withoutBackup(context, src, target, known?.takeIf { it.exists() })
+            }
+            try {
+                replace(context, src, target, previous)
+            } finally {
+                Backups.release(previous)
+            }
         }
-        Backups.using(previous) { replace(context, src, target, previous) }
     }
+
+    /**
+     * Două scrieri în același fișier merg pe rând, în ordinea în care au fost cerute. Altfel, a doua ar păstra drept „versiunea
+     * de dinainte” fișierul scris pe jumătate de prima, iar prima ar putea ajunge peste ea.
+     */
+    private val turns = ConcurrentHashMap<String, Any>()
 
     /** Scrie fără copie de siguranță. Dacă nu iese, tot încearcă să pună la loc ultima versiune știută. */
     private fun withoutBackup(context: Context, src: File, target: Uri, known: File?) {

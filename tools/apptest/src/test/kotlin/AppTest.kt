@@ -77,6 +77,8 @@ class Remote(context: Context, val uri: Uri, @Volatile var data: ByteArray) {
     @Volatile var slowRead: CountDownLatch? = null
     @Volatile var slowWrite: CountDownLatch? = null
     @Volatile var writing = false
+    /** Cineva așteaptă acum să citească fișierul ([slowRead]). */
+    @Volatile var reading = false
     @Volatile var writes = 0
     var canRead = true
     var failAfter: (Int) -> Int? = { null }
@@ -89,7 +91,7 @@ class Remote(context: Context, val uri: Uri, @Volatile var data: ByteArray) {
     init {
         val resolver = Shadows.shadowOf(context.contentResolver)
         resolver.registerInputStreamSupplier(uri) {
-            slowRead?.await()
+            slowRead?.let { reading = true; it.await(); reading = false }
             if (canRead) ByteArrayInputStream(data) else object : InputStream() { override fun read(): Int = throw IOException("nu se poate citi") }
         }
         resolver.registerOutputStreamSupplier(uri) {
@@ -113,6 +115,7 @@ class Remote(context: Context, val uri: Uri, @Volatile var data: ByteArray) {
 
     /** Textul documentului Word din fișier. */
     val text: String get() = documentXml(data)
+    val pages: Int get() = PDDocument.load(data).use { it.numberOfPages }
     /** Câte linii desenate sunt pe prima pagină a PDF-ului din fișier. */
     val lines: Int get() = PDDocument.load(data).use { d ->
         d.getPage(0).contents?.readBytes()?.toString(Charsets.ISO_8859_1)?.let { Regex("(?m)(^|\\s)S(\\s|$)").findAll(it).count() } ?: 0

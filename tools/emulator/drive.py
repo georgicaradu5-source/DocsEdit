@@ -16,6 +16,7 @@ import time
 import traceback
 import xml.etree.ElementTree as ET
 import zipfile
+from random import Random
 
 import probe_docs
 
@@ -162,14 +163,19 @@ def home():
     """Înapoi la ecranul principal, orice ar fi pe ecran."""
     sh(f"am force-stop {PKG}")
     start_app()
+    seen = 0
     for _ in range(20):
         nodes = screen()
-        # O ciornă rămasă de la un pas picat: întrebarea acoperă ecranul principal.
-        discard = find(t("main.discardChanges"), nodes=nodes)
-        if discard:
-            tap(discard)
+        # O ciornă sau o eroare rămasă de la un pas picat: întrebarea acoperă ecranul principal.
+        # (Închiderile neașteptate le numără ultimul pas, din jurnalul telefonului.)
+        over = find(t("main.discardChanges"), nodes=nodes) or find(t("main.crashTitle"), nodes=nodes) and find(t("common.close"), nodes=nodes)
+        if over:
+            tap(over)
+            seen = 0
         elif find(TEXTS["ro"]["home.newDocument"], nodes=nodes) or find(TEXTS["en"]["home.newDocument"], nodes=nodes):
-            return
+            seen += 1
+            if seen == 2:  # de două ori la rând: întrebarea poate apărea la o clipă după ecran
+                return
         time.sleep(0.5)
     raise AssertionError(f"nu apare ecranul principal: {visible()}")
 
@@ -186,11 +192,15 @@ def set_lang(code):
 
 def pick(name):
     """Alege fișierul în selectorul telefonului."""
-    for _ in range(4):
+    for i in range(4):
         time.sleep(1.2)
-        n = find(name)
-        if n:
-            return tap(n)
+        for down in range(3 if i else 1):  # întâi ce se vede; apoi și mai jos, sub marginea ecranului
+            if down:
+                sh("input swipe 540 1700 540 900 400")
+                time.sleep(0.8)
+            n = find(name)
+            if n:
+                return tap(n)
         roots = find("Show roots")
         if roots:
             tap(roots)
@@ -594,6 +604,80 @@ def main():
             wait("INCEPUT", 60, exact=False)
             assert find(f"w{count} ", exact=False), f"lipsește ultimul cuvânt (w{count}): {visible()}"
             home()
+
+    @step("scrie cu pauze, Enter și Backspace într-un document lung, apoi salvează")
+    def _():
+        # Pauzele cad și în jurul a 0,9 s, când se reface lista; literele de după Enter și Backspace vin lipite de ele.
+        random = Random(10)
+        text, caret, keys, letters = "", 0, [], 0
+
+        def press(*what):
+            nonlocal text, caret, letters
+            codes = []
+            if what[0] == "Backspace":
+                # Cu săgeata, câte un pas pe cadru: telefonul virtual desenează rar, iar tastele căzute în același cadru
+                # pornesc toate de la cursorul de dinainte.
+                keys.append("sleep 0.3")
+                keys.extend(["input keyevent 21; sleep 0.25"] * (caret - text.rindex("\n", 0, caret) - 1))
+            for k in what:
+                if k == "litere":
+                    for _ in range(random.randint(2, 4)):
+                        text = text[:caret] + chr(97 + letters % 26) + text[caret:]
+                        codes.append(29 + letters % 26)
+                        caret, letters = caret + 1, letters + 1
+                elif k == "Enter":
+                    text = text[:caret] + "\n" + text[caret:]
+                    codes.append(66)
+                    caret += 1
+                else:  # la începutul paragrafului: se unește cu cel de dinainte
+                    caret = text.rindex("\n", 0, caret)
+                    text = text[:caret] + text[caret + 1:]
+                    codes.append(67)
+            keys.append("input keyevent " + " ".join(map(str, codes)) + f"; sleep {random.choice([0, 0.2, 0.4, 0.6, 0.8, 1.2])}")
+
+        for i in range(24):
+            press("Enter", "litere")
+            press("litere")
+            if i % 3 == 2:
+                press("Backspace", "litere")
+        with borrowed(HEAVY, probe_docs.long_docx()):
+            write("ușor de atins", "INCEPUT")
+            pid, start = sh(f"pidof {PKG}").strip(), time.time()
+            sh("; ".join(keys), timeout=300)
+            print(f"   {letters} litere în {time.time() - start:.0f} s")
+            assert sh(f"pidof {PKG}").strip() == pid, "aplicația s-a închis"
+            shot("pauze")
+            tap(t("common.save"))
+            tap(t("editor.overwrite"))
+            time.sleep(3)
+            wait_saved()
+            xml = zipfile.ZipFile(io.BytesIO(pull(HEAVY))).read("word/document.xml").decode("utf-8")
+            got = "\n".join("".join(re.findall(r"<w:t(?: [^>]*)?>([^<]*)</w:t>", p)) for p in xml.split("</w:p>"))
+            at = got.index("INCEPUT") + len("INCEPUT")
+            assert got[at:at + len(text)] == text, f"lipsesc litere sau s-au mutat:\n{text!r}\n{got[at:at + len(text) + 20]!r}"
+
+    @step("se închide din eroare: ciorna de urgență")
+    def _():
+        home()
+        open_file(DOC)
+        write("ușor de atins", "INAINTE")
+        before = adb("logcat", "-b", "crash", "-d")
+        assert PKG not in before, before[:3000]
+        sh(f"input text NOU; am crash {PKG}")  # o eroare cerută de noi, la o clipă după ultima literă
+        time.sleep(4)
+        assert "shell-induced crash" in adb("logcat", "-b", "crash", "-d"), "aplicația nu s-a închis din eroare"
+        sh("logcat -b crash -c")  # pe aceasta am cerut-o noi
+        print("   " + ", ".join(sh(f"su 0 ls /data/data/{PKG}/files/ciorna").split()))
+        sh(f"am force-stop {PKG}")
+        start_app()
+        wait(t("main.recover"), 40)  # întrebarea despre ciornă vine peste fereastra cu eroarea, care rămâne până o închizi
+        shot("dupa-eroare")
+        tap(t("main.recover"))
+        wait(t("main.crashTitle"))
+        tap(t("common.close"))
+        wait("INAINTENOU", 40, exact=False)
+        shot("ciorna-de-urgenta")
+        home()
 
     @step("copii de siguranță")
     def _():

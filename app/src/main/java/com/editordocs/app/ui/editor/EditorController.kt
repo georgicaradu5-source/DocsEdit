@@ -8,7 +8,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
@@ -18,7 +19,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import com.editordocs.app.core.CharStyle
 import com.editordocs.app.core.Chars
 import com.editordocs.app.core.Container
-import com.editordocs.app.core.ContainerKind
 import com.editordocs.app.core.DocxDocument
 import com.editordocs.app.core.EditNotice
 import com.editordocs.app.core.ParagraphBlock
@@ -27,7 +27,6 @@ import com.mohamedrejeb.richeditor.model.RichTextState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** Caracter invizibil pus la începutul editorului, ca să știm când apeși Backspace la început de paragraf. */
@@ -62,7 +61,23 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     /** Comentariile atinse, arătate în panoul de jos (null = panoul e închis). */
     var openComments by mutableStateOf<OpenComments?>(null)
 
-    val focusRequester = FocusRequester()
+    /**
+     * Câmpul din care tocmai s-a plecat (Enter, alt paragraf, altă formatare). Rămâne pe ecran, nevăzut, până trece tastatura
+     * la cel nou: literele venite între timp ajung încă la el, iar [carryOver] le mută la cursor.
+     */
+    class Leaving(val p: ParagraphBlock, val st: RichTextState) {
+        /** Textul și cursorul lui la ultima mutare. */
+        var text = st.annotatedString.text
+        var caret = st.selection.max
+    }
+
+    var leaving by mutableStateOf<Leaving?>(null)
+        private set
+
+    init {
+        // Literele trec imediat mai departe, chiar dacă noul câmp nu e încă pe ecran: altfel ar rămâne în cel nevăzut, nu în document.
+        scope.launch { snapshotFlow { leaving?.st?.annotatedString }.collect { carryOver() } }
+    }
 
     /** Chemat chiar înainte ca un alt paragraf să devină editabil (ecranul își notează unde e). */
     var beforeActivate: ((ParagraphBlock) -> Unit)? = null
@@ -76,6 +91,8 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     private var ignoreChanges = false
     /** Textul din editor la ultima verificare (fără caracterul de la început). */
     private var lastText = ""
+    /** Ultimul conținut al câmpului trecut prin [settle]. */
+    private var seen: AnnotatedString? = null
 
     val hasUnsavedChanges get() = pendingEdits || doc.hasUnsavedChanges
 
@@ -92,13 +109,14 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
 
     /** Face paragraful [p] editabil, cu cursorul la [offset]. */
     fun activate(p: ParagraphBlock, offset: Int, selectionEnd: Int = offset) {
+        if (active === p) { carryOver(); settle() } // poate avea și un Enter: atunci scriem deja în alt paragraf
         if (active === p && editor != null) {
             editor?.selection = TextRange(offset + 1, selectionEnd + 1)
             return
         }
         beforeActivate?.invoke(p)
         commit()
-        deactivateInternal()
+        deactivateInternal(moving = true)
         val base = doc.baseStyle(p)
         val st = RichTextState()
         ignoreChanges = true
@@ -117,11 +135,11 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         st.selection = TextRange(offset.coerceIn(0, len) + 1, selectionEnd.coerceIn(0, len) + 1)
         ignoreChanges = false
         activeBase = base
-        lastText = Chars.shown(c.text)
+        lastText = st.annotatedString.text.removePrefix(SENTINEL.toString())
         active = p
         editor = st
         pendingEdits = false
-        watch(p, st)
+        watch(st)
     }
 
     fun deactivate() {
@@ -130,35 +148,95 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         bump()
     }
 
-    private fun deactivateInternal() {
+    /** [moving]: scrisul continuă în alt câmp, vezi [leaving]. */
+    private fun deactivateInternal(moving: Boolean = false) {
         watchJob?.cancel()
         commitJob?.cancel()
         watchJob = null
         commitJob = null
+        val p = active
+        val st = editor
+        // Dacă nici câmpul de acum n-a apucat să primească tastatura, ea e tot la cel de dinainte.
+        if (!moving) leaving = null else if (leaving == null && p != null && st != null) leaving = Leaving(p, st)
         active = null
         editor = null
     }
 
-    private fun watch(p: ParagraphBlock, st: RichTextState) {
-        watchJob = scope.launch {
-            snapshotFlow { st.annotatedString }.drop(1).collect { ann ->
-                if (ignoreChanges || editor !== st) return@collect
-                val text = ann.text
-                when {
-                    !text.startsWith(SENTINEL) -> {
-                        // Doar Backspace la începutul paragrafului șterge caracterul ascuns și lasă restul neatins.
-                        // (Dacă ai selectat tot și ai scris peste, e o modificare obișnuită.)
-                        if (text == lastText) onBackspaceAtStart(p, st) else repairStart(p, st)
-                    }
-                    '\n' in text -> onEnter()
-                    else -> {
-                        lastText = text.substring(1)
-                        val sel = st.selection
-                        if (sel.min == 0) st.selection = TextRange(maxOf(1, sel.start), maxOf(1, sel.end))
-                        pendingEdits = true
-                        scheduleCommit()
-                    }
-                }
+    /**
+     * Câmpul [st] e pe ecran: ia ce a mai prins cel de dinainte, apoi tastatura trece la el ([focus]).
+     * Întâi trebuie să fie așezat pe rânduri cu tot textul lui ([shown]): tastatura pornește de la ce e pe ecran și ar șterge restul.
+     */
+    suspend fun takeOver(st: RichTextState, shown: () -> String?, focus: () -> Unit) {
+        for (i in 1..20) {
+            if (editor !== st) return
+            if (!carryOver() && shown() == st.annotatedString.text) break
+            withFrameNanos { }
+        }
+        focus()
+        leaving = null
+    }
+
+    /** Mută la cursor ce s-a mai scris (sau șters) în câmpul din care s-a plecat. Întoarce dacă a avut ce muta. */
+    private fun carryOver(): Boolean {
+        val from = leaving ?: return false
+        val st = editor ?: return false
+        val now = from.st.annotatedString.text
+        if (now == from.text) return false
+        var same = 0
+        while (same < minOf(from.caret, now.length) && from.text[same] == now[same]) same++
+        var after = 0
+        while (after < minOf(from.text.length, now.length) - same && from.text[from.text.length - 1 - after] == now[now.length - 1 - after]) after++
+        val deleted = from.text.length - after - same
+        val typed = now.substring(same, now.length - after)
+        from.text = now
+        from.caret = from.st.selection.max
+        val sel = st.selection
+        if (deleted > 0) st.removeTextRange(TextRange((sel.min - deleted).coerceAtLeast(0), sel.max))
+        insert(st, typed)
+        return true
+    }
+
+    /** Pune [typed] la cursor. */
+    private fun insert(st: RichTextState, typed: String) {
+        if ('\n' in typed) {
+            // Biblioteca află că are un singur paragraf abia când câmpul e pe ecran; până atunci, din Enter ar face spațiu.
+            val (text, styles) = readEditor(st)
+            val at = caretOf(st).coerceAtLeast(0)
+            val style = styles.getOrNull(at - 1) ?: styles.getOrNull(at) ?: activeBase
+            split(text.substring(0, at) + typed + text.substring(at), styles.take(at) + List(typed.length) { style } + styles.drop(at), at + typed.length)
+        } else if (typed.isNotEmpty()) st.addTextAfterSelection(typed)
+    }
+
+    private fun watch(st: RichTextState) {
+        seen = st.annotatedString
+        watchJob = scope.launch { snapshotFlow { st.annotatedString }.collect { if (editor === st) settle() } }
+    }
+
+    /**
+     * Ce s-a schimbat în câmp. Se cheamă la fiecare cadru, dar și înainte de a trece în alt loc:
+     * un Enter sau un Backspace la început poate fi atât de nou, încât [watch] încă n-a aflat de el.
+     */
+    private fun settle() {
+        val p = active ?: return
+        val st = editor ?: return
+        val ann = st.annotatedString
+        if (ignoreChanges || ann === seen) return
+        seen = ann
+        val text = ann.text
+        when {
+            !text.startsWith(SENTINEL) -> {
+                // Doar Backspace la începutul paragrafului șterge caracterul ascuns și lasă restul neatins
+                // (poate cu litere venite imediat după el). Dacă ai selectat tot și ai scris peste, e o modificare obișnuită.
+                if (text == lastText || lastText.isNotEmpty() && text.endsWith(lastText)) onBackspaceAtStart(p, st, text.length - lastText.length)
+                else repairStart(p, st)
+            }
+            '\n' in text -> onEnter()
+            else -> {
+                lastText = text.substring(1)
+                val sel = st.selection
+                if (sel.min == 0) st.selection = TextRange(maxOf(1, sel.start), maxOf(1, sel.end))
+                pendingEdits = true
+                scheduleCommit()
             }
         }
     }
@@ -195,6 +273,8 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
 
     /** Trimite documentului ce s-a scris în editor; de aici, „Anulează” ia separat ce mai scrii. */
     fun commit() {
+        carryOver()
+        settle()
         commitJob?.cancel()
         if (sendEdits() || unshown) bump()
         doc.history.close()
@@ -205,6 +285,7 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
      * Nici ecranul nu se reface acum, ci la prima pauză: o literă venită exact cât se așază lista la loc închidea aplicația.
      */
     fun commitForDraft() {
+        carryOver()
         doc.history.leaveOpen { if (sendEdits()) unshown = true }
     }
 
@@ -212,27 +293,35 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     private fun sendEdits(): Boolean {
         val p = active ?: return false
         val st = editor ?: return false
-        if (!pendingEdits) return false
         val (text, styles) = readEditor(st)
+        // Ultima literă poate fi atât de nouă, încât [watch] încă n-a aflat de ea.
+        if (!pendingEdits && text == lastText) return false
         val result = doc.applyEdit(
             p, text.replace("\n", ""), styles.filterIndexed { i, _ -> text[i] != '\n' },
             caret = if ('\n' in text) -1 else caretOf(st),
         )
         pendingEdits = false
+        lastText = text
         return result.isNotEmpty()
     }
 
     private fun onEnter() {
-        val p = active ?: return
         val st = editor ?: return
         val (text, styles) = readEditor(st)
-        // Doar primul Enter contează; dacă s-au lipit mai multe rânduri, fiecare devine paragraf.
-        val result = doc.applyEdit(p, text, styles, caret = caretOf(st))
+        split(text, styles, caretOf(st))
+    }
+
+    /** Paragraful activ are acum [text], cu unul sau mai multe Enter în el: îl împarte și mută scrisul unde e [caret]. */
+    private fun split(text: String, styles: List<CharStyle>, caret: Int) {
+        val p = active ?: return
+        // Dacă s-au lipit mai multe rânduri, fiecare devine paragraf.
+        val result = doc.applyEdit(p, text, styles, caret = caret)
         pendingEdits = false
-        deactivateInternal()
+        deactivateInternal(moving = true)
         bump()
-        val target = result.last()
-        activate(target, 0)
+        // Cursorul rămâne unde era în text: după Enter pot fi deja litere.
+        val row = if (caret < 0) result.lastIndex else text.substring(0, caret).count { it == '\n' }.coerceAtMost(result.lastIndex)
+        activate(result[row], if (caret < 0) 0 else caret - (text.lastIndexOf('\n', caret - 1) + 1))
     }
 
     /** Pune la loc caracterul ascuns de la început, păstrând ce ai scris. */
@@ -241,24 +330,23 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
         val cursor = st.selection.max
         doc.applyEdit(p, text.replace("\n", ""), styles.filterIndexed { i, _ -> text[i] != '\n' })
         pendingEdits = false
-        deactivateInternal()
+        deactivateInternal(moving = true)
         bump()
         activate(p, cursor.coerceAtMost(p.content.length))
     }
 
-    private fun onBackspaceAtStart(p: ParagraphBlock, st: RichTextState) {
+    /** [typed]: câte litere (poate și un Enter) au venit imediat după Backspace. */
+    private fun onBackspaceAtStart(p: ParagraphBlock, st: RichTextState, typed: Int) {
         val (text, styles) = readEditor(st)
-        doc.applyEdit(p, text, styles)
+        doc.applyEdit(p, text.drop(typed), styles.drop(typed))
         doc.history.close()
         pendingEdits = false
         val merged = doc.mergeWithPrevious(p)
-        deactivateInternal()
+        deactivateInternal(moving = true)
         bump()
-        if (merged != null) {
-            activate(merged.first, merged.second)
-        } else {
-            activate(p, 0) // primul paragraf: nu avem cu ce uni
-        }
+        // null = primul paragraf: nu avem cu ce uni
+        activate(merged?.first ?: p, merged?.second ?: 0)
+        editor?.let { insert(it, text.take(typed)) }
     }
 
     // ---------- Formatarea textului (paragraful activ) ----------
@@ -354,10 +442,10 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
 
     /** Rulează o schimbare de paragraf, apoi reactivează paragraful cu cursorul în același loc. */
     private fun paragraphOp(op: (ParagraphBlock) -> Unit) {
+        commit() // întâi: un Enter sau un Backspace de adineauri poate muta scrisul în alt paragraf
         val p = active ?: return
         val sel = editor?.selection ?: TextRange(1)
-        commit()
-        deactivateInternal()
+        deactivateInternal(moving = true)
         op(p)
         bump()
         activate(p, (sel.start - 1).coerceAtLeast(0), (sel.end - 1).coerceAtLeast(0))
@@ -372,18 +460,18 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
 
     val activeFormat get() = active?.let { doc.paraFormat(it) }
 
-    /** Notele de subsol se pot pune doar în textul documentului (nu într-o altă notă). */
-    val canInsertFootnote get() = active?.container?.kind.let { it == ContainerKind.BODY || it == ContainerKind.CELL }
+    /** Notele de subsol se pot pune doar în textul documentului, nu într-o altă notă (nici într-un tabel din ea). */
+    val canInsertFootnote get() = active?.container?.inNote == false
 
     /** Inserează o notă de subsol la cursor și mută cursorul în textul notei. */
     fun insertFootnote() {
+        commit()
         val p = active ?: return
         val pos = ((editor?.selection?.max ?: 1) - 1).coerceAtLeast(0)
-        commit()
-        deactivateInternal()
+        deactivateInternal(moving = true)
         val note: Container = doc.insertFootnote(p, pos)
         bump()
-        val np = note.allParagraphs().firstOrNull() ?: return
+        val np = note.allParagraphs().firstOrNull() ?: return deactivateInternal()
         scrollTarget = np
         activate(np, np.content.length)
     }
@@ -391,7 +479,7 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     /** Inserează un paragraf gol după un bloc (ex. după un tabel) și îl activează. */
     fun insertParagraphAfter(block: com.editordocs.app.core.Block) {
         commit()
-        deactivateInternal()
+        deactivateInternal(moving = true)
         val np = doc.insertParagraphAfter(block)
         bump()
         activate(np, 0)
@@ -469,10 +557,10 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
     // ---------- Mărire ----------
 
     fun changeZoom(factor: Float) {
+        commit()
         val p = active
         val sel = editor?.selection
-        commit()
-        deactivateInternal()
+        deactivateInternal(moving = true)
         zoom = (zoom * factor).coerceIn(0.6f, 3f)
         bump()
         if (p != null && sel != null) activate(p, (sel.start - 1).coerceAtLeast(0), (sel.end - 1).coerceAtLeast(0))

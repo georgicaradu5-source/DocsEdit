@@ -83,7 +83,11 @@ class DocxPackage private constructor(
         while ("rId$n" in used) n++
         val id = "rId$n"
         val dir = partPath.substringBeforeLast('/', "")
-        val relative = if (dir.isNotEmpty() && targetPath.startsWith("$dir/")) targetPath.removePrefix("$dir/") else "/$targetPath"
+        val relative = when {
+            partPath.isEmpty() -> targetPath // relațiile arhivei întregi
+            dir.isNotEmpty() && targetPath.startsWith("$dir/") -> targetPath.removePrefix("$dir/")
+            else -> "/$targetPath"
+        }
         root.appendChild(Xml.el("Relationship").set("Id", id).set("Type", type).set("Target", relative))
         putText(relsPath, Xml.serialize(doc))
         return id

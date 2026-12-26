@@ -162,10 +162,11 @@ def home():
     start_app()
     for _ in range(20):
         nodes = screen()
-        if find(TEXTS["ro"]["home.newDocument"], nodes=nodes) or find(TEXTS["en"]["home.newDocument"], nodes=nodes):
-            discard = find(t("main.discardChanges"), nodes=nodes)
-            if discard:
-                tap(discard)
+        # O ciornă rămasă de la un pas picat: întrebarea acoperă ecranul principal.
+        discard = find(t("main.discardChanges"), nodes=nodes)
+        if discard:
+            tap(discard)
+        elif find(TEXTS["ro"]["home.newDocument"], nodes=nodes) or find(TEXTS["en"]["home.newDocument"], nodes=nodes):
             return
         time.sleep(0.5)
     raise AssertionError(f"nu apare ecranul principal: {visible()}")
@@ -200,6 +201,18 @@ def pick(name):
 def open_file(name):
     tap(t("home.open"))
     pick(name)
+
+
+def wait_saved():
+    """„Salvat ✓” stă pe ecran doar 2,5 secunde și îl putem rata; dacă a salvat sau nu spune fișierul, verificat după."""
+    end = time.time() + 30
+    while time.time() < end:
+        nodes = screen()
+        busy = find(t("common.unsavedState"), nodes=nodes) or find(t("common.savingState"), nodes=nodes)
+        if find(t("editor.more"), nodes=nodes) and not busy:
+            return
+        time.sleep(0.5)
+    raise AssertionError(f"nu s-a salvat: {visible()}")
 
 
 def pull(name):
@@ -296,7 +309,7 @@ def main():
         before = zipfile.ZipFile(io.BytesIO(probe_docs.docx()))
         tap(t("common.save"))
         tap(t("editor.overwrite"))
-        wait(t("common.savedState"), 30)
+        wait_saved()
         after = zipfile.ZipFile(io.BytesIO(pull(DOC)))
         xml = after.read("word/document.xml").decode("utf-8")
         assert "PROBA" in xml, "textul scris nu e în fișier"
@@ -306,6 +319,39 @@ def main():
             if part != "word/document.xml":
                 assert after.read(part) == before.read(part), f"s-a schimbat {part}"
         shot("salvat")
+
+    @step("detalii fișier")
+    def _():
+        before = zipfile.ZipFile(io.BytesIO(pull(DOC)))
+        tap(t("editor.more"))
+        tap(t("details.title"))
+        wait("Ana Exemplu")
+        shot("detalii")
+        sh("input swipe 500 1900 500 700 600")
+        time.sleep(1)
+        shot("detalii-date")
+        tap(t("details.pickDate"))
+        time.sleep(1)
+        shot("detalii-calendar")
+        assert find("noiembrie 2026", exact=False), f"calendarul nu e în limba aplicației: {visible()}"
+        tap(t("common.cancel"))
+        for _ in range(2):
+            sh("input swipe 500 700 500 2000 400")
+        tap("Grădina din cartier")
+        sh("input keyevent KEYCODE_MOVE_END")
+        sh("input text X9")
+        wait("Grădina din cartierX9")
+        shot("detalii-scris")
+        tap(t("details.done"))
+        wait(t("common.unsavedState"))
+        tap(t("common.save"))
+        tap(t("editor.overwrite"))  # întreabă la fiecare salvare, cât nu ai bifat să nu mai întrebe
+        wait_saved()
+        after = zipfile.ZipFile(io.BytesIO(pull(DOC)))
+        assert "<dc:title>Grădina din cartierX9</dc:title>" in after.read("docProps/core.xml").decode("utf-8"), "titlul nou nu e în fișier"
+        for part in before.namelist():
+            if part != "docProps/core.xml":
+                assert after.read(part) == before.read(part), f"s-a schimbat {part}"
 
     @step("exportă PDF")
     def _():
@@ -421,6 +467,26 @@ def main():
         wait("Primul paragraf", 40, exact=False)
         time.sleep(2)
         shot("document-intunecat-1.3")
+
+    @step("salvează ca, apoi detaliile fișierului nou")
+    def _():
+        home()
+        open_file(DOC)
+        wait("PROBA", 40, exact=False)
+        tap(t("editor.more"))
+        tap(t("editor.saveAs"))
+        time.sleep(2)
+        button = next((n for n in screen() if n.text.upper() == "SAVE"), None)
+        assert button, f"nu găsesc butonul de salvare: {visible()}"
+        tap(button)
+        try:
+            tap(t("details.button"))
+            wait(t("details.title"))
+            wait("(1).docx", exact=False)
+            shot("detalii-dupa-salveaza-ca")
+        finally:
+            sh(f"rm '{DOWNLOADS}/{DOC.replace('.docx', ' (1).docx')}'")
+            scan()
 
     @step("fără închideri neașteptate")
     def _():

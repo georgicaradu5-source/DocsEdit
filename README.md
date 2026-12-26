@@ -20,6 +20,7 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
 - Anulează / Refă;
 - Caută și înlocuiește (cu opțiuni: majuscule, fără diacritice, cuvânt întreg);
 - Statistici: pagini, cuvinte, caractere, numărate ca în Word;
+- Detalii fișier: titlu, autor, date, firmă, proprietăți proprii; le poți schimba și rămân exact cum le-ai salvat;
 - Actualizează cuprinsul (automat din Word sau scris de mână): numerele de pagină puse din nou;
 - ciornă automată, recuperată dacă aplicația se închide înainte de salvare;
 - salvare rapidă în același fișier, **verificată**: documentul se scrie întâi în aplicație și se

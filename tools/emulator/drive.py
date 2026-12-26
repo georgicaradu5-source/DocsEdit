@@ -336,6 +336,7 @@ def main():
         tap(t("details.pickDate"))
         time.sleep(1)
         shot("detalii-calendar")
+        assert find("noiembrie 2026", exact=False), f"calendarul nu e în limba aplicației: {visible()}"
         tap(t("common.cancel"))
         for _ in range(2):
             sh("input swipe 500 700 500 2000 400")
@@ -494,6 +495,26 @@ def main():
         wait("Primul paragraf", 40, exact=False)
         time.sleep(2)
         shot("document-intunecat-1.3")
+
+    @step("salvează ca, apoi detaliile fișierului nou")
+    def _():
+        home()
+        open_file(DOC)
+        wait("PROBA", 40, exact=False)
+        tap(t("editor.more"))
+        tap(t("editor.saveAs"))
+        time.sleep(2)
+        button = next((n for n in screen() if n.text.upper() == "SAVE"), None)
+        assert button, f"nu găsesc butonul de salvare: {visible()}"
+        tap(button)
+        try:
+            tap(t("details.button"))
+            wait(t("details.title"))
+            wait("(1).docx", exact=False)
+            shot("detalii-dupa-salveaza-ca")
+        finally:
+            sh(f"rm '{DOWNLOADS}/{DOC.replace('.docx', ' (1).docx')}'")
+            scan()
 
     # La sfârșit, ca fișierele de aici să nu împingă din Recente ce caută pașii de mai sus.
     @step("fișiere care nu se pot deschide")

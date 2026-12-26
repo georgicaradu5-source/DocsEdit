@@ -500,7 +500,7 @@ def main():
     def _():
         home()
         open_file(DOC)
-        write("Primul paragraf", "NESALVAT")
+        write("ușor de atins", "NESALVAT")
         open_from_files(LONG)
         wait(t("common.dontSave"))
         shot("alt-fisier")
@@ -517,7 +517,7 @@ def main():
     def _():
         home()
         open_file(DOC)
-        write("Primul paragraf", "CIORNA")
+        write("ușor de atins", "CIORNA")
         sh("input keyevent KEYCODE_HOME")
         time.sleep(2)
         sh(f"am kill {PKG}")

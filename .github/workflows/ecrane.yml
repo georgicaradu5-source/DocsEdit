@@ -1,0 +1,76 @@
+# Pornește aplicația pe un telefon Android virtual, o folosește ca un om și face capturi (vezi tools/emulator).
+# E separat de construire: dacă pică, APK-ul tot se publică.
+name: Ecrane pe telefon virtual
+
+on:
+  pull_request:
+    paths: ["app/**", "tools/emulator/**", ".github/workflows/ecrane.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecrane-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ecrane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      IMAGE: system-images;android-35;google_apis;x86_64
+      # Altfel avdmanager și emulatorul caută telefonul virtual în dosare diferite.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Construiește APK
+        run: ./gradlew assembleRelease
+
+      - name: Pregătește telefonul virtual
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          BIN="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$BIN/sdkmanager" --install platform-tools emulator "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$BIN/avdmanager" create avd -n proba -k "$IMAGE" -d pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Pornește telefonul virtual
+        run: |
+          nohup "$ANDROID_HOME/emulator/emulator" -avd proba -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          sleep 10; kill -0 $! || { cat emulator.log; exit 1; }
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
+          sleep 10
+
+      - name: Folosește aplicația
+        run: python3 tools/emulator/drive.py app/build/outputs/apk/release/app-release.apk capturi
+
+      - name: Planșe cu capturile micșorate
+        if: always()
+        run: |
+          python3 -c "import PIL" 2>/dev/null || sudo apt-get install -y -qq python3-pil > /dev/null
+          python3 tools/emulator/sheets.py capturi planse
+
+      # Și în jurnal, ca text: de acolo pot fi citite și fără să descarci arhiva.
+      - name: Planșele, în jurnal
+        if: always()
+        run: for f in $(ls planse/*.jpg); do echo "@@@ $f"; base64 -w 4000 "$f"; echo "@@@ gata"; done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturi
+          path: capturi

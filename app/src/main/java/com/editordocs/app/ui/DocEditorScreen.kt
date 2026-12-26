@@ -55,6 +55,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.editordocs.app.DraftKeeper
 import com.editordocs.app.Drafts
 import com.editordocs.app.Backups
 import com.editordocs.app.FileUtils
@@ -132,9 +133,7 @@ fun DocEditorScreen(
     val originalCopy = remember { File(context.cacheDir, "original.docx") }
 
     // Ciorna acestui document; o continuăm pe cea recuperată.
-    val draftKey = remember { recover?.key ?: Drafts.newKey() }
-    // Am scris o ciornă în sesiunea asta? (doar pe aceea o ștergem)
-    var wroteDraft by remember { mutableStateOf(recover != null) }
+    val draft = remember { DraftKeeper(context, recover?.key ?: Drafts.newKey()) }
 
     LaunchedEffect(uri) {
         // Avem fișierul întreg în aplicație? Atunci, dacă nu se deschide, putem spune ce e de fapt.
@@ -210,16 +209,13 @@ fun DocEditorScreen(
         if (ctl.hasUnsavedChanges) {
             ctl.commit()
             val job = ctl.doc.prepareSave()
+            val number = draft.next()
             val target = saveUri
             val n = name
             try {
-                withContext(Dispatchers.IO) { Drafts.write(context, draftKey, job, target, n) }
-                wroteDraft = true
+                withContext(Dispatchers.IO) { draft.write(number, job, target, n) }
             } catch (_: Exception) {
             }
-        } else if (wroteDraft) {
-            withContext(Dispatchers.IO) { Drafts.delete(context, draftKey) }
-            wroteDraft = false
         }
     }
 
@@ -228,7 +224,7 @@ fun DocEditorScreen(
      * Dacă documentul nu s-a deschis încă (sau nu se poate deschide), n-ai ales nimic: ciorna rămâne.
      */
     fun leave(next: () -> Unit = onClose) {
-        if (wroteDraft && controller != null) Drafts.delete(context, draftKey)
+        if (controller != null) draft.drop()
         next()
     }
 
@@ -270,10 +266,7 @@ fun DocEditorScreen(
                 saveUri = target
                 name = FileUtils.displayName(context, target)
                 saveState = SaveState.SAVED
-                if (!ctl.hasUnsavedChanges && wroteDraft) {
-                    withContext(Dispatchers.IO) { Drafts.delete(context, draftKey) }
-                    wroteDraft = false
-                }
+                if (!ctl.hasUnsavedChanges) draft.drop() // altfel ciorna rămâne: are ce ai scris cât se salva
                 if (afterSave != null) return@launch // urmează plecarea (mai jos)
                 // Un fișier nou: poate vrei să-i pui titlul sau autorul.
                 if (isSaveAs) scope.launch {

@@ -231,6 +231,16 @@ class UnsavedWorkTest : AppTest() {
         assertEquals(0, drafts().size); assertArrayEquals(before, a.data); assertFalse(shown(S.main.recover))
     }
 
+    // ---------- Bănuiala b1: ciorna veche oferită după ce am terminat cu documentul ----------
+
+    @Test fun `ies cat se scrie ciorna - nu ramane nimic de oferit`() {
+        val a = docx("A.docx", "Documentul A", weight = 40_000_000); start(a, "Documentul A"); type("Documentul A", "MUNCA ") // mare: ciorna se scrie câteva clipe
+        rule.mainClock.advanceTimeBy(5100) // începe scrierea ciornei
+        backToQuestion(); tap(S.common.exitWithoutSaving); waitFor("ieșirea") { shown(S.home.recents) }
+        repeat(40) { Thread.sleep(100); rule.waitForIdle() }
+        assertEquals("am renunțat la modificări, dar ciorna a rămas", 0, drafts().size)
+    }
+
     // ---------- Problema 12: ciorna doar după o pauză ----------
 
     @Ignore("problema 12")

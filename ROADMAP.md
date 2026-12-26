@@ -236,7 +236,7 @@ Bănuite, din citirea codului (fără test încă; întâi se reproduc, apoi se 
 
 | Cod | Ce bănuim | Unde | Stare |
 |---|---|---|---|
-| b1 | O ciornă veche poate fi oferită după salvare | `ui/DocEditorScreen.kt` | ☐ (PR A) |
+| b1 | O ciornă veche poate fi oferită după salvare sau după „Ieși fără salvare” (reprodusă: dacă ieși cât se scrie ciorna) | `Drafts.kt`, `ui/DocEditorScreen.kt` | reparată, în probă (PR A) |
 | b2 | „Anulează” în PDF, după o salvare, nu arată că fișierul s-a schimbat | `ui/PdfEditorScreen.kt` | ☐ |
 | b3 | Două salvări în același timp folosesc același fișier temporar | `ui/DocEditorScreen.kt`, `ui/PdfEditorScreen.kt` | ☐ |
 | b4 | Un PDF semnat își pierde semnătura la salvare, fără avertisment | `pdf/PdfSaver.kt` | ☐ |

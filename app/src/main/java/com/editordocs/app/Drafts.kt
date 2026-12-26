@@ -47,15 +47,20 @@ object Drafts {
     /** Pune fișierul pregătit [tmp] în locul ciornei [key]. */
     internal fun put(context: Context, key: String, tmp: File, uri: Uri?, name: String) {
         // Întâi numele documentului, apoi ciorna: dacă aplicația e închisă între ele, ciorna tot are nume.
-        meta(context, key).writeText(
+        val about = File(dir(context), "$key.json.tmp")
+        about.writeText(
             JSONObject()
                 .put("uri", uri?.toString() ?: "")
                 .put("name", name)
                 .put("time", System.currentTimeMillis())
                 .toString()
         )
-        val file = file(context, key)
-        if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+        replace(about, meta(context, key))
+        replace(tmp, file(context, key))
+    }
+
+    private fun replace(from: File, to: File) {
+        if (!from.renameTo(to)) { from.copyTo(to, overwrite = true); from.delete() }
     }
 
     /** Toate ciornele, cea mai nouă prima. */

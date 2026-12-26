@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -121,6 +122,8 @@ fun DocEditorScreen(
     // Am suprascris deja originalul? Atunci copia de la deschidere nu mai e versiunea de pe disc.
     var savedOverOriginal by remember { mutableStateOf(false) }
     var saveState by remember { mutableStateOf(SaveState.IDLE) }
+    /** Câte salvări au reușit de la deschidere. */
+    var savedTimes by remember { mutableIntStateOf(0) }
     var exporting by remember { mutableStateOf(false) }
     var tocBusy by remember { mutableStateOf(false) }
     var tocResult by remember { mutableStateOf<TocResult?>(null) }
@@ -298,6 +301,7 @@ fun DocEditorScreen(
                 saveUri = target
                 name = FileUtils.displayName(context, target)
                 saveState = SaveState.SAVED
+                savedTimes++
                 if (!ctl.hasUnsavedChanges) draft.drop() // altfel ciorna rămâne: are ce ai scris cât se salva
                 if (afterSave != null) return@launch // urmează plecarea (mai jos)
                 // Un fișier nou: poate vrei să-i pui titlul sau autorul.
@@ -416,9 +420,8 @@ fun DocEditorScreen(
     }
 
     // Plecarea cerută cu „Salvează”: abia când tot ce ai scris e în fișier. Dacă ai mai scris cât se salva, mai salvăm o dată.
-    LaunchedEffect(saveState) {
-        val next = afterSave
-        if (saveState != SaveState.SAVED || next == null) return@LaunchedEffect
+    LaunchedEffect(savedTimes) {
+        val next = afterSave ?: return@LaunchedEffect
         saveState = SaveState.IDLE
         if (controller?.hasUnsavedChanges == true) save() else leave(next)
     }

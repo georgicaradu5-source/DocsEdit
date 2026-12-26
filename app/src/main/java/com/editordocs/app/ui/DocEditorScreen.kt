@@ -223,9 +223,12 @@ fun DocEditorScreen(
         }
     }
 
-    /** Plecarea din editor, spre ecranul principal sau spre alt fișier; ciorna nu mai trebuie (s-a salvat sau ai ales să renunți). */
+    /**
+     * Plecarea din editor, spre ecranul principal sau spre alt fișier; ciorna nu mai trebuie (s-a salvat sau ai ales să renunți).
+     * Dacă documentul nu s-a deschis încă (sau nu se poate deschide), n-ai ales nimic: ciorna rămâne.
+     */
     fun leave(next: () -> Unit = onClose) {
-        if (wroteDraft) Drafts.delete(context, draftKey)
+        if (wroteDraft && controller != null) Drafts.delete(context, draftKey)
         next()
     }
 

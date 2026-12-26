@@ -209,13 +209,26 @@ class UnsavedWorkTest : AppTest() {
         start(); tap(S.main.recover); waitText("Munca recuperata"); assertTrue(inDraft("Munca recuperata"))
     }
 
-    @Ignore("problema 8")
     @Test fun `Recupereaza, apoi Inapoi inainte sa se incarce`() {
         val a = docx("A.docx", "Documentul A"); oldDraft(a, "A.docx", "Munca recuperata")
         val slow = CountDownLatch(1); a.slowRead = slow // originalul e pe Drive, rețeaua e lentă
         start(); tap(S.main.recover); back(); settle(500)
         val kept = inDraft("Munca recuperata"); slow.countDown()
         assertTrue("ciorna s-a șters fără să fi fost deschisă", kept)
+    }
+
+    @Test fun `o ciorna care nu se deschide ramane pana renunt eu la ea`() {
+        val a = docx("A.docx", "Documentul A"); oldDraft(a, "A.docx", "Munca recuperata")
+        val file = File(context.filesDir, "ciorna/ciorna.docx"); file.writeBytes(file.readBytes().copyOf(1000)) // stricată
+        start(); tap(S.main.recover); settle(1000); back(); settle(500)
+        assertTrue("ciorna s-a șters fără să fi fost deschisă", file.exists())
+        tap(S.main.discardChanges); settle(500); assertFalse(file.exists())
+    }
+
+    @Test fun `ies fara salvare dintr-o ciorna recuperata - am renuntat la ea`() {
+        val a = docx("A.docx", "Documentul A"); val before = a.data; oldDraft(a, "A.docx", "Munca recuperata")
+        start(); tap(S.main.recover); waitText("Munca recuperata"); settle(500); back(); tap(S.common.exitWithoutSaving); settle(1000)
+        assertEquals(0, drafts().size); assertArrayEquals(before, a.data); assertFalse(shown(S.main.recover))
     }
 
     // ---------- Problema 12: ciorna doar după o pauză ----------

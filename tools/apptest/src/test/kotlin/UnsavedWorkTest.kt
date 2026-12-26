@@ -299,4 +299,16 @@ class UnsavedWorkTest : AppTest() {
         repeat(20) { type("Documentul A", "x$it "); settle(2000) }
         assertTrue("40 de secunde de scris și nicio ciornă", inDraft("x9"))
     }
+
+    @Test fun `document mare - ciorna se scrie mai rar, dar tot imediat ce plec din aplicatie`() {
+        val a = docx("A.docx", "Documentul A", weight = 15_000_000); start(a, "Documentul A")
+        type("Documentul A", "UNU "); settle(5100); waitFor("prima ciornă") { inDraft("UNU") }
+        type("Documentul A", "DOI "); repeat(5) { settle(5000) }; Thread.sleep(2000)
+        assertFalse("scrie 15 MB la fiecare 5 secunde", inDraft("DOI"))
+        repeat(8) { settle(5000) }; waitFor("a doua ciornă") { inDraft("DOI") }
+        type("Documentul A", "TREI "); app!!.moveToState(Lifecycle.State.CREATED)
+        val end = System.currentTimeMillis() + 10_000
+        while (!inDraft("TREI") && System.currentTimeMillis() < end) Thread.sleep(50)
+        assertTrue("dacă telefonul închide acum aplicația, textul se pierde", inDraft("TREI"))
+    }
 }

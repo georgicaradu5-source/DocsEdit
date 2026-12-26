@@ -658,7 +658,7 @@ object EnStrings : Strings {
                 "• ⋮ → “Save as…” creates a new file, with the name and location you choose.",
                 "• Backups: before each overwrite, the app keeps the document's previous version (the last 10 for each document). Find them on the home screen under “Backups”, where you can open, save as a new file, restore or delete them. With ⇅ you sort them by document, by date (newest or oldest first) or by size.",
                 "• Verified saving: the document is first written inside the app and checked, then copied over the file, which is read back to make sure it came out identical. If something goes wrong, the previous version is put back and your changes stay in the app.",
-                "• Automatic draft: every few seconds while you type and when you leave the app, a draft is kept, one for each document. If the phone closes the app before you save, the next time it starts it asks whether you want to recover your changes.",
+                "• Automatic draft: every few seconds while you type (in large documents, at least once a minute) and when you leave the app, a draft is kept, one for each document. If the phone closes the app before you save, the next time it starts it asks whether you want to recover your changes.",
                 "• At the top, under the name, you see the status: “Unsaved changes”, “Saving…” or “Saved ✓”.",
                 "• Saving changes only the edited paragraphs; the rest of the document stays exactly as in the original.",
             ),

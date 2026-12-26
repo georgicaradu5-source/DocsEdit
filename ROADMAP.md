@@ -230,7 +230,7 @@ Fiecare problemă are un test care o reproduce. Cele nereparate sunt oprite cu `
 | 9 | Ce schimbi într-un tabel aflat într-o notă de subsol nu se salvează, deși scrie „Salvat” | gravă, rară | PR B | reparată, în probă (PR B) |
 | 10 | Prima scriere iese tăiată, a doua nu se mai deschide: versiunea veche nu e pusă la loc | medie | PR C | ☐ |
 | 11 | Nu se poate face copia de siguranță, dar salvarea merge mai departe peste document | medie | PR C | ☐ |
-| 12 | Ciorna apare doar după o pauză de 3 secunde și nu când pleci din aplicație. La PDF nu există deloc ciornă | medie | PR A | la Word: reparată, în probă (PR A); la PDF: ☐, de hotărât |
+| 12 | Ciorna apare doar după o pauză de 3 secunde și nu când pleci din aplicație. La PDF nu există deloc ciornă | medie | PR A | la Word: reparată, în probă (PR A); la PDF: ☐, amânată, o hotărâm după PR C |
 
 Bănuite, din citirea codului (fără test încă; întâi se reproduc, apoi se repară):
 
@@ -243,8 +243,17 @@ Bănuite, din citirea codului (fără test încă; întâi se reproduc, apoi se 
 | b5 | Aplicația se poate închide când adaugi o notă sau detalii într-un fișier Word neobișnuit | `core/DocxPackage.kt` | ☐ |
 | b6 | Mesaj greșit când nu e loc pentru copia de siguranță | `ui/DocEditorScreen.kt` | ☐ |
 | b7 | O notă de subsol nouă, pusă într-un tabel aflat într-o altă notă, închide aplicația (reprodusă la PR B; Word nu permite note în note, deci butonul trebuie oprit acolo) | `ui/editor/EditorController.kt` | ☐ |
+| b8 | Același fișier poate veni cu două adrese (ex. din WhatsApp și din Fișiere): ciorna lui nu e găsită dacă îl deschizi din alt loc | `MainActivity.kt`, `Drafts.kt` | ☐ |
+| b9 | O notă nouă pusă înaintea uneia vechi: LibreOffice arată textele celor două note inversate, pentru că le ia după numărul lor intern, nu după trimitere (reprodusă la PR B; fișierul e corect după standard). De văzut în Word și în Google Docs | `core/DocxDocument.kt` | ☐ |
+| b10 | Faci o pauză din scris, apoi reîncepi exact în clipa în care lista documentului se reface: aplicația se închide. Reprodusă la PR B pe calculator, cu litere strecurate anume între doi pași ai ecranului; e mai veche decât PR-urile 2–9. Tot așa se închidea la ciorna scrisă în timp ce scrii (apărut cu PR A, reparat în PR B). Ce ai scris până la ultima ciornă se recuperează | `ui/editor/ScrollKeeper.kt` | ☐ |
 
 Mărunte, reproduse, fără text pierdut: (a) un rând nou din fișierul Word rupe paragraful în două la prima modificare (`core/DocxDocument.kt`, test cu `@Ignore("mărunt a")`); (b) un titlu unit cu un paragraf obișnuit arată pe ecran altfel decât după redeschidere. Din citirea codului: (c) o imagine dintr-un tabel aflat într-o notă e căutată în locul greșit, deci nu se vede sau se vede alta (`ui/editor/DocumentView.kt`, `pdf/DocSnapshot.kt`).
+
+Ciorna la documentele mari, măsurată la PR B pe telefonul virtual (101 pagini, 150 de note, 25 de poze, 13,6 MB):
+- pregătirea ține ecranul pe loc 69 ms, iar scrierea durează 1,5 secunde, în fundal;
+- fiecare ciornă scrie 13,6 MB, deci la 5 secunde ar fi scris circa 160 MB pe minut;
+- ales: la documentele mici, tot la 5 secunde. De la circa 1 MB în sus, mai rar, ca să nu scrie peste 12 MB pe minut, dar cel puțin o dată pe minut. La fel dacă ecranul stă pe loc peste 50 ms la două ciorne la rând;
+- când pleci din aplicație, ciorna se scrie imediat, oricât de mare e documentul.
 
 **A4 – teste automate în CI.** ☑ v0.1.35 `tools/coretest` devine test JUnit rulat la fiecare push. Acoperă:
 - deschidere, editare, salvare, căutare, statistici, cuprins;

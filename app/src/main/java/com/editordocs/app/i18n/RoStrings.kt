@@ -666,7 +666,7 @@ object RoStrings : Strings {
                 "• ⋮ → „Salvează ca…” creează un fișier nou, cu numele și locul alese de tine.",
                 "• Copii de siguranță: înainte de fiecare suprascriere, aplicația păstrează versiunea de dinainte a documentului (ultimele 10 pentru fiecare document). Le găsești pe ecranul principal, la „Copii de siguranță”, unde le poți deschide, salva ca fișier nou, restaura sau șterge. Cu ⇅ le ordonezi pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime.",
                 "• Salvare verificată: documentul se scrie întâi în aplicație și se verifică, abia apoi se copiază peste fișier, care e citit înapoi ca să fie sigur că a ieșit identic. Dacă ceva nu iese bine, versiunea de dinainte e pusă la loc, iar modificările tale rămân în aplicație.",
-                "• Ciornă automată: la câteva secunde cât scrii și când pleci din aplicație, se păstrează o ciornă, câte una pentru fiecare document. Dacă telefonul închide aplicația înainte să salvezi, la următoarea pornire te întreabă dacă vrei să recuperezi modificările.",
+                "• Ciornă automată: la câteva secunde cât scrii (la documentele mari, la cel mult un minut) și când pleci din aplicație, se păstrează o ciornă, câte una pentru fiecare document. Dacă telefonul închide aplicația înainte să salvezi, la următoarea pornire te întreabă dacă vrei să recuperezi modificările.",
                 "• Sus, sub nume, vezi starea: „Modificări nesalvate”, „Se salvează…” sau „Salvat ✓”.",
                 "• Salvarea schimbă doar paragrafele modificate; restul documentului rămâne exact ca în original.",
             ),

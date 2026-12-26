@@ -746,6 +746,7 @@ private fun ImageAtomView(
 
 @Composable
 private fun TableView(controller: EditorController, t: TableBlock, width: Dp) {
+    val rev = controller.revision // același tabel, dar poate cu alte paragrafe: fără asta, Compose nu l-ar desena din nou
     val widths = t.gridWidths
     val totalUnits = if (widths.isNotEmpty()) widths.sum().coerceAtLeast(1) else t.rows.maxOfOrNull { r -> r.cells.sumOf { it.gridSpan } }?.coerceAtLeast(1) ?: 1
     Column(
@@ -774,7 +775,7 @@ private fun TableView(controller: EditorController, t: TableBlock, width: Dp) {
                     val cellWidth = (width * norm[ci] - 8.dp).coerceAtLeast(24.dp)
                     Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
                         if (cell.vMerge != "continue") {
-                            val blocks = cell.content.blocks
+                            val blocks = remember(cell, rev) { cell.content.blocks.toList() }
                             blocks.forEachIndexed { i, b ->
                                 when (b) {
                                     is ParagraphBlock -> ParagraphView(

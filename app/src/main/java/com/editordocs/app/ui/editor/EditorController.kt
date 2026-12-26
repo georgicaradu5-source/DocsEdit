@@ -18,7 +18,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import com.editordocs.app.core.CharStyle
 import com.editordocs.app.core.Chars
 import com.editordocs.app.core.Container
-import com.editordocs.app.core.ContainerKind
 import com.editordocs.app.core.DocxDocument
 import com.editordocs.app.core.EditNotice
 import com.editordocs.app.core.ParagraphBlock
@@ -431,8 +430,8 @@ class EditorController(val doc: DocxDocument, private val scope: CoroutineScope)
 
     val activeFormat get() = active?.let { doc.paraFormat(it) }
 
-    /** Notele de subsol se pot pune doar în textul documentului (nu într-o altă notă). */
-    val canInsertFootnote get() = active?.container?.kind.let { it == ContainerKind.BODY || it == ContainerKind.CELL }
+    /** Notele de subsol se pot pune doar în textul documentului, nu într-o altă notă (nici într-un tabel din ea). */
+    val canInsertFootnote get() = active?.container?.inNote == false
 
     /** Inserează o notă de subsol la cursor și mută cursorul în textul notei. */
     fun insertFootnote() {

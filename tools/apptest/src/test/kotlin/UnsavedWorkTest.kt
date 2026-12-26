@@ -178,13 +178,28 @@ class UnsavedWorkTest : AppTest() {
 
     // ---------- Problema 7: desenat în timpul salvării ----------
 
-    @Ignore("problema 7")
     @Test fun `desenez cat se salveaza PDF-ul, apoi Inapoi`() {
         val p = pdf("P.pdf"); val out = remote("P - editat.pdf"); val slow = CountDownLatch(1); out.slowWrite = slow
         start(p, "Pagina 1"); tapIcon(S.pdf.pen); draw(.4f); tapIcon(S.common.save); choose(out); waitFor("scrierea") { out.writing }
         draw(.6f); val accepted = enabled(S.pdf.undoLast)
         slow.countDown(); waitText("P - editat.pdf"); back(); settle(1000)
         assertTrue("desenul făcut între timp nu e în fișier și n-am fost întrebat", !accepted || out.lines == 2 || shown(S.common.unsavedTitle))
+    }
+
+    @Test fun `cat se salveaza PDF-ul nu pot desena, anula sau sterge, iar dupa aceea pot`() {
+        val p = pdf("P.pdf", pages = 2); val out = remote("P - editat.pdf"); val slow = CountDownLatch(1); out.slowWrite = slow
+        start(p, "Pagina 1"); tapIcon(S.pdf.pen); draw(.4f); tapIcon(S.common.save); choose(out); waitFor("scrierea") { out.writing }
+        draw(.6f); assertFalse(enabled(S.pdf.undoLast)); tapIcon(S.pdf.deletePage); assertFalse(shown(S.pdf.deletePageTitle))
+        slow.countDown(); waitText("P - editat.pdf"); settle(500)
+        tapIcon(S.pdf.undoLast); assertFalse("desenul din timpul salvării n-ar fi trebuit primit", enabled(S.pdf.undoLast))
+        draw(.6f); assertTrue(enabled(S.pdf.undoLast)); back(); waitText(S.common.unsavedTitle)
+    }
+
+    @Test fun `ies cu Salveaza cat se salveaza deja PDF-ul - asteapta, nu cere inca un loc`() {
+        val p = pdf("P.pdf"); val out = remote("P - editat.pdf"); val slow = CountDownLatch(1); out.slowWrite = slow
+        start(p, "Pagina 1"); tapIcon(S.pdf.pen); draw(.4f); tapIcon(S.common.save); choose(out); waitFor("scrierea") { out.writing }
+        back(); waitText(S.common.unsavedTitle); tap(S.common.save); assertFalse("a cerut încă un loc pentru fișier", asksForPlace())
+        slow.countDown(); waitFor("ieșirea") { shown(S.home.recents) }; assertEquals(1, out.lines)
     }
 
     // ---------- Problema 8: ciorna ștearsă la recuperare ----------

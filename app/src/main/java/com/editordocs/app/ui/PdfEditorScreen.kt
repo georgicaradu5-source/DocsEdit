@@ -225,6 +225,17 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
 
     fun askSave() = saveLauncher.launch(FileUtils.baseName(name) + S.pdf.editedSuffix + ".pdf")
 
+    /** Plecarea cerută cu „Salvează”, spre [next]. */
+    fun saveThen(next: () -> Unit) {
+        when {
+            !dirty -> next() // s-a terminat de salvat între timp
+            else -> {
+                afterSave = next
+                if (!busy) askSave() // altfel așteptăm salvarea în curs: cât ține, nu se poate desena, deci are tot
+            }
+        }
+    }
+
     fun addMark(page: PageEdits, mark: Mark) {
         page.marks.add(mark)
         history.add(page)
@@ -245,8 +256,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
             name, next,
             onSave = {
                 nextFile = null
-                afterSave = next.open
-                if (!busy) askSave() // altfel așteptăm salvarea în curs
+                saveThen(next.open)
             },
             onDontSave = {
                 nextFile = null
@@ -274,7 +284,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                                 val page = history.removeLastOrNull()
                                 page?.marks?.removeLastOrNull()
                             },
-                            enabled = history.isNotEmpty(),
+                            enabled = history.isNotEmpty() && !busy,
                         ) {
                             Icon(Icons.Filled.Undo, contentDescription = S.pdf.undoLast)
                         }
@@ -400,7 +410,14 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                   }
                 }
             }
-            if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center))
+            // Cât se salvează, paginile nu primesc atingeri: ce ai desena acum n-ar mai ajunge în fișier.
+            if (busy) Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0x88FFFFFF))
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
         }
     }
 
@@ -424,6 +441,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                         if (text.isNotBlank()) addMark(page, Mark.Note(position, text, color, TEXT_SIZE))
                         textTarget = null
                     },
+                    enabled = !busy,
                 ) { Text(S.pdf.add) }
             },
             dismissButton = { TextButton(onClick = { textTarget = null }) { Text(S.common.discard) } },
@@ -441,7 +459,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                     history.removeAll { it === page }
                     dirty = true
                     pageToDelete = null
-                }) { Text(S.common.delete) }
+                }, enabled = !busy) { Text(S.common.delete) }
             },
             dismissButton = { TextButton(onClick = { pageToDelete = null }) { Text(S.common.discard) } },
         )
@@ -455,8 +473,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
-                    afterSave = onClose
-                    askSave()
+                    saveThen(onClose)
                 }) { Text(S.common.save) }
             },
             dismissButton = {

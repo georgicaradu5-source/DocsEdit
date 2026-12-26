@@ -225,7 +225,7 @@ Fiecare problemă are un test care o reproduce. Cele nereparate sunt oprite cu `
 | 4 | „Salvează ca”, PDF-ul și „Salvează copia” peste un fișier care există: nicio copie de siguranță a celui vechi | gravă | PR C | ☐ |
 | 5 | Un PDF desenat nu se salvează | gravă | PR 7 | în probă (PR 7) |
 | 6 | Ce scrii cât se salvează se pierde la Înapoi → „Salvează” | gravă | PR A | reparată, în probă (PR A) |
-| 7 | Ce desenezi pe PDF cât se salvează nu ajunge în fișier, iar la ieșire nu ești întrebat | gravă | PR A | ☐ |
+| 7 | Ce desenezi pe PDF cât se salvează nu ajunge în fișier, iar la ieșire nu ești întrebat | gravă | PR A | reparată, în probă (PR A) |
 | 8 | „Recuperează”, apoi Înapoi înainte să se încarce: ciorna se șterge | gravă | PR A | ☐ |
 | 9 | Ce schimbi într-un tabel aflat într-o notă de subsol nu se salvează, deși scrie „Salvat” | gravă, rară | PR B | ☐ |
 | 10 | Prima scriere iese tăiată, a doua nu se mai deschide: versiunea veche nu e pusă la loc | medie | PR C | ☐ |

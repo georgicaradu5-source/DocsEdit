@@ -37,8 +37,9 @@ import java.util.zip.ZipInputStream
 /** Afișarea paginilor PDF nu există pe calculator: aici paginile sunt albe, restul ecranului e cel adevărat. */
 @Implements(PdfRenderer::class)
 class BlankRenderer {
-    @Implementation fun __constructor__(fd: ParcelFileDescriptor) {}
-    @Implementation fun getPageCount() = 1
+    private var pages = 1
+    @Implementation fun __constructor__(fd: ParcelFileDescriptor) { pages = PDDocument.load(FileInputStream(fd.fileDescriptor)).use { it.numberOfPages } }
+    @Implementation fun getPageCount() = pages
     @Implementation fun openPage(i: Int): PdfRenderer.Page = Shadow.newInstanceOf(PdfRenderer.Page::class.java)
     @Implementation fun close() {}
 }
@@ -154,6 +155,9 @@ abstract class AppTest {
         }
         rule.waitForIdle()
     }
+
+    /** S-a deschis ecranul telefonului de ales locul? */
+    protected fun asksForPlace(): Boolean { var asks = false; app!!.onActivity { asks = Shadows.shadowOf(it).peekNextStartedActivityForResult() != null }; return asks }
 
     // ---------- Ecranul ----------
 

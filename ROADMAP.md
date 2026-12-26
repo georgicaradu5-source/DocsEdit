@@ -227,7 +227,7 @@ Fiecare problemă are un test care o reproduce. Cele nereparate sunt oprite cu `
 | 6 | Ce scrii cât se salvează se pierde la Înapoi → „Salvează” | gravă | PR A | reparată, în probă (PR A) |
 | 7 | Ce desenezi pe PDF cât se salvează nu ajunge în fișier, iar la ieșire nu ești întrebat | gravă | PR A | reparată, în probă (PR A) |
 | 8 | „Recuperează”, apoi Înapoi înainte să se încarce: ciorna se șterge | gravă | PR A | reparată, în probă (PR A) |
-| 9 | Ce schimbi într-un tabel aflat într-o notă de subsol nu se salvează, deși scrie „Salvat” | gravă, rară | PR B | ☐ |
+| 9 | Ce schimbi într-un tabel aflat într-o notă de subsol nu se salvează, deși scrie „Salvat” | gravă, rară | PR B | reparată, în probă (PR B) |
 | 10 | Prima scriere iese tăiată, a doua nu se mai deschide: versiunea veche nu e pusă la loc | medie | PR C | ☐ |
 | 11 | Nu se poate face copia de siguranță, dar salvarea merge mai departe peste document | medie | PR C | ☐ |
 | 12 | Ciorna apare doar după o pauză de 3 secunde și nu când pleci din aplicație. La PDF nu există deloc ciornă | medie | PR A | la Word: reparată, în probă (PR A); la PDF: ☐, de hotărât |
@@ -242,8 +242,9 @@ Bănuite, din citirea codului (fără test încă; întâi se reproduc, apoi se 
 | b4 | Un PDF semnat își pierde semnătura la salvare, fără avertisment | `pdf/PdfSaver.kt` | ☐ |
 | b5 | Aplicația se poate închide când adaugi o notă sau detalii într-un fișier Word neobișnuit | `core/DocxPackage.kt` | ☐ |
 | b6 | Mesaj greșit când nu e loc pentru copia de siguranță | `ui/DocEditorScreen.kt` | ☐ |
+| b7 | O notă de subsol nouă, pusă într-un tabel aflat într-o altă notă, închide aplicația (reprodusă la PR B; Word nu permite note în note, deci butonul trebuie oprit acolo) | `ui/editor/EditorController.kt` | ☐ |
 
-Mărunte, reproduse, fără text pierdut: (a) un rând nou din fișierul Word rupe paragraful în două la prima modificare (`core/DocxDocument.kt`, test cu `@Ignore("mărunt a")`); (b) un titlu unit cu un paragraf obișnuit arată pe ecran altfel decât după redeschidere.
+Mărunte, reproduse, fără text pierdut: (a) un rând nou din fișierul Word rupe paragraful în două la prima modificare (`core/DocxDocument.kt`, test cu `@Ignore("mărunt a")`); (b) un titlu unit cu un paragraf obișnuit arată pe ecran altfel decât după redeschidere. Din citirea codului: (c) o imagine dintr-un tabel aflat într-o notă e căutată în locul greșit, deci nu se vede sau se vede alta (`ui/editor/DocumentView.kt`, `pdf/DocSnapshot.kt`).
 
 **A4 – teste automate în CI.** ☑ v0.1.35 `tools/coretest` devine test JUnit rulat la fiecare push. Acoperă:
 - deschidere, editare, salvare, căutare, statistici, cuprins;

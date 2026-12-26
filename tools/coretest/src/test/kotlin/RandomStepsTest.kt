@@ -63,7 +63,7 @@ class RandomStepsTest {
     private fun Map<String, ByteArray>.xml(name: String) = getValue(name).toString(Charsets.UTF_8).replace(" />", "/>")
 
     /** Fișierul are tot ce e în document, nicio notă orfană, și exact ce era la început acolo unde n-am umblat. */
-    private fun assertFile(d: DocxDocument, original: List<Block>, at: String): Map<String, ByteArray> {
+    private fun assertFile(d: DocxDocument, original: List<Block>, before: Map<String, ByteArray>, at: String): Map<String, ByteArray> {
         val file = d.saveTo(dir)
         assertEquals(texts(d), texts(DocxDocument.open(file)), "$at: fișierul nu are ce e pe ecran")
         val got = Sample.unzip(file); file.delete()
@@ -73,7 +73,6 @@ class RandomStepsTest {
             val whole = when (b) { is ParagraphBlock -> b.version == 0; is TableBlock -> b.rows.all { r -> r.cells.all { c -> c.content.allParagraphs().all { it.version == 0 } } } }
             if (whole && b in d.body.blocks) assertTrue(Sample.blocks[i] in doc, "$at: blocul $i s-a schimbat fără să fie atins")
         }
-        val before = Sample.parts()
         for (f in d.footnotes) if (f.allParagraphs().all { it.version == 0 }) {
             val was = Regex("<w:footnote w:id=\"${f.noteId}\">.*?</w:footnote>").find(before.xml("word/footnotes.xml"))?.value ?: continue // nota e nouă
             assertTrue(was in notes, "$at: nota ${f.noteId} s-a schimbat fără să fie atinsă")
@@ -85,15 +84,17 @@ class RandomStepsTest {
     }
 
     private fun run(seed: Int) {
-        val plain = Sample.open(dir); val drafts = Sample.open(dir); val saves = Sample.open(dir)
-        val all = listOf(plain, drafts, saves)
+        val change = if (seed % 2 == 0) Sample::tableInNote else { _ -> } // jumătate dintre documente au și un tabel într-o notă
+        val before = Sample.parts().also(change)
+        val all = List(3) { Sample.open(dir, change) }
+        val (plain, _, saves) = all
         val originals = all.map { it.body.blocks.toList() }
         val first = texts(plain)
         for (n in 0 until steps) {
             val at = "sămânța $seed, pasul $n"
             all.forEach { step(it, Random(seed * 1000 + n)) }
             val chance = Random(-seed * 1000 - n)
-            if (chance.nextInt(3) == 0) for (k in 1..2) assertFile(all[k], originals[k], "$at, ciornă")
+            if (chance.nextInt(3) == 0) for (k in 1..2) assertFile(all[k], originals[k], before, "$at, ciornă")
             if (chance.nextInt(6) == 0) saves.markSaved(saves.prepareSave())
             for (k in 1..2) assertEquals(state(plain), state(all[k]), "$at: ${if (k == 1) "ciornele" else "salvările"} au schimbat documentul")
         }
@@ -103,11 +104,11 @@ class RandomStepsTest {
             while (d.history.canUndo) d.history.undo()
             assertEquals(first, texts(d), "sămânța $seed: Anulează tot")
         }
-        for (k in 1..2) assertFile(all[k], originals[k], "sămânța $seed, după Anulează tot")
+        for (k in 1..2) assertFile(all[k], originals[k], before, "sămânța $seed, după Anulează tot")
         for (d in all) while (d.history.canRedo) d.history.redo()
         assertTrue(all.all { texts(it) == texts(plain) }, "sămânța $seed: Refă tot")
         if (nothingToRedo) assertEquals(last, texts(plain), "sămânța $seed: Refă tot")
-        val files = all.mapIndexed { k, d -> assertFile(d, originals[k], "sămânța $seed, la sfârșit") }
+        val files = all.mapIndexed { k, d -> assertFile(d, originals[k], before, "sămânța $seed, la sfârșit") }
         for (k in 1..2) for ((name, bytes) in files[0]) assertArrayEquals(bytes, files[k][name], "sămânța $seed: $name diferă cu și fără ciorne")
     }
 

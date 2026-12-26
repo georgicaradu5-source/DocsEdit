@@ -109,7 +109,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         for (child in parent.children()) {
             when (child.tagName()) {
                 "w:p" -> addBlock(c, ParagraphBlock(child, parseContent(child, c.noteId)))
-                "w:tbl" -> addBlock(c, buildTable(child))
+                "w:tbl" -> addBlock(c, buildTable(child, c.noteId))
                 "w:sdt" -> child.child("w:sdtContent")?.let { fillBlocks(it, c) }
                 "w:customXml" -> fillBlocks(child, c)
             }
@@ -121,7 +121,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         c.blocks.add(b)
     }
 
-    private fun buildTable(tbl: Element): TableBlock {
+    private fun buildTable(tbl: Element, noteId: String?): TableBlock {
         val widths = tbl.child("w:tblGrid")?.childrenNamed("w:gridCol")?.map { it.intAttr("w:w") ?: 0 } ?: emptyList()
         val rows = ArrayList<TableRow>()
         for (tr in tbl.childrenNamed("w:tr")) {
@@ -133,7 +133,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
                 cells.add(
                     TableCell(
                         el = tc,
-                        content = buildContainer(tc, ContainerKind.CELL, null),
+                        content = buildContainer(tc, ContainerKind.CELL, noteId),
                         gridSpan = tcPr?.child("w:gridSpan")?.intAttr("w:val") ?: 1,
                         vMerge = vMerge,
                         shading = tcPr?.child("w:shd")?.attr("w:fill")?.takeIf { RPr.isHex(it) }?.uppercase(),
@@ -710,7 +710,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         if (!p.dirty) return
         writeContent(p)
         p.dirty = false
-        if (p.container.kind == ContainerKind.FOOTNOTE) footnotesModified = true
+        if (p.container.inNote) footnotesModified = true
     }
 
     fun allEditableParagraphs(): List<ParagraphBlock> = body.allParagraphs() + footnotes.flatMap { it.allParagraphs() }
@@ -1174,7 +1174,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     private fun reparse(p: ParagraphBlock) {
         p.content = parseContent(p.el, p.container.noteId)
         p.dirty = false
-        if (p.container.kind == ContainerKind.FOOTNOTE) footnotesModified = true
+        if (p.container.inNote) footnotesModified = true
         touch(p)
     }
 

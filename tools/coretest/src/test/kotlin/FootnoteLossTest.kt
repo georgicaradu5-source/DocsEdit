@@ -99,15 +99,22 @@ class FootnoteLossTest {
         assertEquals(String(Sample.parts()["word/footnotes.xml"]!!), String(Sample.unzip(d.saveTo(dir))["word/footnotes.xml"]!!).replace(" />", "/>"))
     }
 
-    @Ignore("problema 9")
+    private fun withTableInNote() = Sample.open(dir, Sample::tableInNote)
+    private fun assertInNotes(text: String, d: DocxDocument) =
+        assertTrue(text in String(Sample.unzip(d.saveTo(dir))["word/footnotes.xml"]!!), "scrie „Salvat”, dar modificarea nu e în fișier")
+
     @Test fun `modificarea dintr-un tabel aflat in nota ajunge in fisier`() {
-        val table = """<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc>${Sample.p(Sample.run("În tabelul din notă"))}</w:tc></w:tr></w:tbl><w:p/></w:footnote>"""
-        val d = Sample.open(dir) { m ->
-            val x = String(m["word/footnotes.xml"]!!); val end = x.lastIndexOf("</w:footnote>")
-            m["word/footnotes.xml"] = (x.substring(0, end) + table + x.substring(end + "</w:footnote>".length)).toByteArray()
-        }
+        val d = withTableInNote()
         d.append(d.para("În tabelul din notă"), " SCHIMBAT")
-        assertTrue("SCHIMBAT" in String(Sample.unzip(d.saveTo(dir))["word/footnotes.xml"]!!), "scrie „Salvat”, dar modificarea nu e în fișier")
+        assertInNotes("SCHIMBAT", d)
+    }
+
+    @Test fun `alinierea si Enter intr-un tabel aflat in nota ajung in fisier`() {
+        val d = withTableInNote(); d.setAlignment(d.para("În tabelul din notă"), "center")
+        assertInNotes("""<w:jc w:val="center"""", d)
+        val e = withTableInNote(); val p = e.para("În tabelul din notă")
+        e.applyEdit(p, "În tabelul\ndin notă", p.styles())
+        assertEquals(listOf("În tabelul", "din notă"), DocxDocument.open(e.saveTo(dir)).allEditableParagraphs().map { it.content.text }.filter { "tabelul" in it || "din notă" in it })
     }
 
     @Ignore("mărunt a")

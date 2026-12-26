@@ -86,6 +86,16 @@ class PdfSaverTest {
         }
     }
 
+    @Test fun `fisierul in care scriem ramane deschis pentru verificare`() {
+        // SafeSave forțează scrierea pe disc după ce PDF-ul e gata; cu fișierul închis, salvarea ar da eroare.
+        val target = dir.newFile()
+        java.io.FileOutputStream(target).use { out ->
+            PdfSaver.save(RuntimeEnvironment.getApplication(), pdf(1), listOf(PageEdits(0, .7f)), out)
+            out.fd.sync()
+        }
+        PDDocument.load(target).use { assertEquals(1, it.numberOfPages) }
+    }
+
     @Test fun `paginile sterse lipsesc, celelalte raman`() {
         val saved = save(pdf(4), listOf(PageEdits(0, .7f), PageEdits(2, .7f)))
         PDDocument.load(saved).use { doc ->

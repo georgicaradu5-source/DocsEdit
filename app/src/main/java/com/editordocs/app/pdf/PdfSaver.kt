@@ -62,8 +62,19 @@ object PdfSaver {
             for (i in doc.numberOfPages - 1 downTo 0) {
                 if (i !in keep) doc.removePage(i)
             }
-            doc.save(out)
+            doc.save(KeepOpen(out))
         }
+    }
+
+    /**
+     * pdfbox închide fișierul după ce scrie. Noi mai avem nevoie de el (îl forțăm pe disc și îl verificăm),
+     * așa că îl închide cine l-a deschis.
+     */
+    private class KeepOpen(private val out: OutputStream) : OutputStream() {
+        override fun write(b: Int) = out.write(b)
+        override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+        override fun flush() = out.flush()
+        override fun close() = out.flush()
     }
 
     private fun loadFont(doc: PDDocument): PDFont {

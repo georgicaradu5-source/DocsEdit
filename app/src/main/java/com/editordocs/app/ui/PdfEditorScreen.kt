@@ -3,6 +3,7 @@ package com.editordocs.app.ui
 import com.editordocs.app.i18n.S
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -199,13 +200,14 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                     }
                 }
                 dirty = false
-                snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
-                if (closeAfterSave) onClose()
+                busy = false
+                if (closeAfterSave) onClose() else snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
             } catch (e: Throwable) {
                 // Și când nu ajunge memoria: desenele rămân pe ecran, iar originalul nu e atins.
                 if (e is CancellationException) throw e
                 closeAfterSave = false
                 busy = false
+                Log.w("Documente", "Salvarea PDF-ului", e)
                 snackbar.showSnackbar(S.pdf.saveFailed(FileUtils.friendlyError(e)))
             } finally {
                 busy = false

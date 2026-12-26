@@ -407,8 +407,14 @@ def main():
         since = time.time()
         edited = PDF.replace(".pdf", t("pdf.editedSuffix") + ".pdf")
         try:
-            wait("Salvat: ", 90, exact=False)
+            data = b""
+            while not data and time.time() - since < 90:
+                time.sleep(1)
+                data = pull(edited)
+            why = sh("logcat -d -v brief -s Documente")
+            assert data, f"nu s-a salvat nimic: {why[:2500]}"
             print(f"   salvat în {time.time() - since:.0f} s")
+            time.sleep(2)
             data = pull(edited)
             assert data[:5] == b"%PDF-" and b"%%EOF" in data[-64:], f"PDF-ul nu e bun ({len(data)} octeți)"
             assert pull(PDF) == probe_docs.pdf(), "s-a schimbat originalul"
@@ -554,7 +560,7 @@ def main():
             for _ in range(12):
                 sh("input swipe 500 2000 500 400 150")
             time.sleep(3)
-            assert find("din 300", exact=False), f"nu mai e pe ecran PDF-ul: {visible()}"
+            assert find("Pagini ciudate.pdf") and find(t("common.save")), f"nu mai e pe ecran PDF-ul: {visible()}"
             shot("pdf-pagini-ciudate-jos")
 
     @step("fără închideri neașteptate")

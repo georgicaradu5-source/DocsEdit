@@ -233,7 +233,7 @@ fun HomeScreen(
                 val tiles: @Composable (Modifier) -> Unit = { tile ->
                     ActionTile(Icons.AutoMirrored.Filled.NoteAdd, S.home.newDocument, tile, onNewDocument)
                     ActionTile(Icons.Filled.FolderOpen, S.home.open, tile) {
-                        openLauncher.launch(arrayOf(FileUtils.MIME_DOCX, FileUtils.MIME_PDF))
+                        openLauncher.launch(FileUtils.PICKABLE)
                     }
                 }
                 if (LocalDensity.current.fontScale > 1.5f) {

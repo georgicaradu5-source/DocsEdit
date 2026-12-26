@@ -2,6 +2,18 @@ package com.editordocs.app.core
 
 import kotlin.math.sqrt
 
+/** De ce nu se poate deschide sau salva un PDF. */
+class PdfProblem(val reason: Reason, val pages: Int = 0, cause: Throwable? = null) : Exception(reason.name, cause) {
+    enum class Reason {
+        PASSWORD,
+        /** Nu e PDF sau e stricat. */
+        DAMAGED,
+        TOO_MANY_PAGES,
+        /** Se vede, dar e prea stricat ca să fie rescris cu modificări. */
+        CANNOT_REWRITE,
+    }
+}
+
 /** Limite pentru PDF-uri: un fișier uriaș sau făcut anume nu are voie să umple memoria ori să blocheze ecranul. */
 object PdfLimits {
     const val MAX_PAGES = 5000

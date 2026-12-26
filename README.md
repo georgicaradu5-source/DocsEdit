@@ -34,7 +34,10 @@ Aplicație Android pentru scris documente Word (.docx) și editat fișiere PDF d
   Word / PDF; alegerile se țin minte; la fiecare fișier se văd locul, data și mărimea, iar numele lungi se taie
   la mijloc; un fișier care nu se poate deschide rămâne în listă, cu „Încearcă din nou”; ce scoți din listă poți pune la loc;
 - protecție la deschidere: fișierele uriașe sau „bombele” de arhivă (făcute să umple memoria)
-  nu se deschid, cu un mesaj clar în loc de blocare;
+  nu se deschid, cu un mesaj clar în loc de blocare; la fel PDF-urile cu peste 5.000 de pagini, iar o pagină
+  stricată nu le oprește pe celelalte;
+- fișierele pe care nu le poate deschide (cu parolă, .doc, .odt, .rtf, .dotx, .docm) sunt recunoscute după conținut,
+  iar mesajul spune ce sunt și ce poți face;
 - la salvare se rescriu doar paragrafele modificate; restul documentului rămâne exact ca în original;
 - comentariile din Word se pot citi: textul comentat e colorat, iar la atingere se deschide jos un panou cu
   autorul, data, comentariul și răspunsurile; în fișier rămân neschimbate;

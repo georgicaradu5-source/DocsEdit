@@ -1,6 +1,8 @@
 package com.editordocs.app.pdf
 
 import android.content.Context
+import com.editordocs.app.FileUtils
+import com.editordocs.app.core.PdfProblem
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -12,6 +14,7 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.util.Matrix
 import java.io.File
+import java.io.IOException
 import java.io.OutputStream
 
 /**
@@ -30,7 +33,14 @@ object PdfSaver {
         PDFBoxResourceLoader.init(context.applicationContext)
         // Pentru PDF-uri mari, pdfbox ține o parte din date în fișiere temporare, nu tot în memorie.
         val memory = MemoryUsageSetting.setupMixed(48L * 1024 * 1024).setTempDir(context.cacheDir)
-        PDDocument.load(source, memory).use { doc ->
+        val loaded = try {
+            PDDocument.load(source, memory)
+        } catch (e: IOException) {
+            // Locul de pe telefon s-a terminat? Asta nu e vina PDF-ului.
+            if (FileUtils.isNoSpace(e)) throw e
+            throw PdfProblem(PdfProblem.Reason.CANNOT_REWRITE, cause = e)
+        }
+        loaded.use { doc ->
             if (doc.isEncrypted) doc.isAllSecurityToBeRemoved = true
 
             val needsFont = pages.any { p -> p.marks.any { it is Mark.Note } }

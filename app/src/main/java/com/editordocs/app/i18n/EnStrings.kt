@@ -3,6 +3,9 @@ package com.editordocs.app.i18n
 import com.editordocs.app.SafeSave
 import com.editordocs.app.core.DocxLimits.Companion.MB
 import com.editordocs.app.core.FileLimitException
+import com.editordocs.app.core.FileSort
+import com.editordocs.app.core.PdfLimits
+import com.editordocs.app.core.PdfProblem
 import com.editordocs.app.core.StyleNames
 
 /** Textele aplicației în engleză. */
@@ -30,7 +33,7 @@ object EnStrings : Strings {
     }
 
     override val main = object : MainStrings {
-        override val onlyDocxPdf = "I can only open .docx and .pdf files"
+        override val onlyDocxPdf = "Documénté only opens Word documents (.docx) and PDFs, and the file you chose doesn't seem to be either."
         override val newDocumentFileName = "New document.docx"
         override fun draftMessage(name: String, time: String) =
             "The app closed before you saved “$name” ($time).\n\nDo you want to recover your changes?"
@@ -404,7 +407,19 @@ object EnStrings : Strings {
     }
 
     override val pdf = object : PdfStrings {
-        override val passwordProtected = "This PDF is password-protected and can't be opened."
+        override fun problem(reason: PdfProblem.Reason, pages: Int) = when (reason) {
+            PdfProblem.Reason.PASSWORD ->
+                "This PDF is protected with a password, and Documénté can't open such files yet. Open it in an app that asks for the password, save it without one, then try again."
+            PdfProblem.Reason.DAMAGED ->
+                "The file isn't a valid PDF or is damaged. If you downloaded or received it, download it again: it may not have arrived whole."
+            PdfProblem.Reason.TOO_MANY_PAGES ->
+                "This PDF has $pages pages, more than I can open without freezing the phone (at most ${PdfLimits.MAX_PAGES})."
+            PdfProblem.Reason.CANNOT_REWRITE ->
+                "This PDF is damaged inside: it can be read, but not rewritten with changes. What you drew is still here, and the original file wasn't touched."
+        }
+        override val pageFailed = "This page can't be shown: it is damaged or too big for the phone's memory. The other pages work normally."
+        override fun preparing(page: Int, of: Int) = "Preparing the pages: $page of $of"
+        override val slowToOpen = "This is taking longer than usual. You can wait, or leave with “Back”."
         override fun openFailed(error: String) = "Couldn't open the PDF: $error"
         override fun saved(name: String) = "Saved: $name"
         override fun saveFailed(error: String) = "Couldn't save: $error"
@@ -485,6 +500,26 @@ object EnStrings : Strings {
         override fun unexpected(detail: String) = "Unexpected error ($detail)."
         override val cannotOpen = "The file couldn't be opened."
         override val cannotWrite = "The file couldn't be written."
+        override val noSpace = "There is no space left on the phone. Free up a little and try again."
+        override fun special(sort: FileSort) = when (sort) {
+            FileSort.PROTECTED ->
+                "This document is protected with a password, and Documénté can't open such files yet. Open it in Word or WPS, remove the password and save it, then try again."
+            FileSort.DOC ->
+                "This is a Word document in the old format (.doc). Open it in Word, WPS or Google Docs, save it as .docx, then open it here."
+            FileSort.ODT ->
+                "This is a LibreOffice document (.odt). Open it in LibreOffice, Word or Google Docs, save it as .docx, then open it here."
+            FileSort.RTF ->
+                "This is an RTF document. Open it in Word, WPS or LibreOffice, save it as .docx, then open it here."
+            FileSort.DOTX ->
+                "This is a Word template (.dotx), not a document. Open it in Word or WPS and save the new document as .docx, then open it here."
+            FileSort.DOCM ->
+                "This is a Word document with macros (small programs). Documénté doesn't use them. Open it in Word or WPS and save it as a plain .docx, then open it here."
+            FileSort.OTHER_OFFICE ->
+                "This is a spreadsheet or a presentation, not a Word document. Documénté only opens Word documents (.docx) and PDFs."
+            FileSort.PDF -> "This file is actually a PDF with a changed name. Add “.pdf” at the end of its name and open it again."
+            FileSort.EMPTY -> "The file is empty. Maybe it wasn't fully downloaded or copied."
+            FileSort.DOCX, FileSort.UNKNOWN -> notDocx
+        }
         override fun limit(reason: FileLimitException.Reason, limit: Long) = when (reason) {
             FileLimitException.Reason.FILE_TOO_LARGE ->
                 "The file is larger than ${limit / MB} MB: too large to open safely on the phone."
@@ -654,8 +689,9 @@ object EnStrings : Strings {
             "What isn't possible (yet)",
             listOf(
                 "• Images, tables (their structure), the automatic table of contents and the page header/footer are kept and shown, but can't be changed. Text inside table cells can be edited.",
-                "• Old .doc files (Word 97-2003) can't be opened; save them as .docx first.",
-                "• Password-protected PDFs can't be opened.",
+                "• .doc files (Word 97-2003), .odt, .rtf, .dotx templates and .docm documents with macros can't be opened; save them as .docx first. If you pick one, the app tells you what it is and what you can do.",
+                "• Password-protected Word documents and PDFs can't be opened.",
+                "• PDFs with more than 5,000 pages and files over 300 MB aren't opened, so they don't freeze the phone. One damaged page doesn't stop the others.",
             ),
         ),
         GuideSection(

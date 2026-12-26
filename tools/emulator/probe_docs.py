@@ -1,4 +1,5 @@
 """Documente inventate pentru proba pe telefonul virtual: un .docx cu de toate și un PDF simplu."""
+import hashlib
 import io
 import zipfile
 
@@ -79,14 +80,54 @@ def docx():
     return out.getvalue()
 
 
-def pdf(pages=2):
-    """Un PDF minim, cu un rând de text pe fiecare pagină."""
+PAD = bytes.fromhex("28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A")
+
+
+def rc4(key, data):
+    s, j, out = list(range(256)), 0, bytearray()
+    for i in range(256):
+        j = (j + s[i] + key[i % len(key)]) % 256
+        s[i], s[j] = s[j], s[i]
+    i = j = 0
+    for b in data:
+        i = (i + 1) % 256
+        j = (j + s[i]) % 256
+        s[i], s[j] = s[j], s[i]
+        out.append(b ^ s[(s[i] + s[j]) % 256])
+    return bytes(out)
+
+
+def lock(password=b"secret"):
+    """Dicționarul care cere parola la deschidere (metoda veche, pe 40 de biți)."""
+    user, ident = (password + PAD)[:32], b"0123456789abcdef"
+    owner = rc4(hashlib.md5(user).digest()[:5], user)
+    key = hashlib.md5(user + owner + b"\xfc\xff\xff\xff" + ident).digest()[:5]
+    return (f"/Encrypt << /Filter /Standard /V 1 /R 2 /O <{owner.hex()}> /U <{rc4(key, PAD).hex()}> /P -4 >> "
+            f"/ID [<{ident.hex()}> <{ident.hex()}>]").encode()
+
+
+def ole(*names):
+    """Un fișier în formatul vechi Office, cu intrările [names] în director (atât cât să fie recunoscut)."""
+    out = bytearray(512 * 4)
+    out[:8] = bytes.fromhex("D0CF11E0A1B11AE1")
+    for i, n in enumerate(names):
+        at = 1024 + 128 * i
+        name = n.encode("utf-16-le")
+        out[at:at + len(name)] = name
+        out[at + 64] = len(name) + 2
+    return bytes(out)
+
+
+def pdf(pages=2, boxes=None, missing=(), extra=b""):
+    """Un PDF minim, cu un rând de text pe fiecare pagină. [boxes]: mărimi deosebite; [missing]: pagini care lipsesc din fișier."""
+    boxes = boxes or {}
     objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
             f"<< /Type /Pages /Count {pages} /Kids [{' '.join(f'{4 + 2 * i} 0 R' for i in range(pages))}] >>".encode(),
             b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
     for i in range(pages):
         text = f"BT /F1 24 Tf 72 740 Td (Factura inventata, pagina {i + 1}) Tj ET".encode()
-        objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {5 + 2 * i} 0 R /Resources << /Font << /F1 3 0 R >> >> >>".encode())
+        w, h = boxes.get(i, (595, 842))
+        objs.append(b"null" if i in missing else f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Contents {5 + 2 * i} 0 R /Resources << /Font << /F1 3 0 R >> >> >>".encode())
         objs.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(text), text))
     out, at = bytearray(b"%PDF-1.4\n"), []
     for i, o in enumerate(objs):
@@ -94,5 +135,5 @@ def pdf(pages=2):
         out += b"%d 0 obj\n%s\nendobj\n" % (i + 1, o)
     xref = len(out)
     out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % a for a in at)
-    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    out += b"trailer\n<< /Size %d /Root 1 0 R %s >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, extra, xref)
     return bytes(out)

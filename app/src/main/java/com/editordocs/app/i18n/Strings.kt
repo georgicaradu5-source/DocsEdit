@@ -2,6 +2,8 @@ package com.editordocs.app.i18n
 
 import com.editordocs.app.SafeSave
 import com.editordocs.app.core.FileLimitException
+import com.editordocs.app.core.FileSort
+import com.editordocs.app.core.PdfProblem
 import com.editordocs.app.core.StyleNames
 
 /**
@@ -358,7 +360,13 @@ interface StatsStrings {
 }
 
 interface PdfStrings {
-    val passwordProtected: String
+    /** De ce nu se poate deschide sau rescrie; [pages] = câte pagini are, dacă sunt prea multe. */
+    fun problem(reason: PdfProblem.Reason, pages: Int): String
+    /** În locul unei pagini care nu se poate desena. */
+    val pageFailed: String
+    /** La deschiderea unui PDF cu multe pagini. */
+    fun preparing(page: Int, of: Int): String
+    val slowToOpen: String
     fun openFailed(error: String): String
     fun saved(name: String): String
     fun saveFailed(error: String): String
@@ -404,6 +412,9 @@ interface ErrorStrings {
     fun unexpected(detail: String): String
     val cannotOpen: String
     val cannotWrite: String
+    val noSpace: String
+    /** Fișierul e altceva decât un .docx obișnuit: ce e și ce poate face omul. */
+    fun special(sort: FileSort): String
     /** Fișierul depășește o limită de siguranță; [limit] e în octeți, număr de părți sau raport, după [reason]. */
     fun limit(reason: FileLimitException.Reason, limit: Long): String
     /** Salvarea n-a ieșit identică; spune ce s-a întâmplat cu fișierul. */

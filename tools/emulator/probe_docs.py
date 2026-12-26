@@ -1,0 +1,98 @@
+"""Documente inventate pentru proba pe telefonul virtual: un .docx cu de toate și un PDF simplu."""
+import io
+import zipfile
+
+W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+CT = "application/vnd.openxmlformats-officedocument.wordprocessingml."
+REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+
+
+def run(text, props=""):
+    return f'<w:r>{f"<w:rPr>{props}</w:rPr>" if props else ""}<w:t xml:space="preserve">{text}</w:t></w:r>'
+
+
+def par(content, style=None, extra=""):
+    st = f'<w:pStyle w:val="{style}"/>' if style else ""
+    return f"<w:p><w:pPr>{st}{extra}</w:pPr>{content}</w:p>"
+
+
+def comment(i, text):
+    return (f'<w:commentRangeStart w:id="{i}"/>{run(text)}<w:commentRangeEnd w:id="{i}"/>'
+            f'<w:r><w:commentReference w:id="{i}"/></w:r>')
+
+
+def cell(text, head=False):
+    shade = '<w:shd w:val="clear" w:fill="E2EFD9"/>' if head else ""
+    return f'<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/>{shade}</w:tcPr>{par(run(text, "<w:b/>" if head else ""))}</w:tc>'
+
+
+def table(rows):
+    trs = "".join(f'<w:tr>{"<w:trPr><w:tblHeader/></w:trPr>" if i == 0 else ""}{"".join(cell(c, i == 0) for c in r)}</w:tr>' for i, r in enumerate(rows))
+    return f'<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/></w:tblPr><w:tblGrid>{"<w:gridCol w:w=\'3000\'/>" * 3}</w:tblGrid>{trs}</w:tbl>'
+
+
+def body():
+    lorem = ("Echipa a plantat salcâmi și tei pe marginea drumului, apoi a udat fiecare rând de două ori pe săptămână. "
+             "Vecinii au ajutat la transport, iar primăria a trimis unelte.")
+    out = [
+        par(run("Raport despre grădina din cartier"), "Heading1"),
+        par(run("Primul paragraf, ușor de atins. ") + run(lorem)),
+        par(run("Text ") + run("îngroșat", "<w:b/>") + run(", ") + run("înclinat", "<w:i/>") + run(" și ")
+            + run("colorat", '<w:color w:val="C00000"/>') + run(".") + '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="2"/></w:r>'),
+        par(run("Costurile", ""), "Heading2"),
+        par(run("Pentru pomi s-au cheltuit ") + comment(0, "două mii de lei") + run(", iar pentru unelte ") + comment(1, "trei sute") + run(".")),
+        table([("Ce", "Câte", "Preț"), ("Salcâmi", "40", "1.200 lei"), ("Tei", "20", "800 lei"), ("Lopeți", "6", "300 lei")]),
+        par(run("Ce urmează", ""), "Heading2"),
+    ]
+    out += [par(run(f"{i}. ") + run(lorem)) for i in range(1, 13)]
+    return "".join(out)
+
+
+STYLES = f'''{HEAD}<w:styles {W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="24"/></w:rPr></w:rPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style>
+</w:styles>'''
+
+
+def note(i, kind, inner):
+    return f'<w:footnote {kind} w:id="{i}">{inner}</w:footnote>'
+
+
+def docx():
+    parts = {
+        "[Content_Types].xml": f'''{HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/word/document.xml" ContentType="{CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="{CT}styles+xml"/><Override PartName="/word/footnotes.xml" ContentType="{CT}footnotes+xml"/><Override PartName="/word/comments.xml" ContentType="{CT}comments+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>''',
+        "_rels/.rels": f'''{HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{REL}officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>''',
+        "word/_rels/document.xml.rels": f'''{HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{REL}styles" Target="styles.xml"/><Relationship Id="rId2" Type="{REL}footnotes" Target="footnotes.xml"/><Relationship Id="rId3" Type="{REL}comments" Target="comments.xml"/></Relationships>''',
+        "word/document.xml": f'''{HEAD}<w:document {W}><w:body>{body()}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>''',
+        "word/styles.xml": STYLES,
+        "word/footnotes.xml": f'''{HEAD}<w:footnotes {W}>{note(0, 'w:type="separator"', "<w:p><w:r><w:separator/></w:r></w:p>")}{note(1, 'w:type="continuationSeparator"', "<w:p><w:r><w:continuationSeparator/></w:r></w:p>")}{note(2, "", par('<w:r><w:footnoteRef/></w:r>' + run(" O notă de subsol inventată.")))}</w:footnotes>''',
+        "word/comments.xml": f'''{HEAD}<w:comments {W}><w:comment w:id="0" w:author="Ana Exemplu" w:date="2026-12-01T10:30:00Z" w:initials="AE">{par(run("Verifică suma, te rog."))}</w:comment><w:comment w:id="1" w:author="Ion Probă" w:date="2026-12-02T08:05:00Z" w:initials="IP">{par(run("Aici lipsește bonul."))}{par(run("Îl caut mâine."))}</w:comment></w:comments>''',
+        "docProps/core.xml": f'''{HEAD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Grădina din cartier</dc:title><dc:creator>Ana Exemplu</dc:creator><cp:lastModifiedBy>Ion Probă</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">2026-11-30T09:00:00Z</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">2026-12-02T08:10:00Z</dcterms:modified></cp:coreProperties>''',
+    }
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, text in parts.items():
+            z.writestr(name, text)
+    return out.getvalue()
+
+
+def pdf(pages=2):
+    """Un PDF minim, cu un rând de text pe fiecare pagină."""
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            f"<< /Type /Pages /Count {pages} /Kids [{' '.join(f'{4 + 2 * i} 0 R' for i in range(pages))}] >>".encode(),
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for i in range(pages):
+        text = f"BT /F1 24 Tf 72 740 Td (Factura inventata, pagina {i + 1}) Tj ET".encode()
+        objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {5 + 2 * i} 0 R /Resources << /Font << /F1 3 0 R >> >> >>".encode())
+        objs.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(text), text))
+    out, at = bytearray(b"%PDF-1.4\n"), []
+    for i, o in enumerate(objs):
+        at.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (i + 1, o)
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % a for a in at)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    return bytes(out)

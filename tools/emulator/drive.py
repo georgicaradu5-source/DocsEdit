@@ -1,0 +1,371 @@
+"""
+Folosește aplicația pe un telefon virtual, ca un om: deschide, scrie, salvează, exportă, schimbă limba, și face capturi.
+Găsește butoanele după textele din i18n, deci nu trebuie schimbat când se schimbă un text.
+
+    python3 tools/emulator/drive.py <aplicația.apk> <dosar pentru capturi>
+
+Un pas picat nu le oprește pe celelalte; la sfârșit, codul de ieșire e 1 dacă a picat vreunul.
+"""
+import io
+import os
+import re
+import subprocess
+import sys
+import time
+import traceback
+import xml.etree.ElementTree as ET
+import zipfile
+
+import probe_docs
+
+PKG = "com.editordocs.app"
+HERE = os.path.dirname(os.path.abspath(__file__))
+DOWNLOADS = "/sdcard/Download"
+DOC = "Raport gradina.docx"
+LONG = "Cerere pentru aprobarea lucrarilor din gradina cartierului varianta finala corectata 3.docx"
+PDF = "Factura.pdf"
+
+out_dir = "capturi"
+lang = "ro"
+shots = 0
+failed = []
+
+
+# ---------- Telefonul ----------
+
+def adb(*args, timeout=60, binary=False):
+    r = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    return r.stdout if binary else r.stdout.decode("utf-8", "replace")
+
+
+def sh(cmd, timeout=60):
+    return adb("shell", cmd, timeout=timeout)
+
+
+class Node:
+    def __init__(self, e):
+        self.text, self.desc = e.get("text") or "", e.get("content-desc") or ""
+        self.enabled, self.pkg, self.cls = e.get("enabled") == "true", e.get("package") or "", e.get("class") or ""
+        self.box = tuple(map(int, re.findall(r"-?\d+", e.get("bounds") or "[0,0][0,0]")))
+
+    @property
+    def center(self):
+        return (self.box[0] + self.box[2]) // 2, (self.box[1] + self.box[3]) // 2
+
+
+def screen():
+    """Ce e pe ecran acum. Cât se mișcă ceva, telefonul refuză să spună: încercăm din nou."""
+    for _ in range(6):
+        raw = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        end = raw.rfind("</hierarchy>")
+        if end > 0:
+            try:
+                return [Node(e) for e in ET.fromstring(raw[raw.index("<?xml"):end + 12]).iter("node")]
+            except ET.ParseError:
+                pass
+        time.sleep(0.7)
+    return []
+
+
+def find(label, exact=True, nodes=None):
+    for n in nodes if nodes is not None else screen():
+        for t in (n.text, n.desc):
+            if (t == label) if exact else (label.lower() in t.lower()):
+                return n
+    return None
+
+
+def wait(label, seconds=20, exact=True):
+    end = time.time() + seconds
+    while True:
+        n = find(label, exact)
+        if n:
+            return n
+        if time.time() > end:
+            raise AssertionError(f"nu apare „{label}”; pe ecran: {visible()}")
+        time.sleep(0.5)
+
+
+def visible():
+    return [t for n in screen() for t in (n.text, n.desc) if t][:40]
+
+
+def tap(target, seconds=20, exact=True):
+    n = target if isinstance(target, Node) else wait(target, seconds, exact)
+    sh("input tap %d %d" % n.center)
+    time.sleep(0.8)
+    return n
+
+
+def back():
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+
+
+def shot(name):
+    global shots
+    shots += 1
+    time.sleep(0.6)
+    with open(f"{out_dir}/{shots:02d}-{name}.png", "wb") as f:
+        f.write(adb("exec-out", "screencap", "-p", binary=True))
+
+
+# ---------- Textele aplicației ----------
+
+def strings(code):
+    """„secțiune.nume” -> text, citite din RoStrings.kt / EnStrings.kt."""
+    path = f"{HERE}/../../app/src/main/java/com/editordocs/app/i18n/{code}Strings.kt"
+    found, section = {}, ""
+    for line in open(path, encoding="utf-8"):
+        m = re.match(r"    override val (\w+) = object", line)
+        if m:
+            section = m.group(1)
+        m = re.match(r'        override val (\w+) = "((?:[^"\\]|\\.)*)"\s*$', line)
+        if m:
+            found[f"{section}.{m.group(1)}"] = m.group(2).replace('\\"', '"').replace("\\n", "\n")
+    return found
+
+
+TEXTS = {"ro": strings("Ro"), "en": strings("En")}
+
+
+def t(key):
+    return TEXTS[lang][key]
+
+
+# ---------- Pașii ----------
+
+def step(name):
+    def wrap(fn):
+        print(f"→ {name}", flush=True)
+        try:
+            fn()
+            print("   ok", flush=True)
+        except Exception as e:  # noqa: BLE001 - orice ar fi, mergem mai departe
+            failed.append(name)
+            print(f"   A PICAT: {e}", flush=True)
+            if not isinstance(e, AssertionError):
+                traceback.print_exc()
+            shot("PICAT-" + re.sub(r"\W+", "-", name))
+        return fn
+    return wrap
+
+
+def start_app():
+    sh(f"am start -W -n {PKG}/.MainActivity")
+
+
+def home():
+    """Înapoi la ecranul principal, orice ar fi pe ecran."""
+    sh(f"am force-stop {PKG}")
+    start_app()
+    for _ in range(20):
+        nodes = screen()
+        if find(TEXTS["ro"]["home.newDocument"], nodes=nodes) or find(TEXTS["en"]["home.newDocument"], nodes=nodes):
+            discard = find(t("main.discardChanges"), nodes=nodes)
+            if discard:
+                tap(discard)
+            return
+        time.sleep(0.5)
+    raise AssertionError(f"nu apare ecranul principal: {visible()}")
+
+
+def set_lang(code):
+    global lang
+    button = next((n for n in screen() if "App language" in n.desc), None)
+    assert button, f"nu găsesc butonul de limbă: {visible()}"
+    tap(button)
+    tap({"ro": "Română", "en": "English"}[code])
+    lang = code
+    wait(t("home.newDocument"))
+
+
+def pick(name):
+    """Alege fișierul în selectorul telefonului."""
+    for _ in range(4):
+        time.sleep(1.2)
+        n = find(name)
+        if n:
+            return tap(n)
+        roots = find("Show roots")
+        if roots:
+            tap(roots)
+            place = [n for n in screen() if n.text == "Downloads"]
+            if place:
+                tap(place[-1])
+    raise AssertionError(f"nu găsesc „{name}” în selector: {visible()}")
+
+
+def open_file(name):
+    tap(t("home.open"))
+    pick(name)
+
+
+def pull(name):
+    return adb("exec-out", "cat", f"'{DOWNLOADS}/{name}'", binary=True)
+
+
+def push(name, data):
+    tmp = f"/tmp/{os.getpid()}-proba"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    adb("push", tmp, f"{DOWNLOADS}/{name}")
+    os.remove(tmp)
+
+
+def look(**kw):
+    """Cum arată telefonul: temă, mărimea textului, lățimea în dp."""
+    if "dark" in kw:
+        sh(f"cmd uimode night {'yes' if kw['dark'] else 'no'}")
+    if "font" in kw:
+        sh(f"settings put system font_scale {kw['font']}")
+    if "width" in kw:
+        sh(f"wm density {round(1080 * 160 / kw['width'])}")
+    time.sleep(2)
+
+
+def prepare(apk):
+    print(adb("install", "-r", apk, timeout=180).strip(), flush=True)
+    sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
+    sh("settings put secure show_ime_with_hard_keyboard 1; svc power stayon true")
+    sh("wm size 1080x2340")
+    look(width=411, dark=False, font=1.0)
+    push(DOC, probe_docs.docx())
+    push(LONG, probe_docs.docx())
+    push(PDF, probe_docs.pdf())
+    sh("content call --method scan_volume --uri content://media --arg external_primary")
+    sh("logcat -b crash -c")
+
+
+def main():
+    @step("pornește")
+    def _():
+        start_app()
+        time.sleep(4)
+        home()
+        set_lang("ro")
+        shot("acasa-gol")
+
+    @step("deschide un document")
+    def _():
+        open_file(DOC)
+        wait("Primul paragraf", 40, exact=False)
+        time.sleep(2)
+        shot("document")
+
+    @step("scrie într-un paragraf")
+    def _():
+        n = wait("Primul paragraf", exact=False)
+        sh("input tap %d %d" % (n.box[0] + 120, n.box[1] + 30))
+        time.sleep(3)
+        sh("input text PROBA")
+        wait(t("common.unsavedState"))
+        wait("PROBA", exact=False)
+        shot("scris")
+
+    @step("salvează peste original")
+    def _():
+        before = zipfile.ZipFile(io.BytesIO(probe_docs.docx()))
+        tap(t("common.save"))
+        tap(t("editor.overwrite"))
+        wait(t("common.savedState"), 30)
+        after = zipfile.ZipFile(io.BytesIO(pull(DOC)))
+        xml = after.read("word/document.xml").decode("utf-8")
+        assert "PROBA" in xml, "textul scris nu e în fișier"
+        for tag in ("commentRangeStart", "commentReference", "footnoteReference", "w:tblHeader"):
+            assert xml.count(tag) == before.read("word/document.xml").decode("utf-8").count(tag), f"s-a pierdut {tag}"
+        for part in before.namelist():
+            if part != "word/document.xml":
+                assert after.read(part) == before.read(part), f"s-a schimbat {part}"
+        shot("salvat")
+
+    @step("exportă PDF")
+    def _():
+        tap(t("editor.more"))
+        shot("meniu")
+        tap(t("editor.exportPdf"))
+        time.sleep(2)
+        shot("selector-salvare")
+        button = next((n for n in screen() if n.text.upper() == "SAVE"), None)
+        assert button, f"nu găsesc butonul de salvare: {visible()}"
+        tap(button)
+        time.sleep(6)
+        shot("dupa-export")
+        data = pull(DOC.replace(".docx", ".pdf"))
+        assert data[:5] == b"%PDF-" and b"%%EOF" in data[-64:], f"PDF-ul nu e bun ({len(data)} octeți)"
+        print(f"   PDF de {len(data) // 1024} KB, {len(re.findall(rb'/Type */Page[^s]', data))} pagini")
+
+    @step("deschide un PDF")
+    def _():
+        home()
+        open_file(PDF)
+        time.sleep(4)
+        shot("pdf")
+
+    @step("ecranul principal cu fișiere")
+    def _():
+        home()
+        open_file(LONG)
+        wait("Primul paragraf", 40, exact=False)
+        home()
+        wait(t("home.recents"))
+        shot("acasa-ro")
+        tap(t("home.options"))
+        shot("acasa-optiuni")
+        back()
+
+    @step("copii de siguranță")
+    def _():
+        home()
+        tap(t("home.backups"))
+        time.sleep(2)
+        shot("copii")
+
+    @step("temă întunecată")
+    def _():
+        home()
+        look(dark=True)
+        shot("acasa-intunecat")
+
+    @step("engleză, ecran îngust")
+    def _():
+        look(width=360)
+        home()
+        set_lang("en")
+        shot("acasa-en-intunecat-360")
+        look(dark=False)
+        shot("acasa-en-360")
+
+    @step("text mărit")
+    def _():
+        set_lang("ro")
+        look(font=1.3)
+        shot("acasa-text-1.3")
+        look(font=2.0)
+        shot("acasa-text-2.0")
+        tap(t("home.backups"))
+        time.sleep(2)
+        shot("copii-text-2.0")
+
+    @step("documentul cu text mărit, întunecat")
+    def _():
+        look(font=1.3, dark=True)
+        home()
+        tap("Cerere pentru", exact=False)
+        wait("Primul paragraf", 40, exact=False)
+        time.sleep(2)
+        shot("document-intunecat-1.3")
+
+    @step("fără închideri neașteptate")
+    def _():
+        crash = adb("logcat", "-b", "crash", "-d")
+        assert PKG not in crash, crash[:3000]
+
+
+if __name__ == "__main__":
+    apk, out_dir = sys.argv[1], sys.argv[2]
+    os.makedirs(out_dir, exist_ok=True)
+    prepare(apk)
+    main()
+    print(f"\n{shots} capturi; " + (f"au picat {len(failed)}: {', '.join(failed)}" if failed else "toți pașii au mers"))
+    sys.exit(1 if failed else 0)

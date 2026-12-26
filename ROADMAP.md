@@ -269,6 +269,7 @@ Până sunt făcute, avertismentul de la deschidere (A7) poate spune și ce lips
 - Mărime, număr de pagini și memorie la randare.
 - Mesaj clar pentru PDF-uri stricate, protejate sau uriașe, în loc de blocare.
 - În probă (PR 7): cel mult 5.000 de pagini și 300 MB; imaginea unei pagini are o limită după memoria telefonului; o pagină stricată nu le oprește pe celelalte; dacă la salvare nu ajunge memoria, desenele rămân pe ecran.
+- Găsit de telefonul virtual (în probă, PR 7): la salvarea unui PDF desenat, biblioteca citea toate fonturile telefonului, deci prima salvare dura foarte mult și putea lăsa un fișier gol dacă ieșeai. Acum un desen nu mai are nevoie de fonturi. `tools/pdftest` are și teste pentru salvarea PDF-urilor.
 
 **A9 – bibliotecile la zi.**
 - Actualizări automate propuse (Dependabot).

@@ -6,6 +6,7 @@ Găsește butoanele după textele din i18n, deci nu trebuie schimbat când se sc
 
 Un pas picat nu le oprește pe celelalte; la sfârșit, codul de ieșire e 1 dacă a picat vreunul.
 """
+import contextlib
 import io
 import os
 import re
@@ -227,6 +228,20 @@ def scan():
     sh("content call --method scan_volume --uri content://media --arg external_primary")
 
 
+@contextlib.contextmanager
+def borrowed(name, data):
+    """Pune fișierul pe telefon, îl deschide în aplicație și îl ia înapoi la sfârșit."""
+    push(name, data)
+    scan()
+    try:
+        home()
+        open_file(name)
+        yield
+    finally:
+        sh(f"rm '{DOWNLOADS}/{name}'")
+        scan()
+
+
 def look(**kw):
     """Cum arată telefonul: temă, mărimea textului, lățimea în dp."""
     if "dark" in kw:
@@ -365,52 +380,28 @@ def main():
         tap(t("pdf.pen"))
         sh("input swipe 300 900 700 1000 600")
         time.sleep(1)
+        tap(t("pdf.text"))
+        sh("input tap 300 1200")
+        tap(next(n for n in screen() if n.cls.endswith("EditText")))
+        sh("input text Aprobat")
+        tap(t("pdf.add"))
         shot("pdf")
         tap(t("common.save"))
         time.sleep(2)
         button = next((n for n in screen() if n.text.upper() == "SAVE"), None)
         assert button, f"nu găsesc butonul de salvare: {visible()}"
         tap(button)
-        time.sleep(6)
-        data = pull(PDF.replace(".pdf", t("pdf.editedSuffix") + ".pdf"))
-        assert data[:5] == b"%PDF-" and b"%%EOF" in data[-64:], f"PDF-ul nu e bun ({len(data)} octeți)"
-        assert pull(PDF) == probe_docs.pdf(), "s-a schimbat originalul"
-        sh(f"rm '{DOWNLOADS}/{PDF.replace('.pdf', t('pdf.editedSuffix') + '.pdf')}'")
-
-    @step("fișiere care nu se pot deschide")
-    def _():
-        for name, data, text in (
-            ("Contract cu parola.docx", probe_docs.ole("Root Entry", "EncryptionInfo", "EncryptedPackage"), "protejat cu parolă"),
-            ("Cerere veche.doc", probe_docs.ole("Root Entry", "1Table", "WordDocument"), "formatul vechi (.doc)"),
-            ("Trunchiat.docx", probe_docs.docx()[:3000], "deteriorat"),
-            ("Extras cu parola.pdf", probe_docs.pdf(extra=probe_docs.lock()), "PDF-ul e protejat cu parolă"),
-            ("Descarcare gresita.pdf", "<html>Pagina nu există</html>".encode(), "nu e un PDF valid"),
-            ("Prea lung.pdf", probe_docs.pdf(5001), "mai multe decât pot deschide"),
-        ):
-            push(name, data)
+        since = time.time()
+        edited = PDF.replace(".pdf", t("pdf.editedSuffix") + ".pdf")
+        try:
+            wait("Salvat: ", 90, exact=False)
+            print(f"   salvat în {time.time() - since:.0f} s")
+            data = pull(edited)
+            assert data[:5] == b"%PDF-" and b"%%EOF" in data[-64:], f"PDF-ul nu e bun ({len(data)} octeți)"
+            assert pull(PDF) == probe_docs.pdf(), "s-a schimbat originalul"
+        finally:
+            sh(f"rm '{DOWNLOADS}/{edited}'")
             scan()
-            home()
-            open_file(name)
-            wait(text, 40, exact=False)
-            shot("special-" + name.split(".")[0].replace(" ", "-"))
-            sh(f"rm '{DOWNLOADS}/{name}'")
-            scan()
-
-    @step("un PDF cu pagini imposibile")
-    def _():
-        name = "Pagini ciudate.pdf"
-        push(name, probe_docs.pdf(300, boxes={1: (14400, 40), 2: (30, 14400)}, missing=(0,)))
-        scan()
-        home()
-        open_file(name)
-        wait("Pagina asta nu poate fi afișată", 60, exact=False)
-        for _ in range(6):
-            sh("input swipe 500 1800 500 500 300")
-        time.sleep(3)
-        assert find("Pagina", exact=False), f"nu mai e pe ecran PDF-ul: {visible()}"
-        shot("pdf-pagini-ciudate")
-        sh(f"rm '{DOWNLOADS}/{name}'")
-        scan()
 
     @step("ecranul principal cu fișiere")
     def _():
@@ -503,6 +494,35 @@ def main():
         wait("Primul paragraf", 40, exact=False)
         time.sleep(2)
         shot("document-intunecat-1.3")
+
+    # La sfârșit, ca fișierele de aici să nu împingă din Recente ce caută pașii de mai sus.
+    @step("fișiere care nu se pot deschide")
+    def _():
+        look(dark=False, font=1.0, width=411)
+        for name, data, text in (
+            ("Contract cu parola.docx", probe_docs.ole("Root Entry", "EncryptionInfo", "EncryptedPackage"), "protejat cu parolă"),
+            ("Cerere veche.doc", probe_docs.ole("Root Entry", "1Table", "WordDocument"), "formatul vechi (.doc)"),
+            ("Trunchiat.docx", probe_docs.docx()[:3000], "deteriorat"),
+            ("Extras cu parola.pdf", probe_docs.pdf(extra=probe_docs.lock()), "PDF-ul e protejat cu parolă"),
+            ("Descarcare gresita.pdf", "<html>Pagina nu există</html>".encode(), "nu e un PDF valid"),
+            ("Prea lung.pdf", probe_docs.pdf(5001), "mai multe decât pot deschide"),
+        ):
+            with borrowed(name, data):
+                wait(text, 40, exact=False)
+                shot("special-" + name.split(".")[0].replace(" ", "-"))
+
+    @step("un PDF cu pagini imposibile")
+    def _():
+        # Una lată cât un afiș de stradă, una îngustă cât o panglică: ecranul și memoria trebuie să le ducă.
+        with borrowed("Pagini ciudate.pdf", probe_docs.pdf(300, boxes={0: (14400, 40), 1: (30, 14400)})):
+            wait("Pagina 1 din 300", 60)
+            time.sleep(2)
+            shot("pdf-pagini-ciudate")
+            for _ in range(12):
+                sh("input swipe 500 2000 500 400 150")
+            time.sleep(3)
+            assert find("din 300", exact=False), f"nu mai e pe ecran PDF-ul: {visible()}"
+            shot("pdf-pagini-ciudate-jos")
 
     @step("fără închideri neașteptate")
     def _():

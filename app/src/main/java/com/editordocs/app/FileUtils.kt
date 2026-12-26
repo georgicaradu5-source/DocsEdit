@@ -3,8 +3,6 @@ package com.editordocs.app
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.system.ErrnoException
-import android.system.OsConstants
 import com.editordocs.app.core.DocxLimits
 import com.editordocs.app.core.FileLimitException
 import com.editordocs.app.core.FileSniffer
@@ -56,13 +54,9 @@ object FileUtils {
         is SecurityException -> S.errors.noPermission
         is java.util.zip.ZipException, is InvalidDocxException -> S.errors.notDocx
         is OutOfMemoryError -> S.errors.tooLarge
-        is java.io.IOException -> if (isNoSpace(e)) S.errors.noSpace else e.message?.takeIf { it.isNotBlank() } ?: S.errors.readWrite
+        is java.io.IOException -> if (Storage.isFull(e)) S.errors.noSpace else e.message?.takeIf { it.isNotBlank() } ?: S.errors.readWrite
         else -> S.errors.unexpected(e.javaClass.simpleName + (e.message?.let { ": $it" } ?: ""))
     }
-
-    /** S-a terminat locul de pe telefon? */
-    fun isNoSpace(e: Throwable): Boolean =
-        generateSequence(e) { it.cause }.take(5).any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
 
     /** Ce tipuri lăsăm să fie alese cu „Deschide”: și cele pe care nu le putem deschide, ca să spunem ce se poate face cu ele. */
     val PICKABLE = arrayOf(

@@ -1,7 +1,7 @@
 package com.editordocs.app.pdf
 
 import android.content.Context
-import com.editordocs.app.FileUtils
+import com.editordocs.app.Storage
 import com.editordocs.app.core.PdfProblem
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
@@ -14,7 +14,6 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.util.Matrix
 import java.io.File
-import java.io.IOException
 import java.io.OutputStream
 
 /**
@@ -29,26 +28,33 @@ object PdfSaver {
         "/system/fonts/DroidSans.ttf",
     )
 
-    fun save(context: Context, source: File, pages: List<PageEdits>, out: OutputStream) {
+    /** Aruncă [PdfProblem] dacă PDF-ul e prea stricat ca să fie rescris. */
+    fun save(context: Context, source: File, pages: List<PageEdits>, out: OutputStream) = try {
+        write(context, source, pages, out)
+    } catch (e: Exception) {
+        // Locul de pe telefon s-a terminat? Asta nu e vina PDF-ului.
+        if (e is PdfProblem || Storage.isFull(e)) throw e
+        throw PdfProblem(PdfProblem.Reason.CANNOT_REWRITE, cause = e)
+    }
+
+    private fun write(context: Context, source: File, pages: List<PageEdits>, out: OutputStream) {
         PDFBoxResourceLoader.init(context.applicationContext)
         // Pentru PDF-uri mari, pdfbox ține o parte din date în fișiere temporare, nu tot în memorie.
         val memory = MemoryUsageSetting.setupMixed(48L * 1024 * 1024).setTempDir(context.cacheDir)
-        val loaded = try {
-            PDDocument.load(source, memory)
-        } catch (e: IOException) {
-            // Locul de pe telefon s-a terminat? Asta nu e vina PDF-ului.
-            if (FileUtils.isNoSpace(e)) throw e
-            throw PdfProblem(PdfProblem.Reason.CANNOT_REWRITE, cause = e)
-        }
-        loaded.use { doc ->
+        PDDocument.load(source, memory).use { doc ->
             if (doc.isEncrypted) doc.isAllSecurityToBeRemoved = true
 
-            val needsFont = pages.any { p -> p.marks.any { it is Mark.Note } }
-            val font = if (needsFont) loadFont(doc) else PDType1Font.HELVETICA
+            // Dacă fișierul zice că are mai multe pagini decât are, numerele lor nu mai sunt cele de pe ecran:
+            // am desena pe altă pagină sau am șterge alta.
+            if (doc.pages.count() != doc.numberOfPages) throw PdfProblem(PdfProblem.Reason.CANNOT_REWRITE)
+
+            // Doar când chiar scriem text: fonturile obișnuite din pdfbox caută, prima dată, prin toate
+            // fonturile telefonului, iar salvarea unui desen ar ține zeci de secunde.
+            val font by lazy(LazyThreadSafetyMode.NONE) { loadFont(doc) }
 
             for (edits in pages) {
                 if (edits.marks.isEmpty()) continue
-                drawMarks(doc, doc.getPage(edits.index), edits, font)
+                drawMarks(doc, doc.getPage(edits.index), edits) { font }
             }
 
             // Ștergem paginile pe care nu le mai vrei (de la coadă spre început).
@@ -72,7 +78,7 @@ object PdfSaver {
         return PDType1Font.HELVETICA
     }
 
-    private fun drawMarks(doc: PDDocument, page: PDPage, edits: PageEdits, font: PDFont) {
+    private fun drawMarks(doc: PDDocument, page: PDPage, edits: PageEdits, font: () -> PDFont) {
         val box = page.cropBox
         val rotation = ((page.rotation % 360) + 360) % 360
         val shownWidth = if (rotation == 90 || rotation == 270) box.height else box.width
@@ -126,7 +132,7 @@ object PdfSaver {
                             if (line.isEmpty()) return@forEachIndexed
                             val (x, y) = map(mark.position.x, mark.position.y + i * step)
                             cs.beginText()
-                            cs.setFont(font, fontSize)
+                            cs.setFont(font(), fontSize)
                             cs.setNonStrokingColor(r, g, b)
                             cs.setTextMatrix(Matrix.getRotateInstance(Math.toRadians(rotation.toDouble()), x, y))
                             try {

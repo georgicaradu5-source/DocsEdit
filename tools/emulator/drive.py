@@ -162,10 +162,11 @@ def home():
     start_app()
     for _ in range(20):
         nodes = screen()
-        if find(TEXTS["ro"]["home.newDocument"], nodes=nodes) or find(TEXTS["en"]["home.newDocument"], nodes=nodes):
-            discard = find(t("main.discardChanges"), nodes=nodes)
-            if discard:
-                tap(discard)
+        # O ciornă rămasă de la un pas picat: întrebarea acoperă ecranul principal.
+        discard = find(t("main.discardChanges"), nodes=nodes)
+        if discard:
+            tap(discard)
+        elif find(TEXTS["ro"]["home.newDocument"], nodes=nodes) or find(TEXTS["en"]["home.newDocument"], nodes=nodes):
             return
         time.sleep(0.5)
     raise AssertionError(f"nu apare ecranul principal: {visible()}")
@@ -314,6 +315,15 @@ def main():
         tap(t("details.title"))
         wait("Ana Exemplu")
         shot("detalii")
+        sh("input swipe 500 1900 500 700 600")
+        time.sleep(1)
+        shot("detalii-date")
+        tap(t("details.pickDate"))
+        time.sleep(1)
+        shot("detalii-calendar")
+        tap(t("common.cancel"))
+        for _ in range(2):
+            sh("input swipe 500 700 500 2000 400")
         tap("Grădina din cartier")
         sh("input keyevent KEYCODE_MOVE_END")
         sh("input text X9")
@@ -322,6 +332,7 @@ def main():
         tap(t("details.done"))
         wait(t("common.unsavedState"))
         tap(t("common.save"))
+        tap(t("editor.overwrite"))  # întreabă la fiecare salvare, cât nu ai bifat să nu mai întrebe
         wait(t("common.savedState"), 30)
         after = zipfile.ZipFile(io.BytesIO(pull(DOC)))
         assert "<dc:title>Grădina din cartierX9</dc:title>" in after.read("docProps/core.xml").decode("utf-8"), "titlul nou nu e în fișier"

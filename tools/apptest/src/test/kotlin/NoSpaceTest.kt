@@ -30,10 +30,12 @@ class NoSpaceTest : AppTest() {
         val a = docx("A.docx", "Documentul A"); val before = a.data
         start(a, "Documentul A"); type("Documentul A", "UNU ")
         val links = full(context.cacheDir, "salvare.docx"); tapIcon(S.common.save); tap(S.editor.overwrite)
+        waitFor("mesajul") { mentions in text() }; settle(6000); assertTrue("a dispărut înainte să fie citit", mentions in text())
         val text = seen(); assertTrue(text, mentions in text); assertFalse(text, S.editor.cannotWriteOriginal in text)
         assertEquals(0, a.writes); assertArrayEquals(before, a.data)
         links.forEach { it.delete() } // ai eliberat loc: „Salvează” merge în același fișier
         tapIcon(S.common.save); tap(S.editor.overwrite); waitFor("salvarea") { a.data.isNotEmpty() && "UNU" in a.text }
+        settle(300); assertFalse("mesajul vechi a rămas", mentions in text())
     }
 
     @Test fun `memoria plina la copia de siguranta`() {

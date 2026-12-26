@@ -309,6 +309,7 @@ fun DocEditorScreen(
             if (isSaveAs) saveAsNext = target // locul ales de tine nu se pierde: scriem acolo imediat după salvarea în curs
             return
         }
+        snackbar.currentSnackbarData?.dismiss() // „Nu am putut salva” de data trecută nu mai e adevărat
         ctl.commit()
         // Pregătirea e rapidă și se face aici; scrierea fișierului se face în fundal,
         // ca să poți continua să lucrezi.
@@ -373,9 +374,9 @@ fun DocEditorScreen(
                 if (!isSaveAs && target == saveUri && e is Exception && e !is SafeSave.SaveException && !Storage.isFull(e)) {
                     // Nu avem voie să scriem în fișierul deschis: cerem alt loc.
                     saveUri = null
-                    snackbar.showSnackbar(S.editor.cannotWriteOriginal)
+                    snackbar.showFailure(S.editor.cannotWriteOriginal)
                 } else {
-                    snackbar.showSnackbar(S.editor.saveFailed(FileUtils.friendlyError(e)))
+                    snackbar.showFailure(S.editor.saveFailed(FileUtils.friendlyError(e)))
                 }
             }
         }
@@ -421,7 +422,7 @@ fun DocEditorScreen(
                     if (question != null) stopped = question
                     else snackbar.showSnackbar(S.editor.pdfCreated(FileUtils.displayName(context, target)))
                 } catch (e: Throwable) {
-                    snackbar.showSnackbar(S.editor.pdfFailed(FileUtils.friendlyError(e)))
+                    scope.launch { snackbar.showFailure(S.editor.pdfFailed(FileUtils.friendlyError(e))) }
                 } finally {
                     exporting = false
                 }

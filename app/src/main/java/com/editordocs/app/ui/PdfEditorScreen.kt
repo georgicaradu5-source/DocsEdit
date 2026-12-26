@@ -192,6 +192,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
     fun save(target: Uri, anyway: Boolean = false) {
         if (pdf == null) return
         val snapshot = pages.toList()
+        snackbar.currentSnackbarData?.dismiss()
         busy = true
         scope.launch {
             try {
@@ -221,7 +222,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGua
                 afterSave = null
                 busy = false
                 Log.w("Documente", "Salvarea PDF-ului", e)
-                snackbar.showSnackbar(S.pdf.saveFailed(FileUtils.friendlyError(e)))
+                snackbar.showFailure(S.pdf.saveFailed(FileUtils.friendlyError(e)))
             }
         }
     }

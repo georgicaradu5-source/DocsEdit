@@ -337,6 +337,20 @@ def room():
     return int(sh("df -k /data").strip().splitlines()[-1].split()[3]) // 1024
 
 
+def fill(leave):
+    """Umple memoria până rămân [leave] MB. Când vede că nu mai e loc, telefonul golește memoria temporară a aplicațiilor: umplem din nou."""
+    calm, tries = 0, 0
+    while calm < 8:
+        extra = room() - leave
+        if extra > 1:
+            assert tries < 30, f"nu pot umple memoria: mai sunt liberi {room()} MB"
+            sh(f"su 0 fallocate -l {extra}M {FILLER}-{time.time():.0f}", timeout=300)
+            calm, tries = 0, tries + 1
+        else:
+            calm += 1
+        time.sleep(1.5)
+
+
 def look(**kw):
     """Cum arată telefonul: temă, mărimea textului, lățimea în dp."""
     if "dark" in kw:
@@ -725,7 +739,7 @@ def main():
         try:
             home()
             open_file(DOC)
-            wait("Primul paragraf", 40, exact=False)
+            wait("ușor de atins", 40, exact=False)
             tap(t("editor.more"))
             tap(t("editor.exportPdf"))
             save_over(name)
@@ -776,31 +790,48 @@ def main():
     @step("memoria telefonului se umple cât scrii")
     def _():
         data = probe_docs.long_docx()
+        size, typed = len(data) / 1e6, "MEMORIEPLINA"
         try:
             with borrowed(HEAVY, data):
-                write("ușor de atins", "MEMORIEPLINA")
+                write("ușor de atins", typed)
                 time.sleep(20)  # se scrie ciorna
-                # Loc cât pentru documentul pregătit, dar nu și pentru copia de siguranță.
-                size = room() - round(len(data) / 1e6 * 1.5)
-                print("   " + sh(f"su 0 fallocate -l {size}M {FILLER} && echo gata", timeout=300).strip() + f"; liberi {room()} MB, documentul are {len(data) / 1e6:.1f} MB")
-                assert room() < 2 * len(data) / 1e6, "memoria nu s-a umplut"
-                tap(t("common.save"))
-                tap(t("editor.overwrite"))
-                wait("nu mai e loc pe telefon", 60, exact=False)
+                # Întâi loc cât pentru documentul pregătit, dar nu și pentru copia de siguranță. Dacă telefonul mai
+                # eliberează ceva între timp și salvarea reușește, scriem încă o literă și lăsăm și mai puțin loc.
+                for leave in (1.5, 0.9, 0.3):
+                    fill(round(size * leave))
+                    free, end, wrote = room(), time.time() + 90, False
+                    tap(t("common.save"))
+                    tap(t("editor.overwrite"))
+                    while not (said := find("nu mai e loc pe telefon", exact=False)):
+                        wrote = pull(HEAVY) != data
+                        if wrote:
+                            break
+                        assert time.time() < end, f"nici n-a salvat, nici n-a spus de ce; liberi {room()} MB; {visible()}"
+                    print(f"   documentul are {size:.1f} MB, liberi {free} MB: " + ("a salvat" if wrote else said.text[:200]))
+                    if not wrote:
+                        break
+                    until("salvarea nu s-a terminat", lambda: typed in words(pull(HEAVY)))
+                    assert data in [d for _, d in kept_copies()], "a salvat fără copie de siguranță"
+                    time.sleep(3)
+                    data = pull(HEAVY)
+                    typed += "X"
+                    sh("input text X")
+                    wait(typed, exact=False)
+                    time.sleep(20)
+                assert not wrote, "memoria nu s-a umplut"
                 shot("memorie-plina")
                 asked = find(t("backups.cannotKeepTitle"))
-                print("   s-a oprit și a întrebat" if asked else "   a spus că nu mai e loc")
                 assert pull(HEAVY) == data, "documentul s-a schimbat, deși nu era loc"
-                sh(f"su 0 rm {FILLER}")
+                sh(f"su 0 rm -f {FILLER}*")
                 if asked:
                     tap(t("common.discard"))
-                wait("MEMORIEPLINA", exact=False)
+                wait(typed, exact=False)
                 tap(t("common.save"))
                 tap(t("editor.overwrite"))
-                until("nu s-a salvat nici după ce s-a făcut loc", lambda: "MEMORIEPLINA" in words(pull(HEAVY)), 90)
+                until("nu s-a salvat nici după ce s-a făcut loc", lambda: typed in words(pull(HEAVY)), 90)
                 assert data in [d for _, d in kept_copies()], "versiunea veche nu e în copii"
         finally:
-            sh(f"su 0 rm -f {FILLER}")
+            sh(f"su 0 rm -f {FILLER}*")
 
     @step("se închide din eroare: ciorna de urgență")
     def _():

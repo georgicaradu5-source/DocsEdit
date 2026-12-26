@@ -110,6 +110,7 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: Str
 
     /** [anyway], aici și la restaurare: ai ales să scriem și dacă nu se poate păstra ce e acum în fișier. */
     fun saveCopy(info: Backups.Info, target: Uri, anyway: Boolean = false) {
+        snackbar.currentSnackbarData?.dismiss()
         busy = true
         scope.launch {
             try {
@@ -120,7 +121,7 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: Str
             } catch (e: NoBackupException) {
                 stopped = StoppedCopy(info, target, e, restoring = false)
             } catch (e: Throwable) {
-                snackbar.showSnackbar(S.backups.saveFailed(FileUtils.friendlyError(e)))
+                scope.launch { snackbar.showFailure(S.backups.saveFailed(FileUtils.friendlyError(e))) }
             } finally {
                 busy = false
             }
@@ -146,6 +147,7 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: Str
 
     fun restore(info: Backups.Info, anyway: Boolean = false) {
         val uri = info.uri ?: return
+        snackbar.currentSnackbarData?.dismiss()
         busy = true
         scope.launch {
             try {
@@ -159,7 +161,7 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: Str
                 stopped = StoppedCopy(info, uri, e, restoring = true)
             } catch (e: Throwable) {
                 val access = !Storage.isFull(e) && (e is SecurityException || e is java.io.FileNotFoundException)
-                snackbar.showSnackbar(if (access) S.backups.restoreNoAccess else S.backups.restoreFailed(FileUtils.friendlyError(e)))
+                scope.launch { snackbar.showFailure(if (access) S.backups.restoreNoAccess else S.backups.restoreFailed(FileUtils.friendlyError(e))) }
             } finally {
                 busy = false
                 reload++

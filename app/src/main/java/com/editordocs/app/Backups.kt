@@ -12,7 +12,10 @@ import java.util.Date
 import java.util.Locale
 
 /** Versiunea de acum a fișierului [name] nu se poate păstra, deci nu scriem peste el până nu hotărăște omul. */
-class NoBackupException(val name: String, cause: Throwable?) : IOException("Fără copie de siguranță", cause)
+class NoBackupException(val name: String, cause: Throwable?) : IOException("Fără copie de siguranță", cause) {
+    /** Fișierul se citește, dar pe telefon nu mai e loc pentru copie. */
+    val noSpace: Boolean get() = Storage.isFull(this)
+}
 
 /**
  * Copiile de siguranță: înainte să scriem peste un fișier, păstrăm în aplicație

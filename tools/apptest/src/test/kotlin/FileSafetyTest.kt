@@ -160,7 +160,7 @@ class FileSafetyTest : AppTest() {
 
     // ---------- Fără copie de siguranță: cele trei răspunsuri ----------
 
-    private fun waitStopped(name: String) { waitText(S.backups.cannotKeepTitle); assertTrue(shown(S.backups.cannotKeepText(name))) }
+    private fun waitStopped(name: String) { waitText(S.backups.cannotKeepTitle); assertTrue(shown(S.backups.cannotKeepText(name, noSpace = false))) }
     /** Documentul A, salvat o dată, care nu se mai lasă citit; „DOI” e scris și încă nesalvat. */
     private fun unreadable(): Remote {
         val a = docx("A.docx", "Documentul A")

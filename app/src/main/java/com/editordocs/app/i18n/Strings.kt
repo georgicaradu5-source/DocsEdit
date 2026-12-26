@@ -423,6 +423,8 @@ interface ErrorStrings {
     fun limit(reason: FileLimitException.Reason, limit: Long): String
     /** Salvarea n-a ieșit identică; spune ce s-a întâmplat cu fișierul. */
     fun saveCheck(failure: SafeSave.Failure): String
+    /** Ca [saveCheck], când motivul e că s-a terminat locul. */
+    fun saveNoSpace(failure: SafeSave.Failure): String
 }
 
 /** Ecranul „Copii de siguranță”. */
@@ -430,7 +432,8 @@ interface BackupStrings {
     val title: String
     /** Întrebarea de dinainte de a scrie peste un fișier a cărui versiune de acum nu se poate păstra. */
     val cannotKeepTitle: String
-    fun cannotKeepText(name: String): String
+    /** [noSpace]: fișierul se citește, dar nu mai e loc pe telefon pentru copie; altfel, fișierul nu se poate citi. */
+    fun cannotKeepText(name: String, noSpace: Boolean): String
     val saveAnyway: String
     val sortTip: String
     val sortByDocument: String

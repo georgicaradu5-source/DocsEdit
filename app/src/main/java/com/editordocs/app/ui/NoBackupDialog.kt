@@ -18,7 +18,7 @@ fun NoBackupDialog(why: NoBackupException, onSaveAs: () -> Unit, onAnyway: () ->
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(S.backups.cannotKeepTitle) },
-        text = { Text(S.backups.cannotKeepText(why.name), Modifier.verticalScroll(rememberScrollState())) },
+        text = { Text(S.backups.cannotKeepText(why.name, why.noSpace), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
                 TextButton(onClick = onSaveAs) { Text(S.editor.saveAs) }

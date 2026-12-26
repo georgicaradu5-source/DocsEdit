@@ -370,7 +370,7 @@ fun DocEditorScreen(
                     return@launch
                 }
                 afterSave = null
-                if (!isSaveAs && target == saveUri && e !is SafeSave.SaveException) {
+                if (!isSaveAs && target == saveUri && e is Exception && e !is SafeSave.SaveException && !Storage.isFull(e)) {
                     // Nu avem voie să scriem în fișierul deschis: cerem alt loc.
                     saveUri = null
                     snackbar.showSnackbar(S.editor.cannotWriteOriginal)

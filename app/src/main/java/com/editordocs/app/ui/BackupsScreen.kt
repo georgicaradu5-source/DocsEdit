@@ -69,6 +69,7 @@ import com.editordocs.app.FileLocation
 import com.editordocs.app.FileUtils
 import com.editordocs.app.NoBackupException
 import com.editordocs.app.SafeSave
+import com.editordocs.app.Storage
 import com.editordocs.app.core.FileSize
 import com.editordocs.app.i18n.I18n
 import com.editordocs.app.i18n.S
@@ -157,7 +158,7 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (copy: Backups.Info, name: Str
             } catch (e: NoBackupException) {
                 stopped = StoppedCopy(info, uri, e, restoring = true)
             } catch (e: Throwable) {
-                val access = e is SecurityException || e is java.io.FileNotFoundException
+                val access = !Storage.isFull(e) && (e is SecurityException || e is java.io.FileNotFoundException)
                 snackbar.showSnackbar(if (access) S.backups.restoreNoAccess else S.backups.restoreFailed(FileUtils.friendlyError(e)))
             } finally {
                 busy = false

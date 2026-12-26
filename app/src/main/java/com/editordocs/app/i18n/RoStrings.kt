@@ -465,8 +465,10 @@ object RoStrings : Strings {
     override val backups = object : BackupStrings {
         override val title = "Copii de siguranță"
         override val cannotKeepTitle = "Nu pot face copia de siguranță"
-        override fun cannotKeepText(name: String) =
-            "Nu pot citi fișierul „$name”, deci nu-i pot păstra versiunea de acum. M-am oprit înainte să scriu peste el. Poate a fost mutat sau șters ori, dacă e în Google Drive, îi trebuie internet.\n\n" +
+        override fun cannotKeepText(name: String, noSpace: Boolean) =
+            if (noSpace) "Nu mai e loc pe telefon pentru copia de siguranță a fișierului „$name”. M-am oprit înainte să scriu peste el: fișierul e neatins, iar modificările tale sunt încă aici.\n\n" +
+                "Cel mai sigur: renunță acum, eliberează puțin spațiu și salvează din nou. Dacă salvezi oricum și locul nu ajunge, versiunea de acum a fișierului se poate pierde."
+            else "Nu pot citi fișierul „$name”, deci nu-i pot păstra versiunea de acum. M-am oprit înainte să scriu peste el. Poate a fost mutat sau șters ori, dacă e în Google Drive, îi trebuie internet.\n\n" +
                 "Dacă salvezi oricum și ceva nu merge, versiunea de acum se poate pierde. Dacă fișierul e nou, nu ai ce pierde."
         override val saveAnyway = "Salvează oricum"
         override val sortTip = "Ordinea copiilor: pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime. Alegerea se ține minte."
@@ -547,6 +549,15 @@ object RoStrings : Strings {
                 "Documentul ar ocupa peste ${limit / MB} MB în memorie: prea mult pentru acest telefon."
             FileLimitException.Reason.SUSPICIOUS_COMPRESSION ->
                 "Documentul pare făcut ca să umple memoria telefonului (o „bombă” de arhivă: se despachetează de sute de ori mai mare). Nu l-am deschis, pentru siguranță."
+        }
+        override fun saveNoSpace(failure: SafeSave.Failure) = "nu mai e loc pe telefon. " + when (failure) {
+            SafeSave.Failure.NOT_TOUCHED -> "Fișierul nu a fost atins, iar modificările tale sunt încă aici: eliberează puțin spațiu și salvează din nou."
+            SafeSave.Failure.RESTORED -> "Am pus la loc versiunea de dinainte, iar modificările tale sunt încă aici: eliberează puțin spațiu și salvează din nou."
+            SafeSave.Failure.NOT_RESTORED ->
+                "Fișierul a rămas scris pe jumătate; versiunea lui de dinainte o găsești în Copii de siguranță (pe ecranul principal). Modificările tale sunt încă aici: eliberează puțin spațiu și salvează din nou."
+            SafeSave.Failure.NEW_FILE_BAD -> "Fișierul nou a rămas scris pe jumătate. Modificările tale sunt încă aici: eliberează puțin spațiu și salvează din nou."
+            SafeSave.Failure.NO_BACKUP ->
+                "Fișierul a rămas scris pe jumătate, iar versiunea lui de dinainte nu are copie de siguranță. Modificările tale sunt încă aici: eliberează puțin spațiu și salvează din nou."
         }
         override fun saveCheck(failure: SafeSave.Failure) = when (failure) {
             SafeSave.Failure.NOT_TOUCHED ->

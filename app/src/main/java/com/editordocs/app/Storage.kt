@@ -3,12 +3,19 @@ package com.editordocs.app
 import android.system.ErrnoException
 import android.system.OsConstants
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 object Storage {
     /** Eroarea [e] înseamnă că s-a terminat locul de pe telefon? */
     fun isFull(e: Throwable): Boolean =
-        generateSequence(e) { it.cause }.take(5).any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
+        generateSequence(e) { it.cause }.take(5).any { x ->
+            x is ErrnoException && (x.errno == OsConstants.ENOSPC || x.errno == OsConstants.EDQUOT) ||
+                // Când eroarea vine de la altă aplicație (cea care ține fișierul), rămâne doar textul ei.
+                x is IOException && x.message.orEmpty().let { m -> NO_SPACE.any { it in m } }
+        }
+
+    private val NO_SPACE = listOf("ENOSPC", "EDQUOT", "No space left on device")
 
     /** Numele fișierelor temporare încep cu asta, apoi cu semnul pornirii de acum a aplicației. */
     private const val TEMP = "temp-"

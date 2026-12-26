@@ -461,8 +461,10 @@ object EnStrings : Strings {
     override val backups = object : BackupStrings {
         override val title = "Backups"
         override val cannotKeepTitle = "Can't make the backup"
-        override fun cannotKeepText(name: String) =
-            "The app can't read the file “$name”, so it can't keep its current version. It stopped before writing over it. Maybe the file was moved or deleted or, if it's in Google Drive, it needs internet.\n\n" +
+        override fun cannotKeepText(name: String, noSpace: Boolean) =
+            if (noSpace) "There is no space left on the phone for a backup of the file “$name”. The app stopped before writing over it: the file wasn't touched, and your changes are still here.\n\n" +
+                "The safest way: discard for now, free up a little space and save again. If you save anyway and there isn't enough space, the file's current version may be lost."
+            else "The app can't read the file “$name”, so it can't keep its current version. It stopped before writing over it. Maybe the file was moved or deleted or, if it's in Google Drive, it needs internet.\n\n" +
                 "If you save anyway and something goes wrong, the current version may be lost. If the file is new, there is nothing to lose."
         override val saveAnyway = "Save anyway"
         override val sortTip = "Backup order: by document, by date (newest or oldest first) or by size. Your choice is remembered."
@@ -539,6 +541,15 @@ object EnStrings : Strings {
                 "The document would take more than ${limit / MB} MB of memory: too much for this phone."
             FileLimitException.Reason.SUSPICIOUS_COMPRESSION ->
                 "The document looks built to fill the phone's memory (a “zip bomb”: it unpacks to hundreds of times its size). It wasn't opened, for safety."
+        }
+        override fun saveNoSpace(failure: SafeSave.Failure) = "there is no space left on the phone. " + when (failure) {
+            SafeSave.Failure.NOT_TOUCHED -> "The file wasn't touched, and your changes are still here: free up a little space and save again."
+            SafeSave.Failure.RESTORED -> "The previous version was put back, and your changes are still here: free up a little space and save again."
+            SafeSave.Failure.NOT_RESTORED ->
+                "The file was left half written; you'll find its previous version in Backups (on the home screen). Your changes are still here: free up a little space and save again."
+            SafeSave.Failure.NEW_FILE_BAD -> "The new file was left half written. Your changes are still here: free up a little space and save again."
+            SafeSave.Failure.NO_BACKUP ->
+                "The file was left half written, and its previous version has no backup. Your changes are still here: free up a little space and save again."
         }
         override fun saveCheck(failure: SafeSave.Failure) = when (failure) {
             SafeSave.Failure.NOT_TOUCHED ->

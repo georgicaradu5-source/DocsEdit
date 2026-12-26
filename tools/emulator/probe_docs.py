@@ -1,7 +1,10 @@
 """Documente inventate pentru proba pe telefonul virtual: un .docx cu de toate și un PDF simplu."""
 import hashlib
 import io
+import random
+import struct
 import zipfile
+import zlib
 
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
 HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -73,11 +76,81 @@ def docx():
         "word/comments.xml": f'''{HEAD}<w:comments {W}><w:comment w:id="0" w:author="Ana Exemplu" w:date="2026-12-01T10:30:00Z" w:initials="AE">{par(run("Verifică suma, te rog."))}</w:comment><w:comment w:id="1" w:author="Ion Probă" w:date="2026-12-02T08:05:00Z" w:initials="IP">{par(run("Aici lipsește bonul."))}{par(run("Îl caut mâine."))}</w:comment></w:comments>''',
         "docProps/core.xml": f'''{HEAD}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Grădina din cartier</dc:title><dc:creator>Ana Exemplu</dc:creator><cp:lastModifiedBy>Ion Probă</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">2026-11-30T09:00:00Z</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">2026-12-02T08:10:00Z</dcterms:modified></cp:coreProperties>''',
     }
+    return pack(parts)
+
+
+def pack(parts):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, text in parts.items():
-            z.writestr(name, text)
+        for name, data in parts.items():
+            z.writestr(name, data)
     return out.getvalue()
+
+
+def png(width, height, seed):
+    """O poză care nu se comprimă, ca o fotografie: puncte la întâmplare, mereu aceleași pentru același [seed]."""
+    noise = random.Random(seed).randbytes(width * height)
+    rows = b"".join(b"\0" + noise[y * width:(y + 1) * width] for y in range(height))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 1)) + chunk(b"IEND", b""))
+
+
+def long_docx(paragraphs=300, pictures=25):
+    """O lucrare de vreo 100 de pagini, cu note și poze; XML-ul e „vorbăreț”, ca la un document scris luni de zile în Word."""
+    words = ("grădina pomi salcâmi tei alei bănci vecinii primăria cartier apă udat pământ semințe toamnă primăvară rânduri "
+             "umbră copaci frunze lopeți transport buget lucrări asociație voluntari plantare îngrijire solul plan").split()
+    rnd = random.Random(2026)
+
+    def sentence(n):
+        return " ".join(rnd.choice(words) for _ in range(n)).capitalize() + ". "
+
+    def word_run(text):
+        rsid = f"00{rnd.randrange(16 ** 6):06X}"
+        return (f'<w:r w:rsidR="{rsid}" w:rsidRPr="{rsid}"><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
+                f'<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="ro-RO"/></w:rPr><w:t xml:space="preserve">{text}</w:t></w:r>')
+
+    def picture(i):
+        cx, cy = 4320000, 2880000  # 12 × 8 cm
+        return par(f'<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{cx}" cy="{cy}"/><wp:docPr id="{i + 1}" name="Poza {i + 1}"/>'
+                   f'<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="{i + 1}" name="p{i}.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+                   f'<pic:blipFill><a:blip r:embed="rIdP{i}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
+                   f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>', extra='<w:jc w:val="center"/>')
+
+    out, notes, every = [par(run("Lucrare lungă, de probă"), "Heading1"), par(run("Începutul lucrării, ușor de atins."))], [], paragraphs // pictures
+    for i in range(paragraphs):
+        if i % 33 == 0:
+            out.append(par(run(f"Capitolul {i // 33 + 1}"), "Heading1"))
+        content = "".join(word_run(sentence(rnd.randint(8, 22))) + '<w:proofErr w:type="spellStart"/>' for _ in range(7))
+        if i % 2 == 0:
+            notes.append(sentence(14))
+            content += f'<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="{len(notes) + 1}"/></w:r>'
+        out.append(par(content, extra='<w:spacing w:after="120" w:line="360" w:lineRule="auto"/><w:jc w:val="both"/>'))
+        if i % every == every - 1 and i // every < pictures:
+            out.append(picture(i // every))
+    parts = {n: d for n, d in unzip(docx()).items() if n != "word/comments.xml"}
+    ns = (W + ' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+          ' xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"')
+    text = parts["word/document.xml"].decode("utf-8")
+    parts["word/document.xml"] = (HEAD + f"<w:document {ns}><w:body>" + "".join(out) + text[text.index("<w:sectPr>"):]).encode("utf-8")
+    old = parts["word/footnotes.xml"].decode("utf-8")
+    parts["word/footnotes.xml"] = (old[:old.index('<w:footnote  w:id="2">')]
+                                   + "".join(note(i + 2, "", par("<w:r><w:footnoteRef/></w:r>" + run(" " + n))) for i, n in enumerate(notes)) + "</w:footnotes>").encode("utf-8")
+    parts["[Content_Types].xml"] = (parts["[Content_Types].xml"].decode("utf-8").replace('<Default Extension="xml"', '<Default Extension="png" ContentType="image/png"/><Default Extension="xml"')
+                                    .replace(f'<Override PartName="/word/comments.xml" ContentType="{CT}comments+xml"/>', "")).encode("utf-8")
+    rels = parts["word/_rels/document.xml.rels"].decode("utf-8").replace(f'<Relationship Id="rId3" Type="{REL}comments" Target="comments.xml"/>', "")
+    parts["word/_rels/document.xml.rels"] = rels.replace("</Relationships>", "".join(
+        f'<Relationship Id="rIdP{i}" Type="{REL}image" Target="media/p{i}.png"/>' for i in range(pictures)) + "</Relationships>").encode("utf-8")
+    for i in range(pictures):
+        parts[f"word/media/p{i}.png"] = png(900, 600, i)
+    return pack(parts)
+
+
+def unzip(data):
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        return {n: z.read(n) for n in z.namelist()}
 
 
 PAD = bytes.fromhex("28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A")

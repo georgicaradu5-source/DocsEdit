@@ -2,6 +2,7 @@ package com.editordocs.app.ui
 
 import com.editordocs.app.i18n.S
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,6 +63,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.editordocs.app.DraftKeeper
+import com.editordocs.app.DraftPace
 import com.editordocs.app.Drafts
 import com.editordocs.app.Backups
 import com.editordocs.app.FileUtils
@@ -89,9 +91,6 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 private enum class SaveState { IDLE, SAVING, SAVED }
-
-/** La cât timp se scrie ciorna, în milisecunde: cel mult atât se poate pierde dacă telefonul închide aplicația. */
-private const val DRAFT_EVERY = 5_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -220,34 +219,43 @@ fun DocEditorScreen(
     /** Ce e deja în ciornă: revizia documentului și fișierul de care ține. */
     val drafted = remember { AtomicReference<Pair<Int, Uri?>?>(null) }
     var writingDraft by remember { mutableStateOf<Job?>(null) }
+    val draftPace = remember { DraftPace() }
 
-    /** Scrie ciorna, dacă ai modificări care nu sunt încă în ea. Se termină și dacă între timp pleci din aplicație. */
-    fun writeDraft() {
-        val ctl = controller ?: return
-        if (!ctl.hasUnsavedChanges) return
-        ctl.commit()
+    /** Scrie ciorna, dacă ai modificări care nu sunt încă în ea (atunci întoarce true). Se termină și dacă între timp pleci din aplicație. */
+    fun writeDraft(): Boolean {
+        val ctl = controller ?: return false
+        if (!ctl.hasUnsavedChanges) return false
+        val start = System.nanoTime()
+        ctl.commitForDraft()
         val target = saveUri
-        if (drafted.get() == ctl.doc.revision to target) return
+        if (drafted.get() == ctl.doc.revision to target) return false
         val job = ctl.doc.prepareSave()
         val number = draft.next()
         val n = name
         val content = job.revision to target
         drafted.set(content)
+        val prepared = System.nanoTime()
         writingDraft = Drafts.background.launch {
             try {
-                draft.write(number, job, target, n)
+                val bytes = draft.write(number, job, target, n)
+                draftPace.wrote((prepared - start) / 1_000_000, bytes)
+                // Doar cifre, pentru măsurători (tools/emulator): nimic din document.
+                Log.i("Documente", "ciornă: ecran ${(prepared - start) / 1_000_000} ms, scriere ${(System.nanoTime() - prepared) / 1_000_000} ms, ${bytes / 1024} KB")
             } catch (_: Exception) {
                 drafted.compareAndSet(content, null) // mai încercăm la următoarea
             }
         }
+        return true
     }
 
-    // Ciorna se scrie din [DRAFT_EVERY] în [DRAFT_EVERY], și dacă scrii fără pauză...
+    // Ciorna se scrie din când în când ([DraftPace]), și dacă scrii fără pauză...
     LaunchedEffect(c) {
         if (c == null) return@LaunchedEffect
+        var since = 0L // de la ultima ciornă
         while (true) {
-            delay(DRAFT_EVERY)
-            if (writingDraft?.isActive != true) writeDraft()
+            delay(DraftPace.SHORTEST)
+            since += DraftPace.SHORTEST
+            if (since >= draftPace.pause && writingDraft?.isActive != true && writeDraft()) since = 0
         }
     }
     // ...și imediat ce aplicația nu se mai vede: de atunci telefonul o poate închide oricând.

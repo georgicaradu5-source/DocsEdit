@@ -47,6 +47,11 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     val body: Container
     /** Notele de subsol, în ordinea în care apar în text. */
     val footnotes = ArrayList<Container>()
+    /**
+     * Toate notele văzute în text de la deschidere, după id. O notă a cărei trimitere ai șters-o nu se mai arată și nu ajunge
+     * în fișier, dar rămâne aici cu tot ce ai scris în ea, ca „Anulează” și „Refă” s-o poată aduce înapoi.
+     */
+    private val notes = HashMap<String, Container>()
     /** id notă -> număr afișat */
     var footnoteNumbers: Map<String, Int> = emptyMap()
         private set
@@ -54,7 +59,6 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     private var stylesModified = false
     private var numberingModified = false
     private var footnotesModified = false
-    private var documentModified = false
 
     /** Crește la fiecare modificare a documentului. */
     var revision = 0
@@ -65,9 +69,8 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
 
     val hasUnsavedChanges get() = revision != savedRevision
 
-    /** Câte din [revision] și din [savedRevision] sunt schimbări doar în detaliile fișierului. */
+    /** Câte din [revision] sunt schimbări doar în detaliile fișierului. */
     private var detailsRevision = 0
-    private var savedDetailsRevision = 0
 
     val history = History()
 
@@ -106,7 +109,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         for (child in parent.children()) {
             when (child.tagName()) {
                 "w:p" -> addBlock(c, ParagraphBlock(child, parseContent(child, c.noteId)))
-                "w:tbl" -> addBlock(c, buildTable(child))
+                "w:tbl" -> addBlock(c, buildTable(child, c.noteId))
                 "w:sdt" -> child.child("w:sdtContent")?.let { fillBlocks(it, c) }
                 "w:customXml" -> fillBlocks(child, c)
             }
@@ -118,7 +121,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         c.blocks.add(b)
     }
 
-    private fun buildTable(tbl: Element): TableBlock {
+    private fun buildTable(tbl: Element, noteId: String?): TableBlock {
         val widths = tbl.child("w:tblGrid")?.childrenNamed("w:gridCol")?.map { it.intAttr("w:w") ?: 0 } ?: emptyList()
         val rows = ArrayList<TableRow>()
         for (tr in tbl.childrenNamed("w:tr")) {
@@ -130,7 +133,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
                 cells.add(
                     TableCell(
                         el = tc,
-                        content = buildContainer(tc, ContainerKind.CELL, null),
+                        content = buildContainer(tc, ContainerKind.CELL, noteId),
                         gridSpan = tcPr?.child("w:gridSpan")?.intAttr("w:val") ?: 1,
                         vMerge = vMerge,
                         shading = tcPr?.child("w:shd")?.attr("w:fill")?.takeIf { RPr.isHex(it) }?.uppercase(),
@@ -144,18 +147,17 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
 
     private fun loadFootnotes() {
         footnotes.clear()
-        val root = footnotesDoc ?: return
-        val byId = HashMap<String, Element>()
-        for (fn in root.getElementsByTag("w:footnote")) {
-            val type = fn.attr("w:type")
-            if (type.isNotEmpty() && type != "normal") continue
-            byId[fn.attr("w:id")] = fn
-        }
+        val byId = noteElements(footnotesDoc).associateBy { it.attr("w:id") }
         for ((id, _) in footnoteNumbers.entries.sortedBy { it.value }) {
-            val fn = byId[id] ?: continue
-            footnotes.add(buildContainer(fn, ContainerKind.FOOTNOTE, id))
+            val c = notes[id] ?: byId[id]?.let { buildContainer(it, ContainerKind.FOOTNOTE, id) } ?: continue
+            notes[id] = c
+            footnotes.add(c)
         }
     }
+
+    /** Notele scrise de om (fără liniile despărțitoare, care sunt tot „note” pentru Word). */
+    private fun noteElements(doc: Document?): List<Element> =
+        doc?.getElementsByTag("w:footnote").orEmpty().filter { fn -> fn.attr("w:type").let { it.isEmpty() || it == "normal" } }
 
     private fun paragraphStyleId(p: Element): String? = p.child("w:pPr")?.child("w:pStyle")?.attr("w:val")
 
@@ -699,17 +701,16 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         return rPr
     }
 
+    /** Aduce la zi XML-ul paragrafelor modificate, și în notele care nu mai au acum trimitere. Ce e pe ecran nu se schimbă. */
     private fun flushAll() {
-        var any = false
-        for (p in allEditableParagraphs()) {
-            if (p.dirty) {
-                writeContent(p)
-                p.dirty = false
-                if (p.container.kind == ContainerKind.FOOTNOTE) footnotesModified = true else documentModified = true
-                any = true
-            }
-        }
-        if (any) removeOrphanFootnotes()
+        for (p in body.allParagraphs() + notes.values.flatMap { it.allParagraphs() }) flush(p)
+    }
+
+    private fun flush(p: ParagraphBlock) {
+        if (!p.dirty) return
+        writeContent(p)
+        p.dirty = false
+        if (p.container.inNote) footnotesModified = true
     }
 
     fun allEditableParagraphs(): List<ParagraphBlock> = body.allParagraphs() + footnotes.flatMap { it.allParagraphs() }
@@ -1147,10 +1148,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
      * Scrie întâi textul în XML, apoi îl recitește, ca stilurile noi să se aplice corect.
      */
     private fun changePPr(p: ParagraphBlock, change: (Element) -> Unit) {
-        if (p.dirty) {
-            writeContent(p); p.dirty = false
-            if (p.container.kind == ContainerKind.FOOTNOTE) footnotesModified = true else documentModified = true
-        }
+        flush(p)
         val beforePPr = p.el.child("w:pPr")?.clone()
         val beforeContent = p.content
         val pPr = p.el.child("w:pPr") ?: Xml.el("w:pPr").also { p.el.prependChild(it) }
@@ -1176,7 +1174,7 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     private fun reparse(p: ParagraphBlock) {
         p.content = parseContent(p.el, p.container.noteId)
         p.dirty = false
-        if (p.container.kind == ContainerKind.FOOTNOTE) footnotesModified = true else documentModified = true
+        if (p.container.inNote) footnotesModified = true
         touch(p)
     }
 
@@ -1374,16 +1372,8 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         if (!changed && footnotes.size == numbers.size) return
         // Actualizăm numerele afișate în paragrafe.
         for (p in body.allParagraphs()) renumberAtoms(p, null)
-        // Reconstruim lista notelor, păstrând containerele existente.
-        val existing = footnotes.associateBy { it.noteId }
-        val byId = HashMap<String, Element>()
-        footnotesDoc?.getElementsByTag("w:footnote")?.forEach { byId[it.attr("w:id")] = it }
-        footnotes.clear()
-        for ((id, _) in numbers.entries.sortedBy { it.value }) {
-            val c = existing[id] ?: byId[id]?.let { buildContainer(it, ContainerKind.FOOTNOTE, id) } ?: continue
-            footnotes.add(c)
-            for (p in c.allParagraphs()) renumberAtoms(p, id)
-        }
+        loadFootnotes()
+        for (c in footnotes) for (p in c.allParagraphs()) renumberAtoms(p, c.noteId)
         revision++
     }
 
@@ -1419,17 +1409,13 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
         }
     }
 
-    private fun removeOrphanFootnotes() {
-        val root = footnotesDoc ?: return
-        val referenced = HashSet<String>()
-        document.getElementsByTag("w:footnoteReference").forEach { referenced.add(it.attr("w:id")) }
-        for (fn in root.getElementsByTag("w:footnote").toList()) {
-            val type = fn.attr("w:type")
-            if (type.isNotEmpty() && type != "normal") continue
-            if (fn.attr("w:id") !in referenced) {
-                fn.remove(); footnotesModified = true
-            }
-        }
+    /** Notele de subsol, așa cum ajung în fișier: fără cele la care nu mai trimite nimic din text. În memorie rămân toate. */
+    private fun footnotesForFile(): Document? {
+        val referenced = document.getElementsByTag("w:footnoteReference").mapTo(HashSet()) { it.attr("w:id") }
+        fun orphans(doc: Document) = noteElements(doc).filter { it.attr("w:id") !in referenced }
+        val doc = footnotesDoc ?: return null
+        if (orphans(doc).isEmpty()) return if (footnotesModified) doc else null
+        return doc.clone().also { copy -> orphans(copy).forEach { it.remove() } }
     }
 
     // =====================================================================
@@ -1439,27 +1425,28 @@ class DocxDocument private constructor(val pkg: DocxPackage) {
     /**
      * Pregătește fișierul de salvat (rapid, pe firul principal): scrie paragrafele modificate
      * și transformă în text doar părțile schimbate. Scrierea propriu-zisă se face apoi în fundal.
+     *
+     * Se cheamă și pentru ciornă, oricând: documentul din memorie, cu „Anulează” și „Refă”, rămâne exact cum era.
      */
     fun prepareSave(): SaveJob {
         flushAll()
         val parts = LinkedHashMap<String, ByteArray>()
         pkg.names.forEach { parts[it] = pkg.bytes(it)!! }
         // Dacă s-au schimbat doar detaliile fișierului, textul rămâne în fișier octet cu octet.
-        if (documentModified || revision - detailsRevision != savedRevision - savedDetailsRevision) parts[documentPath] = Xml.serialize(document).toByteArray(Charsets.UTF_8)
-        if (footnotesModified) footnotesPath?.let { path -> footnotesDoc?.let { parts[path] = Xml.serialize(it).toByteArray(Charsets.UTF_8) } }
+        if (revision != detailsRevision) {
+            parts[documentPath] = Xml.serialize(document).toByteArray(Charsets.UTF_8)
+            footnotesPath?.let { path -> footnotesForFile()?.let { parts[path] = Xml.serialize(it).toByteArray(Charsets.UTF_8) } }
+        }
         if (numberingModified) numberingPath?.let { path -> numbering.doc?.let { parts[path] = Xml.serialize(it).toByteArray(Charsets.UTF_8) } }
         if (stylesModified) stylesPath?.let { path -> stylesDoc?.let { parts[path] = Xml.serialize(it).toByteArray(Charsets.UTF_8) } }
-        // Păstrăm în pachet versiunile noi, ca salvările următoare să pornească de la ele.
-        parts.forEach { (k, v) -> pkg.put(k, v) }
-        return SaveJob(DocxPackage.fromParts(parts), revision, detailsRevision)
+        return SaveJob(DocxPackage.fromParts(parts), revision)
     }
 
     fun markSaved(job: SaveJob) {
         savedRevision = job.revision
-        savedDetailsRevision = job.detailsRevision
     }
 
-    class SaveJob(private val snapshot: DocxPackage, val revision: Int, internal val detailsRevision: Int) {
+    class SaveJob(private val snapshot: DocxPackage, val revision: Int) {
         fun writeTo(out: OutputStream) = snapshot.write(out)
 
         /** Verifică fișierul [file] scris cu [writeTo]: arhivă întreagă, aceleași părți, aceiași octeți. */
@@ -1493,10 +1480,24 @@ class FooterTemplate(val lines: List<Pair<String, String>>)
 
 /** Istoricul modificărilor, pentru Anulează / Refă. */
 class History {
-    class Entry(val undo: () -> Unit, val redo: () -> Unit, val focus: () -> ParagraphBlock?)
+    class Entry(undo: () -> Unit, redo: () -> Unit, focus: () -> ParagraphBlock?) {
+        var undo = undo; private set
+        var redo = redo; private set
+        var focus = focus; private set
+
+        /** Operația [next], făcută după aceasta, devine parte din ea: se anulează și se refac împreună. */
+        internal fun join(next: Entry) {
+            val (u, r) = undo to redo
+            undo = { next.undo(); u() }
+            redo = { r(); next.redo() }
+            focus = next.focus
+        }
+    }
 
     private val undoStack = ArrayList<Entry>()
     private val redoStack = ArrayList<Entry>()
+    /** Operația care încă nu s-a terminat: următoarea i se alătură. Vezi [leaveOpen]. */
+    private var open: Entry? = null
 
     /** Ultima operație înregistrată (cea pe care o anulează „Anulează”). */
     val last get() = undoStack.lastOrNull()
@@ -1508,12 +1509,33 @@ class History {
     val canRedo get() = redoStack.isNotEmpty()
 
     fun record(e: Entry) {
-        undoStack.add(e)
+        val unfinished = open?.takeIf { it === last }
+        if (unfinished != null) unfinished.join(e) else undoStack.add(e)
         if (undoStack.size > 200) undoStack.removeAt(0)
         redoStack.clear()
+        open = null
+        recorded = true
+    }
+
+    private var recorded = false
+
+    /**
+     * Ce schimbă [edit] e doar începutul unei operații (scrisul de până la ciornă): ce se înregistrează după ea,
+     * până la [close], i se alătură. Așa „Anulează” face același lucru ca și cum ciorna nu s-ar fi scris.
+     */
+    fun leaveOpen(edit: () -> Unit) {
+        recorded = false
+        edit()
+        if (recorded) open = last
+    }
+
+    /** Operația în curs s-a terminat. */
+    fun close() {
+        open = null
     }
 
     fun undo(): ParagraphBlock? {
+        close()
         val e = undoStack.removeLastOrNull() ?: return null
         e.undo()
         redoStack.add(e)
@@ -1521,6 +1543,7 @@ class History {
     }
 
     fun redo(): ParagraphBlock? {
+        close()
         val e = redoStack.removeLastOrNull() ?: return null
         e.redo()
         undoStack.add(e)

@@ -70,6 +70,13 @@ object Sample {
         return m
     }
 
+    /** Pune un tabel în ultima notă de subsol. */
+    fun tableInNote(m: MutableMap<String, ByteArray>) {
+        val table = """<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc>${p(run("În tabelul din notă"))}</w:tc></w:tr></w:tbl><w:p/>"""
+        val x = String(m["word/footnotes.xml"]!!); val end = x.lastIndexOf("</w:footnote>")
+        m["word/footnotes.xml"] = (x.substring(0, end) + table + x.substring(end)).toByteArray()
+    }
+
     fun zip(file: File, parts: Map<String, ByteArray>): File {
         ZipOutputStream(file.outputStream()).use { z ->
             parts.forEach { (n, b) -> z.putNextEntry(ZipEntry(n)); z.write(b); z.closeEntry() }

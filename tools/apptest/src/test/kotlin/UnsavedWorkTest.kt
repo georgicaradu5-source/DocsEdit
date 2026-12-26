@@ -131,6 +131,24 @@ class UnsavedWorkTest : AppTest() {
         assertFalse(inDraft("ALTCEVA"))
     }
 
+    // ---------- Problema 2: ciorna nu schimbă documentul la care lucrezi, nici ce face „Anulează” ----------
+
+    /** Scrie fără nicio pauză de [n] ori câte jumătate de secundă, deci peste mai multe ciorne. */
+    private fun typeOn(n: Int, word: String) = repeat(n) { type("Documentul A", "$word$it "); rule.mainClock.advanceTimeBy(500) }
+
+    @Test fun `Anuleaza ia tot ce am scris fara pauza, si daca intre timp s-a scris ciorna`() {
+        start(docx("A.docx", "Documentul A"), "Documentul A"); typeOn(26, "x"); waitFor("ciorna") { inDraft("x3") }; settle(1000)
+        tapIcon(S.common.undo); assertFalse("a rămas ce era în ciornă: ${screen()}", shown("x3")); assertTrue(shown("Documentul A") && !enabled(S.common.undo))
+        tapIcon(S.common.redo); assertTrue(shown("x3") && shown("x25"))
+    }
+
+    @Test fun `ce scriu dupa o pauza se anuleaza separat, si daca ciorna s-a scris chiar inainte de pauza`() {
+        start(docx("A.docx", "Documentul A"), "Documentul A"); typeOn(26, "x")
+        repeat(11) { type("Documentul A", "p$it "); settle(1000); type("Documentul A", "q$it "); settle(1100) }
+        tapIcon(S.common.undo); assertTrue(shown("p10") && !shown("q10"))
+        tapIcon(S.common.undo); assertTrue(shown("q9") && !shown("p10"))
+    }
+
     // ---------- Problema 6: scris în timpul salvării ----------
 
     @Test fun `martor - Inapoi si Salveaza, fara salvare in curs`() {
@@ -145,7 +163,7 @@ class UnsavedWorkTest : AppTest() {
         val slow = CountDownLatch(1); a.slowWrite = slow
         tapIcon(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
         type("Documentul A", "DOI "); backToQuestion(); tap(S.common.save)
-        slow.countDown(); settle(5000); if (shown(S.editor.overwrite)) tap(S.editor.overwrite); waitFor("ieșirea") { shown(S.home.recents) }
+        slow.countDown(); tapIfAsked(S.editor.overwrite, orElse = S.home.recents); waitFor("ieșirea") { shown(S.home.recents) }
         assertTrue("„Salvează” n-a salvat ce am scris la urmă", "DOI" in a.text)
     }
 
@@ -153,7 +171,7 @@ class UnsavedWorkTest : AppTest() {
         val a = docx("A.docx", "Documentul A"); start(a, "Documentul A"); type("Documentul A", "UNU ")
         val slow = CountDownLatch(1); a.slowWrite = slow
         backToQuestion(); tap(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
-        type("Documentul A", "DOI "); slow.countDown(); settle(5000); if (shown(S.editor.overwrite)) tap(S.editor.overwrite)
+        type("Documentul A", "DOI "); slow.countDown(); tapIfAsked(S.editor.overwrite, orElse = S.home.recents)
         waitFor("ieșirea") { shown(S.home.recents) }; settle(3000)
         assertTrue("a ieșit fără ultimul text", "DOI" in a.text); assertEquals(0, drafts().size)
     }
@@ -163,7 +181,7 @@ class UnsavedWorkTest : AppTest() {
         val slow = CountDownLatch(1); a.slowWrite = slow
         tapIcon(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
         type("Documentul A", "DOI "); openFromOutside(b); waitQuestion(); tap(S.common.save)
-        slow.countDown(); settle(5000); if (shown(S.editor.overwrite)) tap(S.editor.overwrite); waitText("Documentul B"); assertTrue("DOI" in a.text)
+        slow.countDown(); tapIfAsked(S.editor.overwrite, orElse = "Documentul B"); waitText("Documentul B"); assertTrue("DOI" in a.text)
     }
 
     @Test fun `a doua suprascriere cere si ea voie, iar daca renunt raman in document`() {
@@ -280,5 +298,17 @@ class UnsavedWorkTest : AppTest() {
         val a = docx("A.docx", "Documentul A"); start(a, "Documentul A")
         repeat(20) { type("Documentul A", "x$it "); settle(2000) }
         assertTrue("40 de secunde de scris și nicio ciornă", inDraft("x9"))
+    }
+
+    @Test fun `document mare - ciorna se scrie mai rar, dar tot imediat ce plec din aplicatie`() {
+        val a = docx("A.docx", "Documentul A", weight = 15_000_000); start(a, "Documentul A")
+        type("Documentul A", "UNU "); settle(5100); waitFor("prima ciornă") { inDraft("UNU") }
+        type("Documentul A", "DOI "); repeat(5) { settle(5000) }; Thread.sleep(2000)
+        assertFalse("scrie 15 MB la fiecare 5 secunde", inDraft("DOI"))
+        repeat(8) { settle(5000) }; waitFor("a doua ciornă") { inDraft("DOI") }
+        type("Documentul A", "TREI "); app!!.moveToState(Lifecycle.State.CREATED)
+        val end = System.currentTimeMillis() + 10_000
+        while (!inDraft("TREI") && System.currentTimeMillis() < end) Thread.sleep(50)
+        assertTrue("dacă telefonul închide acum aplicația, textul se pierde", inDraft("TREI"))
     }
 }

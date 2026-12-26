@@ -116,9 +116,15 @@ class TableBlock(override val el: Element, val rows: List<TableRow>, val gridWid
 
 enum class ContainerKind { BODY, CELL, FOOTNOTE }
 
-/** Un loc care conține blocuri: corpul documentului, o celulă de tabel sau o notă de subsol. */
+/**
+ * Un loc care conține blocuri: corpul documentului, o celulă de tabel sau o notă de subsol.
+ * [noteId] = nota în care se află, și pentru celulele unui tabel din ea.
+ */
 class Container(val el: Element, val kind: ContainerKind, val noteId: String? = null) {
     val blocks: MutableList<Block> = ArrayList()
+
+    /** Ține de partea cu note a fișierului, nu de textul documentului. */
+    val inNote get() = noteId != null
 
     /** Toate paragrafele, inclusiv cele din tabele, în ordine. */
     fun allParagraphs(): List<ParagraphBlock> {

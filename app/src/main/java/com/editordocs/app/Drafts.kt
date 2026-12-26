@@ -89,6 +89,36 @@ object Drafts {
 }
 
 /**
+ * La cât timp se scrie ciorna cât lucrezi: cel mult atât se poate pierde dacă aplicația se închide pe neașteptate.
+ * La documentele mari se scrie mai rar, după cât a costat pe telefonul acesta ciorna de dinainte.
+ * Când pleci din aplicație, ciorna se scrie imediat, oricât de mare ar fi documentul.
+ */
+class DraftPace {
+    /** Pauza până la următoarea ciornă, în milisecunde. */
+    @Volatile var pause = SHORTEST
+        private set
+    private var lastBlocked = 0L
+
+    /** S-a scris o ciornă de [bytes] octeți, iar ecranul a stat pe loc [blocked] milisecunde cât am pregătit-o. */
+    @Synchronized fun wrote(blocked: Long, bytes: Long) {
+        // Numai dacă ecranul a stat pe loc de două ori la rând: o dată se întâmplă și la un document mic (ex. prima ciornă).
+        val usual = minOf(blocked, lastBlocked)
+        lastBlocked = blocked
+        pause = maxOf(bytes * 60_000 / MAX_PER_MINUTE, if (usual > SMOOTH) usual * 200 else 0).coerceIn(SHORTEST, LONGEST)
+    }
+
+    companion object {
+        const val SHORTEST = 5_000L
+        /** Oricât de mare ar fi documentul, nu mai rar de atât. */
+        const val LONGEST = 60_000L
+        /** Cât poate sta ecranul pe loc fără să se simtă, în milisecunde. */
+        const val SMOOTH = 50L
+        /** Câți octeți scriem cel mult pe minut (până la [LONGEST]). */
+        const val MAX_PER_MINUTE = 12L * 1024 * 1024
+    }
+}
+
+/**
  * Ciorna documentului deschis acum. Scrierea ei ține uneori câteva clipe, iar între timp poți salva, ieși sau scrie mai departe:
  * o scriere începută înainte de [drop] nu mai lasă nimic în urmă, iar una mai veche n-o înlocuiește pe una mai nouă.
  */
@@ -101,9 +131,10 @@ class DraftKeeper(context: Context, private val key: String) {
     /** Numărul scrierii care începe acum (se cere odată cu documentul de scris). */
     @Synchronized fun next(): Int = ++asked
 
-    /** În fundal: scrie ciorna cerută cu numărul [number], dacă mai e nevoie de ea. */
-    fun write(number: Int, job: DocxDocument.SaveJob, uri: Uri?, name: String) {
+    /** În fundal: scrie ciorna cerută cu numărul [number], dacă mai e nevoie de ea. Întoarce câți octeți a scris pe disc. */
+    fun write(number: Int, job: DocxDocument.SaveJob, uri: Uri?, name: String): Long {
         val tmp = Drafts.prepare(context, key, number, job)
+        val bytes = tmp.length()
         synchronized(this) {
             if (number <= done) tmp.delete()
             else {
@@ -111,6 +142,7 @@ class DraftKeeper(context: Context, private val key: String) {
                 done = number
             }
         }
+        return bytes
     }
 
     /** Nu mai e nevoie de ciornă: totul e în fișier sau ai renunțat la modificări. */

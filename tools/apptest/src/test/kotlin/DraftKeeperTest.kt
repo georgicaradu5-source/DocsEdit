@@ -1,4 +1,5 @@
 import com.editordocs.app.DraftKeeper
+import com.editordocs.app.DraftPace
 import com.editordocs.app.Drafts
 import com.editordocs.app.core.DocxDocument
 import org.junit.Assert.*
@@ -21,5 +22,16 @@ class DraftKeeperTest : AppTest() {
         d.drop(); d.write(before, job("VECHI"), null, "A.docx"); assertNull(text())
         d.write(d.next(), job("NOU"), null, "A.docx"); assertTrue("NOU" in text()!!)
         d.drop(); assertNull(text()); assertEquals(emptyList<String>(), leftovers())
+    }
+
+    @Test fun `ciorna se rareste doar la documentele mari`() {
+        val mb = 1024L * 1024
+        fun pause(vararg drafts: Pair<Long, Long>) = DraftPace().apply { drafts.forEach { (blocked, bytes) -> wrote(blocked, bytes) } }.pause
+        assertEquals(5_000, DraftPace().pause)
+        assertEquals("document mic", 5_000, pause(20L to 100_000L, 20L to 100_000L))
+        assertEquals("ecranul a stat o singură dată", 5_000, pause(300L to 100_000L, 20L to 100_000L, 300L to 100_000L))
+        assertEquals("text mult, fără poze", 20_000, pause(100L to mb, 100L to mb))
+        assertEquals("poze de 6 MB", 30_000, pause(20L to 6 * mb))
+        assertEquals("oricât de mare", 60_000, pause(900L to 200 * mb, 900L to 200 * mb))
     }
 }

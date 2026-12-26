@@ -42,8 +42,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +57,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.editordocs.app.DraftKeeper
 import com.editordocs.app.Drafts
 import com.editordocs.app.Backups
 import com.editordocs.app.FileUtils
@@ -79,8 +86,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 
 private enum class SaveState { IDLE, SAVING, SAVED }
+
+/** La cât timp se scrie ciorna, în milisecunde: cel mult atât se poate pierde dacă telefonul închide aplicația. */
+private const val DRAFT_EVERY = 5_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,7 +99,9 @@ fun DocEditorScreen(
     uri: Uri?,
     initialName: String,
     onClose: () -> Unit,
-    recoverDraft: Boolean = false,
+    guard: LeaveGuard,
+    /** Ciorna din care continuăm (uri și initialName sunt ale documentului ei). */
+    recover: Drafts.Info? = null,
     /** Deschidem o copie (ex. o copie de siguranță): „Salvează” cere mereu un loc nou. */
     asCopy: Boolean = false,
 ) {
@@ -109,11 +122,20 @@ fun DocEditorScreen(
     // Am suprascris deja originalul? Atunci copia de la deschidere nu mai e versiunea de pe disc.
     var savedOverOriginal by remember { mutableStateOf(false) }
     var saveState by remember { mutableStateOf(SaveState.IDLE) }
+    /** Fișierul ales la „Salvează ca…” cât se scria altă salvare. */
+    var saveAsNext by remember { mutableStateOf<Uri?>(null) }
+    /** Câte salvări s-au terminat, reușite sau nu. */
+    var savesEnded by remember { mutableIntStateOf(0) }
+    /** Câte salvări au reușit de la deschidere. */
+    var savedTimes by remember { mutableIntStateOf(0) }
     var exporting by remember { mutableStateOf(false) }
     var tocBusy by remember { mutableStateOf(false) }
     var tocResult by remember { mutableStateOf<TocResult?>(null) }
     var showExitDialog by remember { mutableStateOf(false) }
-    var closeAfterSave by remember { mutableStateOf(false) }
+    /** Ce urmează după o salvare cerută la plecare: ieșirea sau alt fișier (null = rămânem). */
+    var afterSave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    /** Alt fișier cere locul acestuia; întrebăm ce facem cu modificările. */
+    var nextFile by remember { mutableStateOf<NextFile?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var statsOpen by remember { mutableStateOf(false) }
@@ -126,15 +148,15 @@ fun DocEditorScreen(
     // Fișierul original copiat în aplicație (pentru copia de siguranță).
     val originalCopy = remember { File(context.cacheDir, "original.docx") }
 
-    // Am scris o ciornă în sesiunea asta? (doar pe aceea o ștergem)
-    var wroteDraft by remember { mutableStateOf(recoverDraft) }
+    // Ciorna acestui document; o continuăm pe cea recuperată.
+    val draft = remember { DraftKeeper(context, recover?.key ?: Drafts.newKey()) }
 
     LaunchedEffect(uri) {
         // Avem fișierul întreg în aplicație? Atunci, dacă nu se deschide, putem spune ce e de fapt.
         var copied = false
         try {
             val doc = withContext(Dispatchers.IO) {
-                if (recoverDraft) {
+                if (recover != null) {
                     // Recuperare: deschidem ciorna. Originalul îl copiem doar pentru copia de siguranță.
                     originalCopy.delete()
                     if (uri != null) {
@@ -145,7 +167,7 @@ fun DocEditorScreen(
                         }
                     }
                     val opened = File(context.cacheDir, "ciorna_deschisa.docx")
-                    Drafts.file(context).copyTo(opened, overwrite = true)
+                    Drafts.file(context, recover.key).copyTo(opened, overwrite = true)
                     DocxDocument.open(opened, FileUtils.docxLimits()).also { it.savedRevision = -1 }
                 } else if (uri == null) {
                     DocxDocument.createNew()
@@ -156,7 +178,7 @@ fun DocEditorScreen(
                 }.also { it.comments } // citite aici, în fundal
             }
             controller = EditorController(doc, scope)
-            if (recoverDraft) snackbar.showSnackbar(S.editor.draftRecovered)
+            if (recover != null) snackbar.showSnackbar(S.editor.draftRecovered)
             // Spunem din capul locului ce are documentul și nu se vede aici.
             val hidden = withContext(Dispatchers.Default) { doc.commentCount() to doc.hasTrackedChanges() }
             val readable = doc.comments.isNotEmpty()
@@ -195,36 +217,62 @@ fun DocEditorScreen(
         if (c.notice === notice) c.notice = null
     }
 
-    // Salvare automată: la 3 secunde după ultima modificare, ținem o ciornă în aplicație.
-    val draftRev = c?.revision
-    LaunchedEffect(c, draftRev) {
-        val ctl = c ?: return@LaunchedEffect
-        delay(3000)
-        if (ctl.hasUnsavedChanges) {
-            ctl.commit()
-            val job = ctl.doc.prepareSave()
-            val target = saveUri
-            val n = name
+    /** Ce e deja în ciornă: revizia documentului și fișierul de care ține. */
+    val drafted = remember { AtomicReference<Pair<Int, Uri?>?>(null) }
+    var writingDraft by remember { mutableStateOf<Job?>(null) }
+
+    /** Scrie ciorna, dacă ai modificări care nu sunt încă în ea. Se termină și dacă între timp pleci din aplicație. */
+    fun writeDraft() {
+        val ctl = controller ?: return
+        if (!ctl.hasUnsavedChanges) return
+        ctl.commit()
+        val target = saveUri
+        if (drafted.get() == ctl.doc.revision to target) return
+        val job = ctl.doc.prepareSave()
+        val number = draft.next()
+        val n = name
+        val content = job.revision to target
+        drafted.set(content)
+        writingDraft = Drafts.background.launch {
             try {
-                withContext(Dispatchers.IO) { Drafts.write(context, job, target, n) }
-                wroteDraft = true
+                draft.write(number, job, target, n)
             } catch (_: Exception) {
+                drafted.compareAndSet(content, null) // mai încercăm la următoarea
             }
-        } else if (wroteDraft) {
-            withContext(Dispatchers.IO) { Drafts.clear(context) }
-            wroteDraft = false
         }
     }
 
-    /** Ieșirea din editor; ciorna nu mai trebuie (s-a salvat sau ai ales să renunți). */
-    fun leave() {
-        if (wroteDraft) Drafts.clear(context)
-        onClose()
+    // Ciorna se scrie din [DRAFT_EVERY] în [DRAFT_EVERY], și dacă scrii fără pauză...
+    LaunchedEffect(c) {
+        if (c == null) return@LaunchedEffect
+        while (true) {
+            delay(DRAFT_EVERY)
+            if (writingDraft?.isActive != true) writeDraft()
+        }
+    }
+    // ...și imediat ce aplicația nu se mai vede: de atunci telefonul o poate închide oricând.
+    val lifecycle = (LocalActivity.current as? ComponentActivity)?.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) writeDraft() }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+
+    /**
+     * Plecarea din editor, spre ecranul principal sau spre alt fișier; ciorna nu mai trebuie (s-a salvat sau ai ales să renunți).
+     * Dacă documentul nu s-a deschis încă (sau nu se poate deschide), n-ai ales nimic: ciorna rămâne.
+     */
+    fun leave(next: () -> Unit = onClose) {
+        if (controller != null) draft.drop()
+        next()
     }
 
     fun writeTo(target: Uri, isSaveAs: Boolean) {
         val ctl = controller ?: return
-        if (saveState == SaveState.SAVING) return
+        if (saveState == SaveState.SAVING) {
+            if (isSaveAs) saveAsNext = target // locul ales de tine nu se pierde: scriem acolo imediat după salvarea în curs
+            return
+        }
         ctl.commit()
         // Pregătirea e rapidă și se face aici; scrierea fișierului se face în fundal,
         // ca să poți continua să lucrezi.
@@ -260,14 +308,10 @@ fun DocEditorScreen(
                 saveUri = target
                 name = FileUtils.displayName(context, target)
                 saveState = SaveState.SAVED
-                if (!ctl.hasUnsavedChanges && wroteDraft) {
-                    withContext(Dispatchers.IO) { Drafts.clear(context) }
-                    wroteDraft = false
-                }
-                if (closeAfterSave) {
-                    leave()
-                    return@launch
-                }
+                savedTimes++
+                savesEnded++
+                if (!ctl.hasUnsavedChanges) draft.drop() // altfel ciorna rămâne: are ce ai scris cât se salva
+                if (afterSave != null || saveAsNext != null) return@launch // urmează plecarea sau a doua salvare (mai jos)
                 // Un fișier nou: poate vrei să-i pui titlul sau autorul.
                 if (isSaveAs) scope.launch {
                     val answer = snackbar.showSnackbar(S.details.savedAs(name), actionLabel = S.details.button, duration = SnackbarDuration.Short)
@@ -280,7 +324,8 @@ fun DocEditorScreen(
                 if (saveState == SaveState.SAVED) saveState = SaveState.IDLE
             } catch (e: Throwable) {
                 saveState = SaveState.IDLE
-                closeAfterSave = false
+                savesEnded++
+                afterSave = null
                 if (!isSaveAs && target == saveUri && e !is SafeSave.SaveException) {
                     // Nu avem voie să scriem în fișierul deschis: cerem alt loc.
                     saveUri = null
@@ -295,7 +340,7 @@ fun DocEditorScreen(
     val saveAsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FileUtils.MIME_DOCX)
     ) { target ->
-        if (target != null) writeTo(target, isSaveAs = true) else closeAfterSave = false
+        if (target != null) writeTo(target, isSaveAs = true) else afterSave = null
     }
 
     // Imaginile care nu vor apărea întregi în PDF (întrebarea de dinainte de export); null = nicio întrebare pe ecran.
@@ -375,10 +420,27 @@ fun DocEditorScreen(
     fun save() {
         val target = saveUri
         when {
+            // Se scrie deja; ce ai adăugat între timp se salvează după ea.
+            saveState == SaveState.SAVING -> {}
             target == null -> saveAsLauncher.launch(FileUtils.baseName(name) + ".docx")
             target == uri && !overwriteConfirmed -> askOverwrite = true
             else -> writeTo(target, isSaveAs = false)
         }
+    }
+
+    // „Salvează ca…” ales cât se scria altă salvare.
+    LaunchedEffect(savesEnded) {
+        val target = saveAsNext ?: return@LaunchedEffect
+        saveAsNext = null
+        saveState = SaveState.IDLE
+        writeTo(target, isSaveAs = true)
+    }
+    // Plecarea cerută cu „Salvează”: abia când tot ce ai scris e în fișier. Dacă ai mai scris cât se salva, mai salvăm o dată.
+    LaunchedEffect(savedTimes) {
+        val next = afterSave ?: return@LaunchedEffect
+        if (saveState == SaveState.SAVING) return@LaunchedEffect // a început a doua salvare; plecăm după ea
+        saveState = SaveState.IDLE
+        if (controller?.hasUnsavedChanges == true) save() else leave(next)
     }
 
     fun requestClose() {
@@ -386,6 +448,29 @@ fun DocEditorScreen(
     }
 
     BackHandler { requestClose() }
+
+    guard.Hold(uri = { saveUri }, unsaved = { controller?.hasUnsavedChanges == true }) {
+        showExitDialog = false
+        askOverwrite = false
+        afterSave = null
+        nextFile = it
+    }
+    nextFile?.let { next ->
+        NextFileDialog(
+            name, next,
+            onSave = {
+                nextFile = null
+                detailsOpen = false // întrebarea despre suprascriere se vede doar în editor
+                afterSave = next.open
+                save()
+            },
+            onDontSave = {
+                nextFile = null
+                leave(next.open)
+            },
+            onStay = { nextFile = null },
+        )
+    }
 
     // Detaliile fișierului țin tot ecranul; documentul rămâne deschis dedesubt, derulat unde era.
     if (detailsOpen && c != null) {
@@ -581,7 +666,7 @@ fun DocEditorScreen(
         AlertDialog(
             onDismissRequest = {
                 askOverwrite = false
-                closeAfterSave = false
+                afterSave = null
             },
             title = { Text(S.editor.overwriteTitle) },
             text = {
@@ -609,7 +694,7 @@ fun DocEditorScreen(
                     }) { Text(S.editor.saveAs) }
                     TextButton(onClick = {
                         askOverwrite = false
-                        closeAfterSave = false
+                        afterSave = null
                     }) { Text(S.common.cancel) }
                 }
             },
@@ -645,7 +730,7 @@ fun DocEditorScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
-                    closeAfterSave = true
+                    afterSave = onClose
                     save()
                 }) { Text(S.common.save) }
             },

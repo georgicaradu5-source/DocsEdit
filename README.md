@@ -100,6 +100,7 @@ Pentru programatori: proiectul e scris în Kotlin, cu Jetpack Compose.
 - `SafeSave.kt` (salvarea verificată), `Backups.kt` (copiile de siguranță);
 - `tools/coretest/`: testele automate pentru `core/` și pentru texte (`./gradlew -p tools/coretest test`). Rulează pe GitHub înaintea fiecărei versiuni; dacă pică unul, versiunea nu se publică. Tot aici: verificări de mână pe un document adevărat (`stats`, `search`, `toc`).
 - `tools/pdftest/`: testele pentru paginile exportate (`./gradlew -p tools/pdftest test`), cu motorul de text din Android rulat pe calculator. Tot aici: paginile unui document, ca imagini (vezi `build.gradle.kts`).
+- `tools/apptest/`: testele pe aplicația întreagă, cu ecranele ei (`./gradlew -p tools/apptest testDebugUnitTest`, cere Android SDK): situațiile în care se poate pierde un document (lista e în ROADMAP, A14). E un proiect separat, deci bibliotecile lui de test nu ajung în APK.
 
 Fonturile incluse (Liberation, Carlito, Inter) sunt libere, sub licența SIL Open Font License; textele licențelor sunt în `app/src/main/assets/licente/`.
 

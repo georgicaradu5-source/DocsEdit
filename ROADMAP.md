@@ -77,6 +77,7 @@ sociale și campania de adopție.
 **Decizie (15 dec. 2026):** deciziile ireversibile (faza Z) se amână cât mai mult; lucrul merge înainte pe aplicație (A → B → C → Q).
 Termenul-limită pentru Z: **înainte ca primul om în afară de tine să instaleze aplicația** (tester, prieten, test închis pe Play).
 Până atunci doar tu instalezi APK-ul, deci schimbarea cheii sau a identificatorului costă o singură dezinstalare, a ta.
+**Tot înainte de primul tester: A14** (toate situațiile găsite în care se poate pierde sau strica un document).
 
 ```
 A (fundație) → B (editare) → [Z, chiar înainte de primul tester] → E-timpuriu: cont Play + test închis
@@ -163,6 +164,7 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A11 | **Semnele care nu se văd (comentarii, bookmark-uri, câmpuri) rămân la locul lor** la orice editare | M | ☑ v0.1.40 |
 | A12 | **Exportul PDF: fidelitate** (găsit pe lucrarea de licență, 23 dec. 2026) | M | în probă (PR 2) |
 | A13 | **Compatibilitate: ce are Word și aplicația nu arată** | L (pe bucăți) | ☐ |
+| A14 | 🔴 **Nu pierdem niciun document** (verificarea din 26 dec. 2026) – **blochează primul tester** | L (pe bucăți) | ☐ |
 | A9 | **Bibliotecile la zi** | S | ☐ |
 | A10 | **Performanță și memorie** | M | ☐ |
 
@@ -210,6 +212,38 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 - Versiunea **stabilă** se publică doar când tu spui „e bună” (printr-o etichetă `vX.Y.Z`).
 - Linkul permanent „ultima versiune stabilă” arată mereu versiunea testată.
 - În aplicație, „Ce e nou” apare la prima pornire după actualizare.
+
+**A14 – nu pierdem niciun document.** 🔴 Blochează primul tester. Găsite la verificarea independentă a PR-urilor 2–7 (26 dec. 2026). Sunt mai vechi decât ele: toate erau deja în v0.1.40.
+Fiecare problemă are un test care o reproduce. Cele nereparate sunt oprite cu `@Ignore("problema N")`, ca versiunea să se poată construi; **reparată înseamnă că testul ei rulează și trece**.
+`tools/apptest` = aplicația întreagă, cu ecranele ei; `tools/coretest` (`FootnoteLossTest`) = notele de subsol.
+
+| Nr. | Ce se întâmplă | Gravitate | Unde se repară | Stare |
+|---|---|---|---|---|
+| 1 | Deschizi alt fișier (din WhatsApp, Fișiere) peste unul nesalvat: aplicația nu întreabă. Ciorna e una singură, deci al doilea document o înlocuiește pe a primului | foarte gravă | PR A | reparată, în probă (PR A) |
+| 2 | Textul notei de subsol dispare după ștergere + ciornă sau salvare + „Anulează” (și la „Refă” pe o notă nouă) | foarte gravă | PR B | ☐ |
+| 3 | Restaurarea celei mai vechi copii, când lista e plină (10), șterge chiar copia cerută | gravă | PR C | ☐ |
+| 4 | „Salvează ca”, PDF-ul și „Salvează copia” peste un fișier care există: nicio copie de siguranță a celui vechi | gravă | PR C | ☐ |
+| 5 | Un PDF desenat nu se salvează | gravă | PR 7 | în probă (PR 7) |
+| 6 | Ce scrii cât se salvează se pierde la Înapoi → „Salvează” | gravă | PR A | reparată, în probă (PR A) |
+| 7 | Ce desenezi pe PDF cât se salvează nu ajunge în fișier, iar la ieșire nu ești întrebat | gravă | PR A | reparată, în probă (PR A) |
+| 8 | „Recuperează”, apoi Înapoi înainte să se încarce: ciorna se șterge | gravă | PR A | reparată, în probă (PR A) |
+| 9 | Ce schimbi într-un tabel aflat într-o notă de subsol nu se salvează, deși scrie „Salvat” | gravă, rară | PR B | ☐ |
+| 10 | Prima scriere iese tăiată, a doua nu se mai deschide: versiunea veche nu e pusă la loc | medie | PR C | ☐ |
+| 11 | Nu se poate face copia de siguranță, dar salvarea merge mai departe peste document | medie | PR C | ☐ |
+| 12 | Ciorna apare doar după o pauză de 3 secunde și nu când pleci din aplicație. La PDF nu există deloc ciornă | medie | PR A | la Word: reparată, în probă (PR A); la PDF: ☐, de hotărât |
+
+Bănuite, din citirea codului (fără test încă; întâi se reproduc, apoi se repară):
+
+| Cod | Ce bănuim | Unde | Stare |
+|---|---|---|---|
+| b1 | O ciornă veche poate fi oferită după salvare sau după „Ieși fără salvare” (reprodusă: dacă ieși cât se scrie ciorna) | `Drafts.kt`, `ui/DocEditorScreen.kt` | reparată, în probă (PR A) |
+| b2 | „Anulează” în PDF, după o salvare, nu arată că fișierul s-a schimbat | `ui/PdfEditorScreen.kt` | ☐ |
+| b3 | Două salvări în același timp folosesc același fișier temporar | `ui/DocEditorScreen.kt`, `ui/PdfEditorScreen.kt` | ☐ |
+| b4 | Un PDF semnat își pierde semnătura la salvare, fără avertisment | `pdf/PdfSaver.kt` | ☐ |
+| b5 | Aplicația se poate închide când adaugi o notă sau detalii într-un fișier Word neobișnuit | `core/DocxPackage.kt` | ☐ |
+| b6 | Mesaj greșit când nu e loc pentru copia de siguranță | `ui/DocEditorScreen.kt` | ☐ |
+
+Mărunte, reproduse, fără text pierdut: (a) un rând nou din fișierul Word rupe paragraful în două la prima modificare (`core/DocxDocument.kt`, test cu `@Ignore("mărunt a")`); (b) un titlu unit cu un paragraf obișnuit arată pe ecran altfel decât după redeschidere.
 
 **A4 – teste automate în CI.** ☑ v0.1.35 `tools/coretest` devine test JUnit rulat la fiecare push. Acoperă:
 - deschidere, editare, salvare, căutare, statistici, cuprins;

@@ -204,6 +204,30 @@ def open_file(name):
     pick(name)
 
 
+def open_from_files(name):
+    """Deschide fișierul din aplicația Fișiere a telefonului, cu Documénté deja pornit."""
+    sh("am start -W -a android.intent.action.VIEW_DOWNLOADS")
+    pick(name)
+    time.sleep(2)
+    once = find("Just once", nodes=screen())  # dacă telefonul întreabă cu ce aplicație
+    if once:
+        app = find("Documénté")
+        if app:
+            tap(app)
+        once = find("Just once")
+        if once:
+            tap(once)
+
+
+def write(paragraph, text):
+    """Scrie într-un paragraf și lasă tastatura deschisă."""
+    n = wait(paragraph, 40, exact=False)
+    sh("input tap %d %d" % (n.box[0] + 120, n.box[1] + 30))
+    time.sleep(3)
+    sh(f"input text {text}")
+    wait(text, exact=False)
+
+
 def wait_saved():
     """„Salvat ✓” stă pe ecran doar 2,5 secunde și îl putem rata; dacă a salvat sau nu spune fișierul, verificat după."""
     end = time.time() + 30
@@ -471,6 +495,39 @@ def main():
         time.sleep(1)
         tap(DOC)
         wait("PROBA", 40, exact=False)
+
+    @step("alt fișier peste unul nesalvat")
+    def _():
+        home()
+        open_file(DOC)
+        write("ușor de atins", "NESALVAT")
+        open_from_files(LONG)
+        wait(t("common.dontSave"))
+        shot("alt-fisier")
+        tap(t("common.stayHere"))
+        wait("NESALVAT", exact=False)
+        open_from_files(LONG)
+        tap(t("common.dontSave"))
+        wait(LONG, 40)
+        wait("Primul paragraf", 40, exact=False)
+        assert not find("NESALVAT", exact=False), "a rămas documentul vechi pe ecran"
+        assert "NESALVAT" not in zipfile.ZipFile(io.BytesIO(pull(DOC))).read("word/document.xml").decode("utf-8"), "a salvat fără să-i cer"
+
+    @step("telefonul închide aplicația cu modificări nesalvate")
+    def _():
+        home()
+        open_file(DOC)
+        write("ușor de atins", "CIORNA")
+        sh("input keyevent KEYCODE_HOME")
+        time.sleep(2)
+        sh(f"am kill {PKG}")
+        time.sleep(1)
+        assert not sh(f"pidof {PKG}").strip(), "aplicația încă merge"
+        start_app()
+        wait(t("main.recover"))
+        shot("ciorna")
+        tap(t("main.recover"))
+        wait("CIORNA", 40, exact=False)
 
     @step("copii de siguranță")
     def _():

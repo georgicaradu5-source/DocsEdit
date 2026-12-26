@@ -50,6 +50,10 @@ interface CommonStrings {
     val delete: String
     val unsavedTitle: String
     val exitWithoutSaving: String
+    /** Alt fișier ([next]) vrea locul celui nesalvat ([current]). */
+    fun nextFileText(current: String, next: String): String
+    val dontSave: String
+    val stayHere: String
     val savingState: String
     val savedState: String
     val unsavedState: String

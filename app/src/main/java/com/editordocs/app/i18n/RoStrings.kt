@@ -27,6 +27,9 @@ object RoStrings : Strings {
         override val delete = "Șterge"
         override val unsavedTitle = "Modificări nesalvate"
         override val exitWithoutSaving = "Ieși fără salvare"
+        override fun nextFileText(current: String, next: String) = "„$current” are modificări nesalvate. Ce fac cu ele înainte să deschid „$next”?"
+        override val dontSave = "Nu salva"
+        override val stayHere = "Rămâi aici"
         override val savingState = "Se salvează…"
         override val savedState = "Salvat ✓"
         override val unsavedState = "Modificări nesalvate"
@@ -663,7 +666,7 @@ object RoStrings : Strings {
                 "• ⋮ → „Salvează ca…” creează un fișier nou, cu numele și locul alese de tine.",
                 "• Copii de siguranță: înainte de fiecare suprascriere, aplicația păstrează versiunea de dinainte a documentului (ultimele 10 pentru fiecare document). Le găsești pe ecranul principal, la „Copii de siguranță”, unde le poți deschide, salva ca fișier nou, restaura sau șterge. Cu ⇅ le ordonezi pe documente, după dată (cele mai noi sau cele mai vechi) sau după mărime.",
                 "• Salvare verificată: documentul se scrie întâi în aplicație și se verifică, abia apoi se copiază peste fișier, care e citit înapoi ca să fie sigur că a ieșit identic. Dacă ceva nu iese bine, versiunea de dinainte e pusă la loc, iar modificările tale rămân în aplicație.",
-                "• Ciornă automată: la câteva secunde după fiecare modificare, aplicația ține o ciornă. Dacă telefonul închide aplicația înainte să salvezi, la următoarea pornire te întreabă dacă vrei să recuperezi modificările.",
+                "• Ciornă automată: la câteva secunde cât scrii și când pleci din aplicație, se păstrează o ciornă, câte una pentru fiecare document. Dacă telefonul închide aplicația înainte să salvezi, la următoarea pornire te întreabă dacă vrei să recuperezi modificările.",
                 "• Sus, sub nume, vezi starea: „Modificări nesalvate”, „Se salvează…” sau „Salvat ✓”.",
                 "• Salvarea schimbă doar paragrafele modificate; restul documentului rămâne exact ca în original.",
             ),

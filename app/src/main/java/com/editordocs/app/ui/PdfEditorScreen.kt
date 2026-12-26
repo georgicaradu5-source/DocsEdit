@@ -121,7 +121,7 @@ private const val TEXT_SIZE = 0.025f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
+fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit, guard: LeaveGuard) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -145,7 +145,10 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
     var dirty by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
-    var closeAfterSave by remember { mutableStateOf(false) }
+    /** Ce urmează după o salvare cerută la plecare: ieșirea sau alt fișier (null = rămânem). */
+    var afterSave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    /** Alt fișier cere locul acestuia; întrebăm ce facem cu modificările. */
+    var nextFile by remember { mutableStateOf<NextFile?>(null) }
     var pageToDelete by remember { mutableStateOf<PageEdits?>(null) }
     var textTarget by remember { mutableStateOf<Pair<PageEdits, Offset>?>(null) }
 
@@ -201,26 +204,37 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                 }
                 dirty = false
                 busy = false
-                if (closeAfterSave) onClose() else snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
+                // De aici încolo poate începe altă salvare (mesajul stă câteva secunde): nu mai umblăm la starea ei.
+                val next = afterSave
+                afterSave = null
+                if (next != null) next() else snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
             } catch (e: Throwable) {
                 // Și când nu ajunge memoria: desenele rămân pe ecran, iar originalul nu e atins.
                 if (e is CancellationException) throw e
-                closeAfterSave = false
+                afterSave = null
                 busy = false
                 Log.w("Documente", "Salvarea PDF-ului", e)
                 snackbar.showSnackbar(S.pdf.saveFailed(FileUtils.friendlyError(e)))
-            } finally {
-                busy = false
-                closeAfterSave = false
             }
         }
     }
 
     val saveLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(FileUtils.MIME_PDF)
-    ) { target -> if (target != null) save(target) else closeAfterSave = false }
+    ) { target -> if (target != null) save(target) else afterSave = null }
 
     fun askSave() = saveLauncher.launch(FileUtils.baseName(name) + S.pdf.editedSuffix + ".pdf")
+
+    /** Plecarea cerută cu „Salvează”, spre [next]. */
+    fun saveThen(next: () -> Unit) {
+        when {
+            !dirty -> next() // s-a terminat de salvat între timp
+            else -> {
+                afterSave = next
+                if (!busy) askSave() // altfel așteptăm salvarea în curs: cât ține, nu se poate desena, deci are tot
+            }
+        }
+    }
 
     fun addMark(page: PageEdits, mark: Mark) {
         page.marks.add(mark)
@@ -230,6 +244,26 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
 
     BackHandler {
         if (dirty) showExitDialog = true else onClose()
+    }
+
+    guard.Hold(uri = { uri }, unsaved = { dirty }) {
+        showExitDialog = false
+        afterSave = null
+        nextFile = it
+    }
+    nextFile?.let { next ->
+        NextFileDialog(
+            name, next,
+            onSave = {
+                nextFile = null
+                saveThen(next.open)
+            },
+            onDontSave = {
+                nextFile = null
+                next.open()
+            },
+            onStay = { nextFile = null },
+        )
     }
 
     Scaffold(
@@ -250,7 +284,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                                 val page = history.removeLastOrNull()
                                 page?.marks?.removeLastOrNull()
                             },
-                            enabled = history.isNotEmpty(),
+                            enabled = history.isNotEmpty() && !busy,
                         ) {
                             Icon(Icons.Filled.Undo, contentDescription = S.pdf.undoLast)
                         }
@@ -376,7 +410,14 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                   }
                 }
             }
-            if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center))
+            // Cât se salvează, paginile nu primesc atingeri: ce ai desena acum n-ar mai ajunge în fișier.
+            if (busy) Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0x88FFFFFF))
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
         }
     }
 
@@ -400,6 +441,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                         if (text.isNotBlank()) addMark(page, Mark.Note(position, text, color, TEXT_SIZE))
                         textTarget = null
                     },
+                    enabled = !busy,
                 ) { Text(S.pdf.add) }
             },
             dismissButton = { TextButton(onClick = { textTarget = null }) { Text(S.common.discard) } },
@@ -417,7 +459,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                     history.removeAll { it === page }
                     dirty = true
                     pageToDelete = null
-                }) { Text(S.common.delete) }
+                }, enabled = !busy) { Text(S.common.delete) }
             },
             dismissButton = { TextButton(onClick = { pageToDelete = null }) { Text(S.common.discard) } },
         )
@@ -431,8 +473,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     showExitDialog = false
-                    closeAfterSave = true
-                    askSave()
+                    saveThen(onClose)
                 }) { Text(S.common.save) }
             },
             dismissButton = {

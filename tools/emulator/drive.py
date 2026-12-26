@@ -203,6 +203,18 @@ def open_file(name):
     pick(name)
 
 
+def wait_saved():
+    """„Salvat ✓” stă pe ecran doar 2,5 secunde și îl putem rata; dacă a salvat sau nu spune fișierul, verificat după."""
+    end = time.time() + 30
+    while time.time() < end:
+        nodes = screen()
+        busy = find(t("common.unsavedState"), nodes=nodes) or find(t("common.savingState"), nodes=nodes)
+        if find(t("editor.more"), nodes=nodes) and not busy:
+            return
+        time.sleep(0.5)
+    raise AssertionError(f"nu s-a salvat: {visible()}")
+
+
 def pull(name):
     """Fișierul de pe telefon, cum e acum."""
     tmp = f"/tmp/{os.getpid()}-luat"
@@ -297,7 +309,7 @@ def main():
         before = zipfile.ZipFile(io.BytesIO(probe_docs.docx()))
         tap(t("common.save"))
         tap(t("editor.overwrite"))
-        wait(t("common.savedState"), 30)
+        wait_saved()
         after = zipfile.ZipFile(io.BytesIO(pull(DOC)))
         xml = after.read("word/document.xml").decode("utf-8")
         assert "PROBA" in xml, "textul scris nu e în fișier"
@@ -334,7 +346,7 @@ def main():
         wait(t("common.unsavedState"))
         tap(t("common.save"))
         tap(t("editor.overwrite"))  # întreabă la fiecare salvare, cât nu ai bifat să nu mai întrebe
-        wait(t("common.savedState"), 30)
+        wait_saved()
         after = zipfile.ZipFile(io.BytesIO(pull(DOC)))
         assert "<dc:title>Grădina din cartierX9</dc:title>" in after.read("docProps/core.xml").decode("utf-8"), "titlul nou nu e în fișier"
         for part in before.namelist():

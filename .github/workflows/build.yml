@@ -37,6 +37,9 @@ jobs:
       - name: Teste pentru paginile PDF
         run: ./gradlew -p tools/pdftest test --stacktrace
 
+      - name: Teste pe aplicația întreagă
+        run: ./gradlew -p tools/apptest testDebugUnitTest --stacktrace
+
       - name: Construiește APK
         run: ./gradlew assembleRelease --stacktrace
 

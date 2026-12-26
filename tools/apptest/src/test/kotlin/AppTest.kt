@@ -18,6 +18,8 @@ import com.editordocs.app.i18n.S
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -105,11 +107,15 @@ fun documentXml(docx: ByteArray): String = ZipInputStream(ByteArrayInputStream(d
 }
 
 /** Aplicația pornită de-adevăratelea, folosită ca un om: atingi, scrii, apeși Înapoi, primești fișiere din alte aplicații. */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ro-w411dp-h891dp-xhdpi", shadows = [BlankRenderer::class, BlankPage::class])
 abstract class AppTest {
-    @get:Rule val rule = createEmptyComposeRule()
+    /**
+     * Ca pe telefon: ce urmează după o treabă din fundal (salvare, deschidere) rulează tot pe firul ecranului.
+     * Fără [StandardTestDispatcher], bancul de probă continua direct pe firul din fundal și strica uneori ecranul.
+     */
+    @get:Rule val rule = createEmptyComposeRule(StandardTestDispatcher())
     @get:Rule val dir = TemporaryFolder()
     protected val context: Context get() = RuntimeEnvironment.getApplication()
     protected var app: ActivityScenario<MainActivity>? = null
@@ -173,6 +179,8 @@ abstract class AppTest {
     }
     protected fun waitText(t: String) = waitFor(t) { shown(t) }
     protected fun tap(t: String) { waitText(t); rule.onAllNodes(hasText(t) and hasClickAction()).onLast().performClick(); rule.waitForIdle() }
+    /** Apasă [t] dacă aplicația întreabă; altfel ajunge singură la [orElse]. Așteptăm una din două, oricât ar dura scrierea din fundal. */
+    protected fun tapIfAsked(t: String, orElse: String) { waitFor("$t sau $orElse") { shown(t) || shown(orElse) }; if (shown(t)) tap(t) }
     protected fun tapIcon(description: String) { rule.onAllNodes(hasContentDescription(description)).onFirst().performClick(); rule.waitForIdle() }
     protected fun enabled(description: String) = rule.onAllNodes(hasContentDescription(description) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
 

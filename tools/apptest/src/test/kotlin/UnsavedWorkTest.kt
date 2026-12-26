@@ -163,7 +163,7 @@ class UnsavedWorkTest : AppTest() {
         val slow = CountDownLatch(1); a.slowWrite = slow
         tapIcon(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
         type("Documentul A", "DOI "); backToQuestion(); tap(S.common.save)
-        slow.countDown(); settle(5000); if (shown(S.editor.overwrite)) tap(S.editor.overwrite); waitFor("ieșirea") { shown(S.home.recents) }
+        slow.countDown(); tapIfAsked(S.editor.overwrite, orElse = S.home.recents); waitFor("ieșirea") { shown(S.home.recents) }
         assertTrue("„Salvează” n-a salvat ce am scris la urmă", "DOI" in a.text)
     }
 
@@ -171,7 +171,7 @@ class UnsavedWorkTest : AppTest() {
         val a = docx("A.docx", "Documentul A"); start(a, "Documentul A"); type("Documentul A", "UNU ")
         val slow = CountDownLatch(1); a.slowWrite = slow
         backToQuestion(); tap(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
-        type("Documentul A", "DOI "); slow.countDown(); settle(5000); if (shown(S.editor.overwrite)) tap(S.editor.overwrite)
+        type("Documentul A", "DOI "); slow.countDown(); tapIfAsked(S.editor.overwrite, orElse = S.home.recents)
         waitFor("ieșirea") { shown(S.home.recents) }; settle(3000)
         assertTrue("a ieșit fără ultimul text", "DOI" in a.text); assertEquals(0, drafts().size)
     }
@@ -181,7 +181,7 @@ class UnsavedWorkTest : AppTest() {
         val slow = CountDownLatch(1); a.slowWrite = slow
         tapIcon(S.common.save); tap(S.editor.overwrite); waitFor("scrierea") { a.writing }
         type("Documentul A", "DOI "); openFromOutside(b); waitQuestion(); tap(S.common.save)
-        slow.countDown(); settle(5000); if (shown(S.editor.overwrite)) tap(S.editor.overwrite); waitText("Documentul B"); assertTrue("DOI" in a.text)
+        slow.countDown(); tapIfAsked(S.editor.overwrite, orElse = "Documentul B"); waitText("Documentul B"); assertTrue("DOI" in a.text)
     }
 
     @Test fun `a doua suprascriere cere si ea voie, iar daca renunt raman in document`() {

@@ -127,8 +127,11 @@ fun BackupsScreen(onBack: () -> Unit, onOpenCopy: (file: File, name: String) -> 
             try {
                 withContext(Dispatchers.IO) {
                     // Versiunea de acum a documentului devine și ea o copie, ca restaurarea să poată fi anulată.
-                    val previous = Backups.beforeOverwrite(context, uri, info.name, fallback = null)
-                    SafeSave.replace(context, info.file, uri, previous)
+                    // Dacă lista e plină, ea n-are voie s-o scoată tocmai pe cea pe care o restaurăm.
+                    Backups.using(info.file) {
+                        val previous = Backups.beforeOverwrite(context, uri, info.name, fallback = null)
+                        Backups.using(previous) { SafeSave.replace(context, info.file, uri, previous) }
+                    }
                 }
                 snackbar.showSnackbar(S.backups.restored(info.name))
             } catch (e: Throwable) {

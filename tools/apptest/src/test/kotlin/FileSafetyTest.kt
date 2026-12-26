@@ -29,7 +29,6 @@ class FileSafetyTest : AppTest() {
         assertArrayEquals(before, a.data)
     }
 
-    @Ignore("problema 3")
     @Test fun `restaurez cea mai veche copie cand lista e plina`() {
         val a = docx("Lucrare.docx", "Versiunea 0")
         for (v in 1..Backups.PER_DOCUMENT) { // salvări obișnuite peste același document

@@ -123,24 +123,46 @@ object Backups {
         return file
     }
 
-    fun delete(info: Info) {
-        info.file.delete()
-        metaOf(info.file).delete()
+    /** Copiile folosite chiar acum: se restaurează sau stau de rezervă cât se scrie documentul. */
+    private val inUse = ArrayList<File>()
+
+    /** Cât ține [block], copia [copy] nu se șterge: nici ca să facă loc altora, nici la cerere. */
+    fun <T> using(copy: File?, block: () -> T): T {
+        if (copy == null) return block()
+        synchronized(inUse) { inUse.add(copy) }
+        try {
+            return block()
+        } finally {
+            synchronized(inUse) { inUse.remove(copy) }
+        }
     }
 
-    /** Păstrează ultimele [PER_DOCUMENT] copii ale fiecărui document și limitele totale. */
+    fun delete(info: Info) {
+        synchronized(inUse) {
+            if (info.file in inUse) return
+            info.file.delete()
+            metaOf(info.file).delete()
+        }
+    }
+
+    /**
+     * Păstrează ultimele [PER_DOCUMENT] copii ale fiecărui document și limitele totale. Copia proaspătă ([keep]) și cele
+     * folosite chiar acum rămân, chiar dacă sunt peste limită: ies la următoarea copie, dacă tot nu mai au loc.
+     */
     private fun prune(context: Context, keep: File) {
+        val held = synchronized(inUse) { inUse + keep }
         val all = list(context)
-        val extra = all.groupBy { it.group }.values.flatMap { it.drop(PER_DOCUMENT) }
-        extra.filter { it.file != keep }.forEach(::delete)
-        var rest = all - extra.toSet()
+        val extra = all.groupBy { it.group }.values.flatMap { it.drop(PER_DOCUMENT) }.filter { it.file !in held }
+        extra.forEach(::delete)
+        val rest = all - extra.toSet()
+        var count = rest.size
         var total = rest.sumOf { it.size }
-        while ((rest.size > MAX_TOTAL || total > MAX_TOTAL_BYTES) && rest.size > 1) {
-            val oldest = rest.last()
-            if (oldest.file == keep) break
+        for (oldest in rest.asReversed()) {
+            if (count <= MAX_TOTAL && total <= MAX_TOTAL_BYTES) break
+            if (oldest.file in held) continue
             delete(oldest)
+            count--
             total -= oldest.size
-            rest = rest.dropLast(1)
         }
     }
 }

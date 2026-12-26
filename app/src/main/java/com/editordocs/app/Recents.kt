@@ -17,7 +17,7 @@ enum class Reach {
     OK,
     /** Nu e de găsit: mutat, redenumit, șters sau (ex. în Google Drive) nedisponibil acum. */
     GONE,
-    /** Există, dar telefonul nu ne mai lasă la el (ex. venit din altă aplicație cu „Deschide cu”). */
+    /** Telefonul nu ne mai lasă la el: venit din altă aplicație cu „Deschide cu” sau, la multe telefoane, șters ori mutat. */
     NO_ACCESS,
 }
 

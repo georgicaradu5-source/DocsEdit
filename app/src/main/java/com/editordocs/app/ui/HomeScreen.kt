@@ -212,7 +212,7 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 12.dp),
+                                .padding(start = 12.dp, end = 4.dp),
                         )
                         LanguageButton()
                         Tip(S.home.guideTip) {

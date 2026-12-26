@@ -56,7 +56,7 @@ object RoStrings : Strings {
         override fun cannotOpenGone(name: String) =
             "Nu găsesc acum „$name”. Poate a fost mutat, redenumit sau șters ori, dacă e în Google Drive sau în altă aplicație de acest fel, îi trebuie internet.\n\nRămâne în listă până îl scoți tu."
         override fun cannotOpenNoAccess(name: String) =
-            "Telefonul nu mai lasă aplicația să deschidă „$name”. Se întâmplă cu fișierele primite din alte aplicații. Caută-l cu butonul „Deschide”: fișierele deschise așa pot fi redeschise oricând.\n\nRămâne în listă până îl scoți tu."
+            "Telefonul nu mai lasă aplicația să deschidă „$name”. Poate a fost mutat sau șters ori l-ai primit din altă aplicație (de exemplu WhatsApp). Dacă îl mai ai, caută-l cu butonul „Deschide”.\n\nRămâne în listă până îl scoți tu."
         override val tryAgain = "Încearcă din nou"
         override val remove = "Scoate"
         override val removed = "Scos din listă. Fișierul nu a fost șters."

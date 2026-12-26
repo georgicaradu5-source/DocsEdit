@@ -56,7 +56,7 @@ object EnStrings : Strings {
         override fun cannotOpenGone(name: String) =
             "I can't find “$name” right now. It may have been moved, renamed or deleted or, if it's in Google Drive or a similar app, it may need internet.\n\nIt stays in the list until you remove it."
         override fun cannotOpenNoAccess(name: String) =
-            "The phone no longer lets the app open “$name”. This happens with files received from other apps. Find it with the “Open” button: the app keeps access to files opened that way.\n\nIt stays in the list until you remove it."
+            "The phone no longer lets the app open “$name”. It may have been moved or deleted, or you received it from another app (such as WhatsApp). If you still have it, find it with the “Open” button.\n\nIt stays in the list until you remove it."
         override val tryAgain = "Try again"
         override val remove = "Remove"
         override val removed = "Removed from the list. The file wasn't deleted."

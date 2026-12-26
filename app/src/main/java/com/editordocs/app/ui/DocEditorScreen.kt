@@ -61,6 +61,9 @@ import com.editordocs.app.FileUtils
 import com.editordocs.app.SafeSave
 import com.editordocs.app.core.Toc
 import com.editordocs.app.core.DocxDocument
+import com.editordocs.app.core.FileLimitException
+import com.editordocs.app.core.FileSniffer
+import com.editordocs.app.core.FileSort
 import com.editordocs.app.pdf.DocPages
 import com.editordocs.app.pdf.DocPdfExporter
 import com.editordocs.app.pdf.PictureCheck
@@ -127,6 +130,8 @@ fun DocEditorScreen(
     var wroteDraft by remember { mutableStateOf(recoverDraft) }
 
     LaunchedEffect(uri) {
+        // Avem fișierul întreg în aplicație? Atunci, dacă nu se deschide, putem spune ce e de fapt.
+        var copied = false
         try {
             val doc = withContext(Dispatchers.IO) {
                 if (recoverDraft) {
@@ -146,6 +151,7 @@ fun DocEditorScreen(
                     DocxDocument.createNew()
                 } else {
                     FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, originalCopy) }
+                    copied = true
                     DocxDocument.open(originalCopy, FileUtils.docxLimits())
                 }.also { it.comments } // citite aici, în fundal
             }
@@ -162,7 +168,9 @@ fun DocEditorScreen(
                 snackbar.showSnackbar(warning, withDismissAction = true, duration = SnackbarDuration.Long)
             }
         } catch (e: Throwable) {
-            loadError = FileUtils.friendlyError(e)
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            val sort = if (copied && e !is FileLimitException && e !is OutOfMemoryError) withContext(Dispatchers.IO) { FileSniffer.of(originalCopy) } else FileSort.DOCX
+            loadError = if (sort == FileSort.DOCX) S.editor.openFailed(FileUtils.friendlyError(e)) else S.errors.special(sort)
         }
     }
 
@@ -527,7 +535,7 @@ fun DocEditorScreen(
         ) {
             when {
                 loadError != null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(S.editor.openFailed(loadError.orEmpty()))
+                    Text(loadError.orEmpty())
                 }
                 c == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()

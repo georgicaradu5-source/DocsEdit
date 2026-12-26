@@ -6,7 +6,6 @@ import com.editordocs.app.i18n.I18n
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,6 +23,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
+import com.editordocs.app.core.FileSort
 import com.editordocs.app.ui.AboutScreen
 import com.editordocs.app.ui.BackupsScreen
 import com.editordocs.app.ui.GuideScreen
@@ -88,6 +88,8 @@ private fun App(incoming: MutableState<Uri?>) {
     var draft by remember { mutableStateOf(Drafts.read(context)) }
 
     var opening by remember { mutableStateOf<Job?>(null) }
+    /** Numele fișierului pe care nu-l putem deschide și de ce. */
+    var cannotOpen by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     /** [done] se cheamă la sfârșit, orice s-ar întâmpla: s-a deschis, nu se poate sau s-a renunțat. */
     fun open(uri: Uri, done: () -> Unit = {}) {
@@ -95,22 +97,30 @@ private fun App(incoming: MutableState<Uri?>) {
         val from = screen
         opening?.cancel()
         opening = scope.launch {
-            val (name, kind) = withContext(Dispatchers.IO) {
+            val (name, kind, problem) = withContext(Dispatchers.IO) {
                 val n = FileUtils.displayName(context, uri)
-                val k = FileUtils.kindOf(context, uri)
+                var k = FileUtils.kindOf(context, uri)
+                var p: String? = null
+                // Nici numele, nici tipul nu spun că e Word sau PDF: ne uităm în el.
+                if (k == FileKind.OTHER) try {
+                    when (val sort = FileUtils.identify(context, uri)) {
+                        FileSort.DOCX -> k = FileKind.DOCX
+                        FileSort.PDF -> k = FileKind.PDF
+                        FileSort.UNKNOWN -> p = S.main.onlyDocxPdf
+                        else -> p = S.errors.special(sort)
+                    }
+                } catch (e: Exception) {
+                    p = FileUtils.friendlyError(e)
+                }
                 Recents.add(context, uri, n, k)
-                n to k
+                Triple(n, k, p)
             }
             // Între timp ai trecut la altceva (ex. „Document nou”)? Nu-ți luăm ecranul din față.
             if (screen !== from) return@launch
             when (kind) {
                 FileKind.PDF -> screen = Screen.Pdf(uri, name)
                 FileKind.DOCX -> screen = Screen.Doc(uri, name)
-                FileKind.OTHER -> Toast.makeText(
-                    context,
-                    S.main.onlyDocxPdf,
-                    Toast.LENGTH_LONG,
-                ).show()
+                FileKind.OTHER -> cannotOpen = name to problem.orEmpty()
             }
         }.also { it.invokeOnCompletion { done() } }
     }
@@ -153,6 +163,15 @@ private fun App(incoming: MutableState<Uri?>) {
                 onClose = { screen = Screen.Home },
             )
         }
+    }
+
+    cannotOpen?.let { (name, why) ->
+        AlertDialog(
+            onDismissRequest = { cannotOpen = null },
+            title = { Text(S.home.cannotOpenTitle) },
+            text = { Text("$name\n\n$why") },
+            confirmButton = { TextButton(onClick = { cannotOpen = null }) { Text(S.common.ok) } },
+        )
     }
 
     val d = draft

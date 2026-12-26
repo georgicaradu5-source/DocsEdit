@@ -3,6 +3,9 @@ package com.editordocs.app.i18n
 import com.editordocs.app.SafeSave
 import com.editordocs.app.core.DocxLimits.Companion.MB
 import com.editordocs.app.core.FileLimitException
+import com.editordocs.app.core.FileSort
+import com.editordocs.app.core.PdfLimits
+import com.editordocs.app.core.PdfProblem
 import com.editordocs.app.core.StyleNames
 
 /** Textele aplicației în română. */
@@ -30,7 +33,7 @@ object RoStrings : Strings {
     }
 
     override val main = object : MainStrings {
-        override val onlyDocxPdf = "Pot deschide doar fișiere .docx și .pdf"
+        override val onlyDocxPdf = "Documénté deschide doar documente Word (.docx) și PDF, iar fișierul ales nu pare să fie nici una, nici alta."
         override val newDocumentFileName = "Document nou.docx"
         override fun draftMessage(name: String, time: String) =
             "Aplicația s-a închis înainte să salvezi „$name” ($time).\n\nVrei să recuperezi modificările?"
@@ -408,7 +411,19 @@ object RoStrings : Strings {
     }
 
     override val pdf = object : PdfStrings {
-        override val passwordProtected = "PDF-ul este protejat cu parolă și nu poate fi deschis."
+        override fun problem(reason: PdfProblem.Reason, pages: Int) = when (reason) {
+            PdfProblem.Reason.PASSWORD ->
+                "PDF-ul e protejat cu parolă, iar Documénté nu poate deschide încă astfel de fișiere. Deschide-l într-o aplicație care cere parola și salvează-l fără ea, apoi încearcă din nou."
+            PdfProblem.Reason.DAMAGED ->
+                "Fișierul nu e un PDF valid sau e deteriorat. Dacă l-ai descărcat sau l-ai primit, descarcă-l din nou: poate nu a ajuns întreg."
+            PdfProblem.Reason.TOO_MANY_PAGES ->
+                "PDF-ul are $pages de pagini, mai multe decât pot deschide fără să blochez telefonul (cel mult ${PdfLimits.MAX_PAGES})."
+            PdfProblem.Reason.CANNOT_REWRITE ->
+                "PDF-ul e deteriorat pe dinăuntru: se poate citi, dar nu se poate rescrie cu modificări. Ce ai desenat e încă aici, iar fișierul original nu a fost atins."
+        }
+        override val pageFailed = "Pagina asta nu poate fi afișată: e deteriorată sau prea mare pentru memoria telefonului. Celelalte pagini merg normal."
+        override fun preparing(page: Int, of: Int) = "Pregătesc paginile: $page din $of"
+        override val slowToOpen = "Durează mai mult decât de obicei. Poți aștepta sau poți ieși cu „Înapoi”."
         override fun openFailed(error: String) = "Nu am putut deschide PDF-ul: $error"
         override fun saved(name: String) = "Salvat: $name"
         override fun saveFailed(error: String) = "Nu am putut salva: $error"
@@ -493,6 +508,26 @@ object RoStrings : Strings {
         override fun unexpected(detail: String) = "Eroare neașteptată ($detail)."
         override val cannotOpen = "Fișierul nu a putut fi deschis."
         override val cannotWrite = "Fișierul nu a putut fi scris."
+        override val noSpace = "Nu mai e loc pe telefon. Eliberează puțin spațiu și încearcă din nou."
+        override fun special(sort: FileSort) = when (sort) {
+            FileSort.PROTECTED ->
+                "Documentul e protejat cu parolă, iar Documénté nu poate deschide încă astfel de fișiere. Deschide-l în Word sau WPS, scoate parola și salvează-l, apoi încearcă din nou."
+            FileSort.DOC ->
+                "E un document Word în formatul vechi (.doc). Deschide-l în Word, WPS sau Google Docs, salvează-l ca .docx, apoi deschide-l aici."
+            FileSort.ODT ->
+                "E un document LibreOffice (.odt). Deschide-l în LibreOffice, Word sau Google Docs, salvează-l ca .docx, apoi deschide-l aici."
+            FileSort.RTF ->
+                "E un document în formatul RTF. Deschide-l în Word, WPS sau LibreOffice, salvează-l ca .docx, apoi deschide-l aici."
+            FileSort.DOTX ->
+                "E un șablon Word (.dotx), nu un document. Deschide-l în Word sau WPS și salvează documentul nou ca .docx, apoi deschide-l aici."
+            FileSort.DOCM ->
+                "E un document Word cu macrocomenzi (mici programe). Documénté nu le folosește. Deschide-l în Word sau WPS și salvează-l ca .docx obișnuit, apoi deschide-l aici."
+            FileSort.OTHER_OFFICE ->
+                "E un tabel sau o prezentare, nu un document Word. Documénté deschide doar documente Word (.docx) și PDF."
+            FileSort.PDF -> "Fișierul e de fapt un PDF, cu numele schimbat. Pune-i la sfârșitul numelui „.pdf” și deschide-l din nou."
+            FileSort.EMPTY -> "Fișierul e gol. Poate nu s-a descărcat sau nu s-a copiat până la capăt."
+            FileSort.DOCX, FileSort.UNKNOWN -> notDocx
+        }
         override fun limit(reason: FileLimitException.Reason, limit: Long) = when (reason) {
             FileLimitException.Reason.FILE_TOO_LARGE ->
                 "Fișierul are peste ${limit / MB} MB: e prea mare ca să-l deschid în siguranță pe telefon."
@@ -662,8 +697,9 @@ object RoStrings : Strings {
             "Ce nu se poate (încă)",
             listOf(
                 "• Imaginile, tabelele (structura lor), cuprinsul automat și antetul/subsolul paginii se păstrează și se afișează, dar nu se pot modifica. Textul din celulele tabelelor se poate modifica.",
-                "• Fișierele .doc vechi (Word 97-2003) nu se pot deschide; salvează-le întâi ca .docx.",
-                "• PDF-urile protejate cu parolă nu se pot deschide.",
+                "• Fișierele .doc (Word 97-2003), .odt, .rtf, șabloanele .dotx și documentele cu macrocomenzi .docm nu se pot deschide; salvează-le întâi ca .docx. Dacă alegi unul, aplicația îți spune ce e și ce poți face.",
+                "• Documentele Word și PDF-urile protejate cu parolă nu se pot deschide.",
+                "• PDF-urile cu peste 5.000 de pagini și fișierele de peste 300 MB nu se deschid, ca să nu blocheze telefonul. O pagină deteriorată nu le oprește pe celelalte.",
             ),
         ),
         GuideSection(

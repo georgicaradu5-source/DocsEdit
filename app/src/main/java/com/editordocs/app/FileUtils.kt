@@ -5,8 +5,11 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.editordocs.app.core.DocxLimits
 import com.editordocs.app.core.FileLimitException
+import com.editordocs.app.core.FileSniffer
+import com.editordocs.app.core.FileSort
 import com.editordocs.app.core.InvalidDocxException
 import com.editordocs.app.i18n.S
+import com.editordocs.app.core.PdfProblem
 
 object FileUtils {
     const val MIME_PDF = "application/pdf"
@@ -45,13 +48,40 @@ object FileUtils {
     /** Un mesaj pe înțeles pentru o eroare la citirea sau scrierea unui fișier. */
     fun friendlyError(e: Throwable): String = when (e) {
         is FileLimitException -> S.errors.limit(e.reason, e.limit)
+        is PdfProblem -> S.pdf.problem(e.reason, e.pages)
         is SafeSave.SaveException -> S.errors.saveCheck(e.failure)
         is java.io.FileNotFoundException -> S.errors.fileGone
         is SecurityException -> S.errors.noPermission
         is java.util.zip.ZipException, is InvalidDocxException -> S.errors.notDocx
         is OutOfMemoryError -> S.errors.tooLarge
-        is java.io.IOException -> e.message?.takeIf { it.isNotBlank() } ?: S.errors.readWrite
+        is java.io.IOException -> if (Storage.isFull(e)) S.errors.noSpace else e.message?.takeIf { it.isNotBlank() } ?: S.errors.readWrite
         else -> S.errors.unexpected(e.javaClass.simpleName + (e.message?.let { ": $it" } ?: ""))
+    }
+
+    /** Ce tipuri lăsăm să fie alese cu „Deschide”: și cele pe care nu le putem deschide, ca să spunem ce se poate face cu ele. */
+    val PICKABLE = arrayOf(
+        MIME_DOCX,
+        MIME_PDF,
+        "application/msword",
+        "application/vnd.oasis.opendocument.text",
+        "application/rtf",
+        "text/rtf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
+        "application/vnd.ms-word.document.macroenabled.12",
+        "application/vnd.ms-word.document.macroEnabled.12",
+        "application/vnd.ms-word.template.macroenabled.12",
+        "application/vnd.ms-word.template.macroEnabled.12",
+    )
+
+    /** Ce e de fapt fișierul, după conținut. Îl copiem o clipă în aplicație, ca să ne putem uita în el. */
+    fun identify(context: Context, uri: Uri): FileSort {
+        val copy = java.io.File.createTempFile("tip-", null, context.cacheDir)
+        try {
+            openIn(context, uri).use { copyLimited(it, copy) }
+            return FileSniffer.of(copy)
+        } finally {
+            copy.delete()
+        }
     }
 
     fun openIn(context: Context, uri: Uri): java.io.InputStream =

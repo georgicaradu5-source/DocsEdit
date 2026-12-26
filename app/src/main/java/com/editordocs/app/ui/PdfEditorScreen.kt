@@ -3,6 +3,7 @@ package com.editordocs.app.ui
 import com.editordocs.app.i18n.S
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -82,16 +83,22 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.editordocs.app.FileUtils
 import com.editordocs.app.SafeSave
+import com.editordocs.app.core.FileSniffer
+import com.editordocs.app.core.FileSort
 import com.editordocs.app.pdf.Mark
 import com.editordocs.app.pdf.PageEdits
 import com.editordocs.app.pdf.PdfPages
+import com.editordocs.app.core.PdfProblem
 import com.editordocs.app.pdf.PdfSaver
 import com.editordocs.app.pdf.lineStep
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -122,6 +129,8 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
     var source by remember { mutableStateOf<File?>(null) }
     var pdf by remember { mutableStateOf<PdfPages?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    /** La PDF-urile cu multe pagini: pagina pregătită, din câte. */
+    var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val pages = remember { mutableStateListOf<PageEdits>() }
     // Pagina pe care s-a adăugat ultima modificare (pentru butonul „Anulează”).
     val history = remember { mutableStateListOf<PageEdits>() }
@@ -143,20 +152,30 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
     // Copiem PDF-ul într-un fișier temporar și îl deschidem.
     LaunchedEffect(uri) {
         try {
-            val opened = withContext(Dispatchers.IO) {
+            val file = withContext(Dispatchers.IO) {
                 // Ștergem copiile vechi, apoi facem o copie nouă.
                 context.cacheDir.listFiles { f -> f.name.startsWith("editare-") }?.forEach { it.delete() }
-                val file = File(context.cacheDir, "editare-${System.currentTimeMillis()}.pdf")
-                FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, file) }
-                file to PdfPages(file)
+                val copy = File(context.cacheDir, "editare-${System.currentTimeMillis()}.pdf")
+                FileUtils.openIn(context, uri).use { input -> FileUtils.copyLimited(input, copy) }
+                copy
             }
-            source = opened.first
-            pdf = opened.second
+            val opened = try {
+                PdfPages.open(file) { page, of -> if (of >= 100) progress = page to of }
+            } catch (e: PdfProblem) {
+                // Nu e PDF? Poate e un alt fel de fișier, cu numele schimbat.
+                val sort = if (e.reason == PdfProblem.Reason.DAMAGED) withContext(Dispatchers.IO) { FileSniffer.of(file) } else FileSort.PDF
+                error = when (sort) {
+                    FileSort.PDF, FileSort.DOCX, FileSort.UNKNOWN -> FileUtils.friendlyError(e)
+                    else -> S.errors.special(sort)
+                }
+                return@LaunchedEffect
+            }
+            source = file
+            pdf = opened
             pages.clear()
-            opened.second.aspects.forEachIndexed { i, aspect -> pages.add(PageEdits(i, aspect)) }
-        } catch (e: SecurityException) {
-            error = S.pdf.passwordProtected
-        } catch (e: Exception) {
+            opened.aspects.forEachIndexed { i, aspect -> pages.add(PageEdits(i, aspect)) }
+        } catch (e: Throwable) {
+            if (e is CancellationException) throw e
             error = S.pdf.openFailed(FileUtils.friendlyError(e))
         }
     }
@@ -181,9 +200,14 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                     }
                 }
                 dirty = false
-                snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
-                if (closeAfterSave) onClose()
-            } catch (e: Exception) {
+                busy = false
+                if (closeAfterSave) onClose() else snackbar.showSnackbar(S.pdf.saved(FileUtils.displayName(context, target)))
+            } catch (e: Throwable) {
+                // Și când nu ajunge memoria: desenele rămân pe ecran, iar originalul nu e atins.
+                if (e is CancellationException) throw e
+                closeAfterSave = false
+                busy = false
+                Log.w("Documente", "Salvarea PDF-ului", e)
                 snackbar.showSnackbar(S.pdf.saveFailed(FileUtils.friendlyError(e)))
             } finally {
                 busy = false
@@ -286,7 +310,7 @@ fun PdfEditorScreen(uri: Uri, name: String, onClose: () -> Unit) {
                         .align(Alignment.Center)
                         .padding(24.dp),
                 )
-                renderer == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                renderer == null -> Opening(progress, Modifier.align(Alignment.Center))
                 else -> BoxWithConstraints(
                     Modifier
                         .fillMaxSize()
@@ -433,6 +457,21 @@ private fun ToolButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     }
 }
 
+/** Cât se deschide PDF-ul: la cele mari spunem unde am ajuns, iar dacă durează, că se poate ieși. */
+@Composable
+private fun Opening(progress: Pair<Int, Int>?, modifier: Modifier) {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(8000)
+        slow = true
+    }
+    Column(modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CircularProgressIndicator()
+        progress?.let { (page, of) -> Text(S.pdf.preparing(page, of), textAlign = TextAlign.Center) }
+        if (slow) Text(S.pdf.slowToOpen, textAlign = TextAlign.Center)
+    }
+}
+
 @Composable
 private fun PdfPageView(
     page: PageEdits,
@@ -449,12 +488,24 @@ private fun PdfPageView(
             .background(Color.White)
     ) {
         val widthPx = constraints.maxWidth
+        var failed by remember(page.index, widthPx) { mutableStateOf(false) }
         val bitmap by produceState<Bitmap?>(null, page.index, widthPx) {
             value = pdf.render(page.index, widthPx)
+            failed = value == null
         }
-        bitmap?.let {
-            Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize())
-        } ?: CircularProgressIndicator(Modifier.align(Alignment.Center))
+        val image = bitmap
+        when {
+            image != null -> Image(image.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize())
+            failed -> Text(
+                S.pdf.pageFailed,
+                color = Color.DarkGray,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp),
+            )
+            else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+        }
 
         var current by remember { mutableStateOf<List<Offset>>(emptyList()) }
 

@@ -158,8 +158,8 @@ Recomandare: **personal, ca non-trader**, dacă nu ai deja PFA. Testul închis e
 | A4 | **Teste automate în CI** | M | ☑ v0.1.35 |
 | A5 | **Test pe emulator în CI** | M | ☐ |
 | A6 | **Setul de documente de referință** (fidelitate) | M | ☐ |
-| A7 | **Documente speciale tratate cinstit** | S | ☐ |
-| A8 | **Limite pentru PDF** | S | ☐ |
+| A7 | **Documente speciale tratate cinstit** | S | în probă (PR 5 și PR 7) |
+| A8 | **Limite pentru PDF** | S | în probă (PR 7) |
 | A11 | **Semnele care nu se văd (comentarii, bookmark-uri, câmpuri) rămân la locul lor** la orice editare | M | ☑ v0.1.40 |
 | A12 | **Exportul PDF: fidelitate** (găsit pe lucrarea de licență, 23 dec. 2026) | M | în probă (PR 2) |
 | A13 | **Compatibilitate: ce are Word și aplicația nu arată** | L (pe bucăți) | ☐ |
@@ -237,6 +237,7 @@ Pentru fiecare document există valorile de referință (cuvinte, caractere, pag
 - **.doc, .odt, .rtf:** mesaj clar cu ce poate face omul.
 - **Documente cu modificări urmărite sau comentarii:** avertisment la deschidere („se păstrează, dar nu se văd; editarea paragrafelor cu modificări urmărite le poate accepta”) sau blocarea editării doar pe acele paragrafe.
 - **Formatul .dotx/.docm:** comportament clar.
+- În probă (PR 7): fișierul e recunoscut după conținut (`core/FileSniffer.kt`), nu după nume, iar mesajul spune ce e (cu parolă, .doc, .odt, .rtf, .dotx, .docm, tabel sau prezentare, gol, PDF cu numele schimbat) și ce se poate face. La „Deschide” se pot alege și fișierele acestea, ca omul să afle de ce nu merg.
 
 - Avertismentul pentru comentarii și modificări urmărite: ☑ v0.1.40. Restul punctului rămâne de făcut.
 - **Comentariile, doar de citit** (cerere): textul comentat e colorat, iar la atingere se deschide jos un panou cu autorul, data, textul și răspunsurile. În fișier nu se schimbă nimic. În probă. Scrisul comentariilor rămâne pentru după lansare.
@@ -267,6 +268,8 @@ Până sunt făcute, avertismentul de la deschidere (A7) poate spune și ce lips
 **A8 – limite pentru PDF.**
 - Mărime, număr de pagini și memorie la randare.
 - Mesaj clar pentru PDF-uri stricate, protejate sau uriașe, în loc de blocare.
+- În probă (PR 7): cel mult 5.000 de pagini și 300 MB; imaginea unei pagini are o limită după memoria telefonului; o pagină stricată nu le oprește pe celelalte; dacă la salvare nu ajunge memoria, desenele rămân pe ecran.
+- Găsit de telefonul virtual (în probă, PR 7): **salvarea unui PDF desenat nu mergea din 14 decembrie (același cod e și în v0.1.40)**: biblioteca închidea fișierul înainte să-l verificăm, deci apărea „sync failed” și rămânea un fișier gol. Originalul nu era atins. Acum un desen nici nu mai încarcă fonturi, de care nu are nevoie. `tools/pdftest` are și teste pentru salvarea PDF-urilor.
 
 **A9 – bibliotecile la zi.**
 - Actualizări automate propuse (Dependabot).

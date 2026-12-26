@@ -772,11 +772,13 @@ def main():
             home()
             open_file(name)
             write("ușor de atins", "NUSEPIERDE")
+            bar = wait(t("toolbar.done"))  # bara de scris, lipită de tastatură
             sh(f"rm '{DOWNLOADS}/{name}'")
             scan()
             tap(t("common.save"))
             tap(t("editor.overwrite"))
-            wait(t("editor.cannotWriteOriginal"), 30)
+            said = wait(t("editor.cannotWriteOriginal"), 30)
+            assert said.box[3] <= bar.box[3], f"mesajul e în spatele tastaturii: {said.box}, bara de deasupra ei: {bar.box}"
             shot("sters-intre-timp")
             wait("NUSEPIERDE", exact=False)
             tap(t("common.save"))

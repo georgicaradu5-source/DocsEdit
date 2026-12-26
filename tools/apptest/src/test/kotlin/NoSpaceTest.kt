@@ -1,5 +1,10 @@
 import android.system.ErrnoException
 import android.system.OsConstants
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.editordocs.app.*
 import com.editordocs.app.i18n.S
 import org.junit.Assert.*
@@ -54,6 +59,20 @@ class NoSpaceTest : AppTest() {
         a.onWrite = { n -> if (n == 1) throw noSpace() }
         start(a, "Documentul A"); type("Documentul A", "UNU "); tapIcon(S.common.save); tap(S.editor.overwrite)
         val text = seen(); assertTrue(text, mentions in text); assertTrue(text, "pus la loc" in text); assertArrayEquals(before, a.data)
+    }
+
+    @Test fun `mesajul se vede deasupra tastaturii`() {
+        val a = docx("A.docx", "Documentul A"); a.onWrite = { n -> if (n == 1) throw noSpace() }
+        start(a, "Documentul A"); type("Documentul A", "UNU ")
+        val keyboard = 900
+        app!!.onActivity {
+            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboard)).setVisible(WindowInsetsCompat.Type.ime(), true).build()
+            ViewCompat.dispatchApplyWindowInsets(it.window.decorView, insets)
+        }
+        settle(500); tapIcon(S.common.save); tap(S.editor.overwrite); waitFor("mesajul") { mentions in text() }; settle(300)
+        val message = rule.onNode(hasText("nu mai e loc pe telefon", substring = true)).fetchSemanticsNode().boundsInRoot
+        val height = rule.onAllNodes(isRoot()).fetchSemanticsNodes().maxOf { it.size.height }
+        assertTrue("mesajul e la ${message.top}–${message.bottom}, iar tastatura începe la ${height - keyboard}", message.bottom <= height - keyboard && message.top > 0)
     }
 
     @Test fun `memoria plina la un PDF nou si la restaurare`() {

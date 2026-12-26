@@ -3,7 +3,6 @@ package com.editordocs.app.ui
 import com.editordocs.app.i18n.S
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.tween
@@ -45,8 +44,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Paginile aplicației pe rețelele sociale și site-ul.
- * Cât timp [url] e null, butonul doar spune „în curând”. Ca să legi un cont,
- * pune adresa aici (de exemplu "https://www.instagram.com/numele_contului").
+ * Cât timp [url] e null, butonul nu apare; dacă nu apare niciunul, logo-ul nu deschide nimic. Ca să legi un cont,
+ * pune adresa aici (de exemplu "https://www.instagram.com/numele_contului") și un rând în ghid.
  */
 data class SocialLink(
     val name: String,
@@ -67,7 +66,7 @@ val SocialLinks: List<SocialLink> get() =
         SocialLink("TikTok", BrandIcons.TikTok, SolidColor(Color(0xFF010101)), outlined = true),
         SocialLink("YouTube", BrandIcons.YouTube, SolidColor(Color(0xFFFF0000))),
         SocialLink(S.social.website, Icons.Filled.Language, BrandGradient),
-    )
+    ).filter { it.url != null }
 
 /**
  * Rândul „Urmărește-ne”, care se deschide sub logo, pe toată lățimea ecranului.
@@ -108,15 +107,10 @@ fun SocialPanel(visible: Boolean, modifier: Modifier = Modifier) {
                             exit = scaleOut(tween(150)) + fadeOut(tween(150)),
                         )
                     ) {
-                        Tip(if (link.url == null) S.social.comingSoonTip(link.name) else link.name) {
+                        Tip(link.name) {
                             SocialButton(link) {
-                                val url = link.url
-                                if (url == null) {
-                                    Toast.makeText(context, S.social.comingSoonToast(link.name), Toast.LENGTH_SHORT).show()
-                                } else {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                    }
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                 }
                             }
                         }

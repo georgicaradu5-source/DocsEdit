@@ -29,6 +29,7 @@ import com.editordocs.app.ui.GuideScreen
 import com.editordocs.app.ui.AppTheme
 import com.editordocs.app.ui.SplashScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.editordocs.app.ui.DocEditorScreen
@@ -82,15 +83,22 @@ private fun App(incoming: MutableState<Uri?>) {
     // O ciornă rămasă de data trecută (aplicația a fost închisă cu modificări nesalvate)?
     var draft by remember { mutableStateOf(Drafts.read(context)) }
 
-    fun open(uri: Uri) {
+    var opening by remember { mutableStateOf<Job?>(null) }
+
+    /** [done] se cheamă la sfârșit, orice s-ar întâmpla: s-a deschis, nu se poate sau s-a renunțat. */
+    fun open(uri: Uri, done: () -> Unit = {}) {
         // Numele, tipul și permisiunea le aflăm în fundal: unele aplicații (ex. Drive) răspund greu.
-        scope.launch {
+        val from = screen
+        opening?.cancel()
+        opening = scope.launch {
             val (name, kind) = withContext(Dispatchers.IO) {
                 val n = FileUtils.displayName(context, uri)
                 val k = FileUtils.kindOf(context, uri)
                 Recents.add(context, uri, n, k)
                 n to k
             }
+            // Între timp ai trecut la altceva (ex. „Document nou”)? Nu-ți luăm ecranul din față.
+            if (screen !== from) return@launch
             when (kind) {
                 FileKind.PDF -> screen = Screen.Pdf(uri, name)
                 FileKind.DOCX -> screen = Screen.Doc(uri, name)
@@ -100,7 +108,7 @@ private fun App(incoming: MutableState<Uri?>) {
                     Toast.LENGTH_LONG,
                 ).show()
             }
-        }
+        }.also { it.invokeOnCompletion { done() } }
     }
 
     val pending = incoming.value
@@ -117,7 +125,7 @@ private fun App(incoming: MutableState<Uri?>) {
         when (val s = screen) {
             Screen.Home -> HomeScreen(
                 onNewDocument = { screen = Screen.Doc(null, S.main.newDocumentFileName) },
-                onOpenFile = { open(it) },
+                onOpenFile = { uri, done -> open(uri, done) },
                 onAbout = { screen = Screen.About },
                 onGuide = { screen = Screen.Guide },
                 onBackups = { screen = Screen.Backups },

@@ -67,6 +67,7 @@ import com.editordocs.app.ListOrder
 import com.editordocs.app.FileLocation
 import com.editordocs.app.FileUtils
 import com.editordocs.app.SafeSave
+import com.editordocs.app.core.FileSize
 import com.editordocs.app.i18n.I18n
 import com.editordocs.app.i18n.S
 import kotlinx.coroutines.Dispatchers
@@ -386,16 +387,16 @@ private fun BackupRow(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             if (showName) {
-                Text(info.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FileName(info.name)
                 Text(
-                    fullTime(info.time) + " · " + fileSize(info.size),
+                    fullTime(info.time) + " · " + FileSize.text(info.size, I18n.locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Text(fullTime(info.time), style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    fileSize(info.size),
+                    FileSize.text(info.size, I18n.locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -445,9 +446,4 @@ private fun fullTime(time: Long): String = SimpleDateFormat("d MMM yyyy, HH:mm:s
 
 /** Pentru nume de fișier: „2026-12-14 15.30”. */
 private fun shortTime(time: Long): String = SimpleDateFormat("yyyy-MM-dd HH.mm", I18n.locale).format(Date(time))
-
-private fun fileSize(bytes: Long): String = when {
-    bytes >= 1024L * 1024 -> String.format(I18n.locale, "%.1f MB", bytes / (1024.0 * 1024.0))
-    else -> String.format(I18n.locale, "%d KB", (bytes + 1023) / 1024)
-}
 

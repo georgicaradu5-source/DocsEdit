@@ -24,6 +24,7 @@ DOWNLOADS = "/sdcard/Download"
 DOC = "Raport gradina.docx"
 LONG = "Cerere pentru aprobarea lucrarilor din gradina cartierului varianta finala corectata 3.docx"
 PDF = "Factura.pdf"
+GONE = "Lista plante.docx"
 
 out_dir = "capturi"
 lang = "ro"
@@ -213,6 +214,11 @@ def push(name, data):
     os.remove(tmp)
 
 
+def scan():
+    """Telefonul află ce fișiere s-au schimbat în Descărcări."""
+    sh("content call --method scan_volume --uri content://media --arg external_primary")
+
+
 def look(**kw):
     """Cum arată telefonul: temă, mărimea textului, lățimea în dp."""
     if "dark" in kw:
@@ -233,7 +239,7 @@ def prepare(apk):
     push(DOC, probe_docs.docx())
     push(LONG, probe_docs.docx())
     push(PDF, probe_docs.pdf())
-    sh("content call --method scan_volume --uri content://media --arg external_primary")
+    scan()
     sh("logcat -b crash -c")
 
 
@@ -313,6 +319,44 @@ def main():
         tap(t("home.options"))
         shot("acasa-optiuni")
         back()
+
+    @step("un fișier care nu se mai poate deschide")
+    def _():
+        push(GONE, probe_docs.docx())
+        scan()
+        home()
+        open_file(GONE)
+        wait("Primul paragraf", 40, exact=False)
+        sh(f"rm '{DOWNLOADS}/{GONE}'")
+        scan()
+        home()
+        tap(GONE)
+        wait(t("home.cannotOpenTitle"))
+        shot("nu-se-deschide")
+        push(GONE, probe_docs.docx())
+        scan()
+        tap(t("home.tryAgain"))
+        time.sleep(3)
+        if find(t("home.cannotOpenTitle")):
+            back()  # telefonul i-a dat fișierului pus la loc altă adresă; contează că a rămas în listă
+            wait(GONE)
+        else:
+            home()
+
+    @step("scoate din listă și anulează")
+    def _():
+        home()
+        row = wait(DOC)
+        dots = [n for n in screen() if n.desc == t("home.options")]
+        tap(min(dots, key=lambda n: abs(n.center[1] - row.center[1])))
+        tap(t("home.removeFromList"))
+        wait(t("home.removed"))
+        assert not find(DOC), "fișierul e încă în listă"
+        shot("scos-din-lista")
+        tap(t("common.undo"))
+        time.sleep(1)
+        tap(DOC)
+        wait("PROBA", 40, exact=False)
 
     @step("copii de siguranță")
     def _():
